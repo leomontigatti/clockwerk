@@ -1,0 +1,21 @@
+node_modules
+.pnpm-store/
+.DS_Store
+.env
+.env.local
+*.local
+dist
+.cloudflare
+.wrangler
+.dev.vars*
+.tanstack
+.vite-hooks/_
+coverage
+tmp/
+
+# subagent worktrees
+.claude/worktrees/
+
+# playwright-cli scratch: snapshots, console logs, saved login state
+.playwright-cli/
+

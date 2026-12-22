@@ -1,0 +1,45 @@
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+  workerd: true
+
+# A published version has to sit in the registry for three days before this repo
+# resolves it: most npm supply-chain compromises are caught and unpublished
+# inside that window. Strict on purpose — a version too new fails resolution
+# instead of quietly falling back. For an urgent patch, add a
+# `minimumReleaseAgeExclude` entry per package, with a comment giving the reason
+# and the date to remove it.
+minimumReleaseAge: 4320
+
+# Advisories accepted rather than fixed: `pnpm check:dependency-audit` stops
+# failing on any GHSA listed here. Every entry needs a comment with the reason
+# and when to recheck it.
+audit:
+  ignore: []
+
+# Vite+ bundles its own Vite and Vitest; every package that peers on them must
+# get the same copies (node_modules/vite-plus/README.md, "Manual Installation").
+# Bump both with `vite-plus`: `pnpm view vite-plus@<version> dependencies.vite` prints
+# the core's alias, and `vp toolchain vitest` the bundled Vitest.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest@*: 5.1.2
+
+# Packages `pnpm update` leaves where they are. Each entry says what breaks and
+# the issue that tracks the fix before it moves again.
+update:
+  ignoreDeps: []
+
+# The agent skills these packages ship stay unlinked: a package's skills are
+# approved all or none, most are of no use here, and the ones that are get
+# installed one by one.
+permissions:
+  # Its skill teaches the commands docs/agents/verification.md already gives.
+  "@playwright/cli":
+    skills: false
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/react-start":
+    skills: false
+  fallow:
+    skills: false

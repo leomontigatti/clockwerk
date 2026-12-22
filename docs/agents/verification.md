@@ -1,0 +1,46 @@
+# Verification
+
+How a session proves a change a person can see. Skip it for tests, tooling, docs and server code
+with nothing on screen.
+
+## Launch
+
+`pnpm dev:start` starts this worktree's server and prints its address once it answers. Sign in at
+`/ingresar` as the member the screen is for
+([local-development.md](../operations/local-development.md)).
+
+## Doctor
+
+- **Port in use**: `pnpm dev:stop` stops this worktree's own server. Another worktree's is not yours.
+- **An error from a migration on start**: the branch's to fix. For a fresh seed, stop the server and
+  delete this worktree's `.cloudflare/state/`.
+- **Email and password instead of the member list**: an `.env` or `.env.local` holds
+  `BETTER_AUTH_SECRET`.
+- Otherwise read `.cloudflare/dev.log`.
+
+## Drive
+
+Google Chrome through `pnpm exec playwright-cli -s=<name>`: `open <url>`, `resize 1440 900`, then
+`click`, `fill`, `press` and `snapshot`. Check 390 wide too. Done when the screen shows no console
+error. Click only once the page has settled: before that, a form submits as a plain request.
+
+## Evidence
+
+A reference and an after, same screen, member and size:
+`screenshot --filename=.playwright-cli/<what>-after.png`. Embed them by absolute path in the reply for
+approval before the PR opens. Never commit them, and never put real data on screen.
+
+## Prototype
+
+The fallow gates skip a `prototype/*` branch, in the Stop hook and before a commit. Lint and types
+still run.
+
+## Cleanup
+
+`pnpm dev:stop`, and `pnpm exec playwright-cli -s=<name> close`. Never `pkill -f`.
+
+## Feature map
+
+- **Sign-in and app shell** (`src/routes/ingresar.tsx`, `src/routes/_app.tsx`,
+  `src/components/`): open `/conversaciones` signed out, sign in and land back on it, sign out, and
+  find `/conversaciones` closed again.

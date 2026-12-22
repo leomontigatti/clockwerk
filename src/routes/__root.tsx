@@ -1,0 +1,43 @@
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+
+import appCss from "../styles.css?url";
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "clockwerk" },
+    ],
+    links: [{ rel: "stylesheet", href: appCss }],
+  }),
+  shellComponent: RootDocument,
+  notFoundComponent: () => <Notice message="No encontramos esa página." />,
+  errorComponent: () => <Notice message="No pudimos cargar la página. Probá de nuevo." />,
+});
+
+function Notice(props: { message: string }) {
+  return (
+    <main className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-sm">
+      <p>{props.message}</p>
+      <a className="underline underline-offset-4" href="/">
+        Ir al inicio
+      </a>
+    </main>
+  );
+}
+
+function RootDocument({ children }: { children: ReactNode }) {
+  return (
+    <html lang="es-AR">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}

@@ -1,6 +1,32 @@
 # clockwerk: guide for coding agents
 
+A WhatsApp CRM for auto parts sales. Each rule lives in the file a route names. The skills and
+hooks shared by every project are in `~/.agents/workflow`; this repository keeps only its own facts.
+
+## Every task
+
+- **This repository is public.** Never name the business that uses it, its people, a customer or a
+  real phone number: not in code, tests, docs, commits, issues or PRs. Test data is made up. Call
+  WhatsApp's official route "coexistence", and do not name a channel service behind it.
+- **Implementing** (a feature, a fix, any code change): use the `implement` skill before editing.
 - **Product and design decisions**: before settling how the inbox, leads, the
   assistant, onboarding or settings should work, check how the projects in
   [docs/references.md](docs/references.md) do it, and say which one the
   decision follows or departs from.
+- **Merging is the owner's**, every PR.
+- **Cloudflare**: nothing is deployed. Do not deploy, or create anything there, unless asked.
+- **Validation**: [validation.md](docs/agents/validation.md) lists the commands.
+- **Coding standards** (code language and test-support files included):
+  [coding-standards.md](docs/agents/coding-standards.md).
+- **Domain**: identifiers and the words staff read are in [GLOSSARY.md](GLOSSARY.md); decisions are
+  in [docs/adr/](docs/adr/).
+
+## When routed
+
+- **Running it locally**, sign-in and schemas: [local-development.md](docs/operations/local-development.md).
+- **UI verification**: [verification.md](docs/agents/verification.md).
+- **Review** (tiers, always-ask areas, hotspots, one-way doors): [review.md](docs/agents/review.md).
+- **Pull requests**: [pull-requests.md](docs/agents/pull-requests.md).
+- **Issues**: [issue-tracker.md](docs/agents/issue-tracker.md).
+- **Docs layout**: what an agent needs to work goes in `docs/agents/`, how to run the app in
+  `docs/operations/`, a decision and its reason in `docs/adr/`.

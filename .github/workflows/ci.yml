@@ -1,0 +1,189 @@
+# CI pipeline. Every change reaches `main` through a pull request. It runs on each PR
+# and again on each push to `main`: two PRs green on their own can still break it
+# together. Two jobs, both meant to be required on `main` beside `pr-title`,
+# `test-edits` and `review-record`, each in its own workflow file. Branch protection is
+# a repo setting, so renaming a job does not update it.
+#   - checks      : secrets scan, format, lint and types, migrations, dependency audit,
+#                   fallow, unit and Workers tests, and the production build.
+#   - actions-gate: zizmor and actionlint over the workflows.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Every job here only reads the repository: no job comments, labels or pushes.
+# Declared at the top level so each job inherits it and none silently gets the
+# default write-all token (zizmor `excessive-permissions`).
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run. On `main` every merge keeps its own run, so
+# each commit there gets a verdict and a red one names the merge that broke it.
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # Full history: the gitleaks range is `origin/main..HEAD`, and fallow
+          # and the dependency audit compare against `origin/main`.
+          fetch-depth: 0
+          persist-credentials: false
+      # `origin/main` with its full history, once, for every step that compares this
+      # branch against main: gitleaks, the dependency audit and fallow, which needs
+      # the merge base. Not `--depth=1`: a shallow main can cut the merge base off,
+      # and fallow then exits 2 instead of judging the branch. On a push to main it is
+      # set back to the pushed commit: a merge that lands while this runs would
+      # otherwise put main ahead of HEAD, and the migration check
+      # would read the newer main's migrations as ones HEAD dropped.
+      - name: fetch origin/main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            git update-ref refs/remotes/origin/main "$GITHUB_SHA"
+          fi
+      # A diff made only of Markdown and `docs/` cannot change what the audits, the
+      # Workers tests or the build see, so those steps skip on it (`docs_only`). The job still runs, so the required context reports; a
+      # `paths:` filter on the workflow would leave it pending and block the merge.
+      # An empty
+      # diff (a push to main, or a manual run on it, where origin/main is HEAD) counts as
+      # code, so every step runs.
+      # `--no-renames`: a rename lists only its new path, so a file moved into
+      # `docs/` would hide the path it left. A here-string, not a pipe: under
+      # `pipefail`, `grep -q` exiting early can SIGPIPE the writer, and the `!`
+      # would read that failure as docs-only.
+      - name: classify the diff
+        id: diff
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only --no-renames origin/main...HEAD)"
+          if [ -n "$changed" ] && ! grep -qvE '(\.md$|^docs/)' <<<"$changed"; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Docs-only diff: the audit, Workers test and build steps skip."
+          fi
+      # Secrets gate, first because nothing else matters if the branch carries a
+      # credential. Rules are in `.gitleaks.toml` (picked up from the repository
+      # root); `.vite-hooks/pre-commit` runs the same scan over the staged diff,
+      # warning instead of failing when the binary is absent.
+      # The binary is pinned as an exact release tarball fetched inline, verified
+      # by checksum as well as by version. Version and checksum are one pin: bump
+      # them together from `gitleaks_<version>_checksums.txt` on the release page.
+      # Scope is `origin/main..HEAD`, the PR's own commits: history before the merge
+      # base is main's problem, and rescanning it on every PR would turn any
+      # pre-existing finding into a permanently red gate. On a push to main that range
+      # is empty, so the scan covers the pushed commits, `before..HEAD`: the squash
+      # commit a merge writes is one no PR run scanned.
+      - name: gitleaks (secrets in this PR's commits, or in a push to main)
+        env:
+          PUSHED_FROM: ${{ github.event_name == 'push' && github.event.before || '' }}
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          # Retries: a reset mid-transfer would otherwise turn a required context
+          # red with nothing to fix.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 10 \
+            -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --no-banner --redact --verbose --log-opts="${PUSHED_FROM:-origin/main}..HEAD"
+      # Vite+ installs Node (from .nvmrc), the pnpm version from `packageManager`,
+      # and caches the package store. The action is pinned to an exact release
+      # commit; the tag it names is in the comment, which is what Dependabot and
+      # zizmor's `ref-version-mismatch` read. Do not use the `v1` tag.
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .nvmrc
+          cache: true
+          # Installed below with an explicit frozen lockfile instead of the action's
+          # default install, so the flag is visible in this file.
+          run-install: false
+      - run: vp install --frozen-lockfile
+      # The committed runtime types match cloudflare.config.ts's compatibility date and flags
+      # and the installed workerd, before the type check reads them.
+      - run: pnpm check:worker-types
+      - run: pnpm check
+      # Migrations on main are never edited: every `.sql` on origin/main is unchanged
+      # and the journal only appends (docs/agents/coding-standards.md § clockwerk rules).
+      - run: pnpm check:migrations
+      # Dependency hygiene: `pnpm audit --prod` over this branch's tree and over
+      # main's, failing only on the high and critical advisories the branch
+      # introduces. Auditing the whole tree would redden every open PR the day a CVE
+      # lands on a dependency nobody here touched. Skipped on a push to main, where
+      # there is no branch to compare: its PR ran it.
+      - name: dependency audit (advisories this branch introduces)
+        if: github.event_name != 'push' && steps.diff.outputs.docs_only != 'true'
+        run: pnpm check:dependency-audit
+      # Dead code, unused dependencies and duplication (.fallowrc.json), gated
+      # on what this branch adds against `origin/main`. Exit 2 means fallow could not
+      # run (bad config, unresolvable base) and fails the job like a finding. Skipped
+      # on a push to main, where it would compare main with itself and judge nothing.
+      - name: fallow audit (findings this branch introduces)
+        if: github.event_name != 'push' && steps.diff.outputs.docs_only != 'true'
+        run: pnpm check:fallow
+      # The whole codebase's duplicated share against `duplicates.threshold`
+      # (.fallowrc.json), which `fallow audit` does not read.
+      - name: fallow dupes (duplication ceiling)
+        if: steps.diff.outputs.docs_only != 'true'
+        run: pnpm check:dupes
+      - run: pnpm test:unit
+      # The organization object's tests, in the Workers runtime (Miniflare, local).
+      - if: steps.diff.outputs.docs_only != 'true'
+        run: pnpm test:workers
+      - if: steps.diff.outputs.docs_only != 'true'
+        run: pnpm build
+
+  # Every workflow in `.github/workflows/` goes through zizmor (Actions security
+  # posture: pin freshness, trigger safety, permissions, template injection) and
+  # actionlint (syntax, expressions, shellcheck over `run:` blocks). zizmor also
+  # reads `.github/dependabot.yml` for its cooldown.
+  # No `paths:` filter: like `checks` it must report on every PR to be a required
+  # context, and it costs seconds of runner time.
+  # Online audits are on, which needs a token: `known-vulnerable-actions`,
+  # `impostor-commit` and `ref-version-mismatch` are how the SHA pins stay honest.
+  # `github.token` is read-only here and is used for nothing else.
+  # Both tools are version-pinned; bumping them is a manual edit.
+  actions-gate:
+    name: actions-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: zizmor (Actions security posture, pin freshness)
+        env:
+          # Online audits; read-only, and scoped to this run.
+          GH_TOKEN: ${{ github.token }}
+        # `pipx run`, not `uvx`: `pipx` is preinstalled on `ubuntu-latest` and `uv` is
+        # not, so `uvx` would exit 127 before auditing anything.
+        run: pipx run zizmor==1.33.1 --format plain .github/workflows/ .github/dependabot.yml
+      - name: actionlint (workflow syntax and expressions)
+        env:
+          # actionlint runs shellcheck over every `run:` block. Only `warning` and above
+          # is actionable here; at `info`/`style` the gate is a wall of SC2016 findings
+          # on correct `jq '...'` filters.
+          SHELLCHECK_OPTS: --severity=warning
+          # Version and checksum are one pin: the checksum comes from
+          # `actionlint_<version>_checksums.txt` on the release page.
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 10 \
+            -o /tmp/actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  /tmp/actionlint.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color
