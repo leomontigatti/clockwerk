@@ -1,0 +1,51 @@
+# Coding standards
+
+Lint holds most of these; the rest are for the reader.
+
+## Code language
+
+Spanish, as spoken in Argentina, for anything staff read, URLs included. English for everything else:
+code, comments, docs, commits and issues. Identifiers come from [GLOSSARY.md](../../GLOSSARY.md).
+A thrown `Error` is in English; what a person reads is a result the screen turns into copy.
+
+## Testing
+
+Test behaviour through public interfaces, and name the bug each test catches. The seam for an
+organization's data is the object's method, on real storage (`*.workers.test.ts`). Mock only at the
+edge of the system: a network, a clock.
+
+What a screen looks like is checked in a browser, not asserted ([verification.md](verification.md)).
+
+### Test support files
+
+`<name>.test-support.ts` beside the code it builds for, or `src/test-support/` when modules share it.
+
+### Tests on main
+
+A PR never deletes or weakens a test that is on `main`: `pnpm check:test-edits`. The override is the
+`allow-test-edits` label, which only the owner adds.
+
+## Type assertions
+
+`value as T` is banned: narrow, or parse with Zod where data comes in. The files allowed one are listed
+in `vite.config.ts`, each with its reason. `as const` stays.
+
+## Errors and logs
+
+A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`. Log only through
+`src/lib/log.ts`, and never customer data: ids, counts, codes, and an error by its class.
+
+## clockwerk rules
+
+- **The organization's object is the boundary.** A server function reaches data only through
+  `withOrganization()`, which takes the organization and the caller from the verified session. The one
+  exception is the dev sign-in, which seeds the dev organization before anyone is signed in.
+- **The object authorizes every call** from its own member table: a public method is one
+  `return this.as(caller, requirement, (acting) => …)`. The exceptions are named in `vite.config.ts`.
+- **Checks and writes are synchronous**, in one `database.transaction`, so nothing comes between them.
+- **A migration on `main` is never edited**: `pnpm check:migrations`.
+- **A network call goes through the module that owns it**, which takes a fetcher its tests replace.
+
+## React
+
+An effect lives in a named hook in `src/hooks/`, never in a component or a route.

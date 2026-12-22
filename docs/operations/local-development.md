@@ -1,0 +1,37 @@
+# Local development
+
+No keys, no account and no database server: Miniflare runs the Worker and the organization's object
+on this machine.
+
+## First run
+
+Needs the Node version in `.nvmrc`, pnpm through Corepack, and gitleaks for the pre-commit hook (it
+only warns without it; CI blocks).
+
+```sh
+pnpm install      # also installs the git hooks
+pnpm dev          # http://localhost:3000, or this worktree's own port
+```
+
+`/ingresar` lists the dev organization's members (`src/dev/world.ts`): pick one to sign in. They are
+seeded the first time the page loads. Local data lives in `.cloudflare/state/`; with the server
+stopped, deleting that folder starts from a fresh seed.
+
+Each worktree gets its own port, written to its `.env.local` the first time. `pnpm dev:url` prints
+the address. `pnpm dev:start` runs the server detached from the shell, and `pnpm dev:stop` stops it.
+
+## Signing in with email and password
+
+A deployed Worker uses Better Auth, and refuses to run without `BETTER_AUTH_SECRET`. To try it here,
+run `pnpm auth:migrate`, put any `BETTER_AUTH_SECRET` of 32 characters or more in `.env.local`, and
+start the server. The dev members sign in with `devPassword` (`src/dev/world.ts`). There is no public
+sign-up.
+
+## Schemas
+
+- The organization object's: `src/organization/schema.ts`, then `pnpm organization:generate`. The
+  object applies its migrations when it starts.
+- Better Auth's, on D1: `src/server/auth-schema.ts`, then `pnpm auth:generate` and
+  `pnpm auth:migrate`.
+
+A migration on `main` is never edited: a change adds a new one.

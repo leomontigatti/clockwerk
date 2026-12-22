@@ -33,3 +33,5 @@ no assistant inside the app; clockwerk does.
   open (reading messages, proposals, lead moves) runs on the server.
 - Customers' messages reach the model that operates the screen, so sending,
   deleting and closing a lead always ask a person (`data-agent-confirm`).
+
+Governs: `cloudflare.config.ts`, `src/organization/organization.ts`, `src/server/auth.ts`

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // The Workers runtime types `pnpm types:generate` writes: Cloudflare's, not ours.
+  "ignorePatterns": ["worker-configuration.d.ts"],
+  // The repo's own Oxlint JS plugins, and the Worker the object tests run
+  // against, all loaded by path from `vite.config.ts`; and the Worker's
+  // configuration, whose default export `cf` and the Cloudflare plugins read.
+  "entry": [
+    "scripts/oxlint-object-plugin.mjs",
+    "src/organization/test-worker.ts",
+    "cloudflare.config.ts"
+  ],
+  // A Durable Object's public methods are its RPC interface: the Worker calls them
+  // through the binding's stub, which fallow cannot follow.
+  "usedClassMembers": [{ "extends": "DurableObject", "members": ["*"] }],
+  "health": {
+    // CRAP needs a coverage file, which no run writes: without one it reads every
+    // function the object's tests reach through RPC as untested. The cyclomatic and
+    // cognitive limits still hold.
+    "maxCrap": 10000
+  },
+  "duplicates": {
+    // Pair-only clones are hidden; widespread copy-paste is what is worth a refactor.
+    "minOccurrences": 3,
+    // `fallow dupes` (`pnpm check:dupes`) fails above this share of duplicated
+    // lines across the whole codebase; `fallow audit` ignores it. 3 leaves room for ordinary growth and stops copy-paste from
+    // accumulating one warning at a time.
+    "threshold": 3
+  }
+}
