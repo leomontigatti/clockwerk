@@ -1,14 +1,16 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { Button as NavButton } from "@ui-sdk/react/button";
 import {
   ChevronsUpDownIcon,
   LogOutIcon,
+  MessageCircleIcon,
   MenuIcon,
   MessagesSquareIcon,
   StoreIcon,
 } from "lucide-react";
 import { useState } from "react";
 
+import { SidebarStatus, prototypeSearch } from "#/components/prototype-grimstroke.tsx";
 import { buttonClass } from "#/components/ui/button.tsx";
 import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import {
@@ -85,8 +87,10 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
 }
 
 function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
+  // PROTOTYPE: C has no page of its own, so no entry either.
+  const search = prototypeSearch.parse(useSearch({ strict: false }));
   return (
-    <div className="flex flex-col gap-2 p-2">
+    <div className="flex flex-1 flex-col gap-2 p-2">
       <AccountMenu viewer={viewer} />
       <nav className="flex flex-col gap-1">
         {/* A button part, not a bare link: the assistant sees only UI SDK's parts. */}
@@ -98,7 +102,18 @@ function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () =>
           <MessagesSquareIcon aria-hidden />
           Conversaciones
         </NavButton>
+        {search.variant !== "C" && (
+          <NavButton
+            className={`${row} aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold h-8`}
+            render={<Link to="/whatsapp" search={search} />}
+            onClick={onNavigate}
+          >
+            <MessageCircleIcon aria-hidden />
+            WhatsApp
+          </NavButton>
+        )}
       </nav>
+      <SidebarStatus />
     </div>
   );
 }
@@ -106,7 +121,7 @@ function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () =>
 /** The app's menu, beside every screen; on a phone, `MobileNavigation` opens it instead. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
   return (
-    <aside className="text-sidebar-foreground w-60 shrink-0 max-md:hidden">
+    <aside className="text-sidebar-foreground sticky top-0 flex h-svh w-60 shrink-0 max-md:hidden">
       <Navigation viewer={viewer} />
     </aside>
   );

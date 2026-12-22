@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
+import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const AppRoute = AppRouteImport.update({
@@ -34,6 +35,11 @@ const AppConversacionesIndexRoute = AppConversacionesIndexRouteImport.update({
   path: '/conversaciones/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWhatsappIndexRoute = AppWhatsappIndexRouteImport.update({
+  id: '/whatsapp/',
+  path: '/whatsapp/',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -45,12 +51,14 @@ export interface FileRoutesByFullPath {
   '/ingresar': typeof IngresarRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/conversaciones/': typeof AppConversacionesIndexRoute
+  '/whatsapp/': typeof AppWhatsappIndexRoute
 }
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
   '/': typeof AppIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/conversaciones': typeof AppConversacionesIndexRoute
+  '/whatsapp': typeof AppWhatsappIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +67,14 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/conversaciones/': typeof AppConversacionesIndexRoute
+  '/_app/whatsapp/': typeof AppWhatsappIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ingresar' | '/api/auth/$' | '/conversaciones/'
+  fullPaths:
+    '/' | '/ingresar' | '/api/auth/$' | '/conversaciones/' | '/whatsapp/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/ingresar' | '/' | '/api/auth/$' | '/conversaciones'
+  to: '/ingresar' | '/' | '/api/auth/$' | '/conversaciones' | '/whatsapp'
   id:
     | '__root__'
     | '/_app'
@@ -72,6 +82,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/api/auth/$'
     | '/_app/conversaciones/'
+    | '/_app/whatsapp/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -110,6 +121,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConversacionesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/whatsapp/': {
+      id: '/_app/whatsapp/'
+      path: '/whatsapp'
+      fullPath: '/whatsapp/'
+      preLoaderRoute: typeof AppWhatsappIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -123,11 +141,13 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppConversacionesIndexRoute: typeof AppConversacionesIndexRoute
+  AppWhatsappIndexRoute: typeof AppWhatsappIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppConversacionesIndexRoute: AppConversacionesIndexRoute,
+  AppWhatsappIndexRoute: AppWhatsappIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
