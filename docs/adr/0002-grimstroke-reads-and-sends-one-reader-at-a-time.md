@@ -32,7 +32,8 @@ sends. Coexistence's signup unlinks every device, so that is the switchover.
   that arrives twice from one source is stored once.
 - While the office computer is off, the inbox stands still and replies wait in
   clockwerk's queue. The app says so.
-- After the switch, Meta reports grimstroke's own sends back as echoes. They are
-  matched by the message id clockwerk chose, then by conversation, text and time.
+- After the switch, Meta reports grimstroke's own sends back as echoes, which must
+  be recognised. The plan is to match the message id clockwerk chose, which is not
+  yet proven on a real number, and to fall back to conversation, text and time.
 - The app only replies in existing chats, since starting chats is a known cause
   of bans. New ones start on the phone.

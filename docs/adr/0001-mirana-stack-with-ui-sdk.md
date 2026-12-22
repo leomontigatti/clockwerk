@@ -11,7 +11,7 @@ not on shadcn/ui over Base UI.
 
 The reason is the assistant. UI SDK's `createAgent` lets a model read the
 screen's components and call their actions, so staff can ask the assistant to
-work the app for them. mirana turned UI SDK down (its ADR-0001) because it had
+work the app for them from a side panel, the last step of v1. mirana turned UI SDK down (its ADR-0001) because it had
 no assistant inside the app; clockwerk does.
 
 ## Considered options
