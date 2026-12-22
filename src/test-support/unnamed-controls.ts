@@ -11,6 +11,8 @@ const roles = [
   "link",
   "listbox",
   "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
   "option",
   "radio",
   "searchbox",
@@ -19,6 +21,7 @@ const roles = [
   "switch",
   "tab",
   "textbox",
+  "treeitem",
 ];
 
 /** The components the assistant sees on the page, without the snapshot's own notes about it. */

@@ -5,6 +5,7 @@ import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/rea
 import { render, screen } from "@testing-library/react";
 import { Button } from "@ui-sdk/react/button";
 import { createAgent } from "@ui-sdk/react/agent";
+import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@ui-sdk/react/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { routeTree } from "#/routeTree.gen.ts";
@@ -12,9 +13,10 @@ import { componentsSeen, unnamedControls } from "#/test-support/unnamed-controls
 
 // Every control has a name, or neither a screen reader nor the assistant can find it.
 // The server is the edge these screens are cut from: it answers what each one sets.
-const server = vi.hoisted(() => ({ viewer: {}, signIn: {} }));
+const server = vi.hoisted(() => ({ viewer: {}, signIn: {}, fails: false }));
 vi.mock("#/server/account.functions.ts", () => ({
-  getViewer: () => Promise.resolve(server.viewer),
+  getViewer: () =>
+    server.fails ? Promise.reject(new Error("down")) : Promise.resolve(server.viewer),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({
   getSignIn: () => Promise.resolve(server.signIn),
@@ -66,12 +68,24 @@ const screens = [
   },
 ];
 
+/** What the root shows when no route can. */
+const fallbacks = [
+  { screen: "the page not found", path: "/no-existe", viewer: signedOut, shows: ["Ir al inicio"] },
+  {
+    screen: "the page that failed to load",
+    path: "/conversaciones",
+    viewer: signedIn,
+    fails: true,
+    shows: ["Ir al inicio"],
+  },
+];
+
 /** Paths with no screen of their own. */
 const noScreen = new Set(["/", "/api/auth/$"]);
 
 describe("every control has a name", () => {
-  it.each(screens)("on $screen", async ({ path, viewer, signIn, shows }) => {
-    Object.assign(server, { viewer, signIn });
+  it.each([...screens, ...fallbacks])("on $screen", async ({ path, shows, ...answers }) => {
+    Object.assign(server, { fails: false }, answers);
     const router = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: [path] }),
@@ -95,6 +109,19 @@ describe("every control has a name", () => {
 });
 
 describe("the check itself", () => {
+  it("finds an item with no name inside a closed menu", async () => {
+    render(
+      <Menu>
+        <MenuTrigger>Ver</MenuTrigger>
+        <MenuContent>
+          <MenuCheckboxItem value="archived" />
+        </MenuContent>
+      </Menu>,
+    );
+
+    expect(await unnamedControls(agent)).toEqual(["menuitemcheckbox"]);
+  });
+
   it("finds a component with no name, and a link with none", async () => {
     render(
       <>

@@ -22,7 +22,7 @@ export const Route = createRootRoute({
 function Notice(props: { message: string }) {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-sm">
-      <p>{props.message}</p>
+      <h1>{props.message}</h1>
       <Button variant="link" render={<a href="/" />}>
         Ir al inicio
       </Button>
