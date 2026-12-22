@@ -41,5 +41,8 @@ permissions:
     skills: false
   "@tanstack/react-start":
     skills: false
+  # Its docs ship in the package: node_modules/@ui-sdk/react/docs/llms.txt.
+  "@ui-sdk/core":
+    skills: false
   fallow:
     skills: false

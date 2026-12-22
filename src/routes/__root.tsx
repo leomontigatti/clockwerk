@@ -1,6 +1,8 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { Button } from "#/components/ui/button.tsx";
+
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -21,9 +23,9 @@ function Notice(props: { message: string }) {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-sm">
       <p>{props.message}</p>
-      <a className="underline underline-offset-4" href="/">
+      <Button variant="link" render={<a href="/" />}>
         Ir al inicio
-      </a>
+      </Button>
     </main>
   );
 }

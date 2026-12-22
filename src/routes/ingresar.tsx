@@ -33,8 +33,8 @@ function SignIn() {
   useReloadOnSessionChange();
   const returnTo = Route.useSearch().volver ?? "/";
   return (
-    <main className="flex min-h-svh items-center justify-center p-6">
-      <div className="bg-card flex w-full max-w-sm flex-col gap-6 rounded-xl border p-6">
+    <main className="bg-sidebar flex min-h-svh items-center justify-center p-6">
+      <div className="bg-card flex w-full max-w-sm flex-col gap-6 ring-foreground/10 rounded-xl p-6 ring-1">
         <h1 className="text-base font-medium">Ingresar a clockwerk</h1>
         {signIn.mode === "dev" ? (
           <DevSignIn members={signIn.members} returnTo={returnTo} />

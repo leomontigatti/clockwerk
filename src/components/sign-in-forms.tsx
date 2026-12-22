@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
+import { Button } from "#/components/ui/button.tsx";
+import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { PasswordInput } from "#/components/ui/password-input.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { roleLabels } from "#/lib/access.ts";
 import type { Role } from "#/lib/access.ts";
 import { errorClass, log } from "#/lib/log.ts";
@@ -62,23 +67,20 @@ function SignInForm(props: {
       }}
     >
       {props.error && (
-        <p role="alert" className="text-destructive">
+        <p
+          role="alert"
+          className="bg-destructive/10 text-destructive-foreground rounded-lg px-2.5 py-2"
+        >
           {props.error}
         </p>
       )}
       {props.children}
-      <button
-        type="submit"
-        disabled={props.pending}
-        className="bg-primary text-primary-foreground h-8 rounded-lg px-3 font-medium disabled:opacity-50"
-      >
+      <Button type="submit" disabled={props.pending}>
         Ingresar
-      </button>
+      </Button>
     </form>
   );
 }
-
-const control = "border-input bg-background h-8 rounded-lg border px-2.5";
 
 function textOf(form: FormData, name: string) {
   const value = form.get(name);
@@ -102,20 +104,14 @@ export function PasswordSignIn(props: { returnTo: string }) {
         })
       }
     >
-      <label className="flex flex-col gap-2 font-medium">
-        Correo electrónico
-        <input className={control} name="email" type="email" autoComplete="username" required />
-      </label>
-      <label className="flex flex-col gap-2 font-medium">
-        Contraseña
-        <input
-          className={control}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-      </label>
+      <Field>
+        <FieldLabel>Correo electrónico</FieldLabel>
+        <Input name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Field>
+        <FieldLabel>Contraseña</FieldLabel>
+        <PasswordInput name="password" autoComplete="current-password" required />
+      </Field>
     </SignInForm>
   );
 }
@@ -137,16 +133,17 @@ export function DevSignIn(props: {
         })
       }
     >
-      <label className="flex flex-col gap-2 font-medium">
-        Miembro
-        <select className={control} name="member">
-          {props.members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {`${member.name} (${roleLabels[member.role]})`}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Field>
+        <FieldLabel>Miembro</FieldLabel>
+        <Select
+          name="member"
+          defaultValue={props.members[0]?.userId}
+          options={props.members.map((member) => ({
+            value: member.userId,
+            label: `${member.name} (${roleLabels[member.role]})`,
+          }))}
+        />
+      </Field>
     </SignInForm>
   );
 }

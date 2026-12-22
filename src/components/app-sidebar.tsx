@@ -1,7 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { LogOutIcon, MessagesSquareIcon } from "lucide-react";
+import { Button as NavButton } from "@ui-sdk/react/button";
+import {
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  MenuIcon,
+  MessagesSquareIcon,
+  StoreIcon,
+} from "lucide-react";
 import { useState } from "react";
 
+import { buttonClass } from "#/components/ui/button.tsx";
+import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "#/components/ui/menu.tsx";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
@@ -12,10 +30,11 @@ interface Viewer {
   organizationName: string;
 }
 
-const item = "hover:bg-sidebar-accent flex h-8 items-center gap-2 rounded-md px-2 [&_svg]:size-4";
+const row =
+  "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
 
-/** The app's menu: the organization, the screens, and who is signed in. */
-export function AppSidebar({ viewer }: { viewer: Viewer }) {
+/** The organization, opening the signed-in member's account: who they are, and the way out. */
+function AccountMenu({ viewer }: { viewer: Viewer }) {
   const [failed, setFailed] = useState(false);
 
   async function leave() {
@@ -31,33 +50,82 @@ export function AppSidebar({ viewer }: { viewer: Viewer }) {
   }
 
   return (
-    <aside className="bg-sidebar text-sidebar-foreground flex shrink-0 flex-col gap-4 border-r p-2 text-sm md:w-60">
-      <p className="px-2 pt-2 font-semibold">{viewer.organizationName}</p>
-      <nav className="flex flex-1 flex-col gap-1">
-        <Link
-          to="/conversaciones"
-          className={item}
-          activeProps={{ className: "bg-sidebar-accent font-medium" }}
+    <>
+      <Menu>
+        <MenuTrigger className={`${row} data-open:bg-sidebar-accent h-12`}>
+          <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full">
+            <StoreIcon aria-hidden />
+          </span>
+          <span className="truncate font-semibold">{viewer.organizationName}</span>
+          <ChevronsUpDownIcon aria-hidden className="ml-auto" />
+        </MenuTrigger>
+        <MenuContent>
+          <MenuGroup>
+            <MenuGroupLabel>
+              <span className="text-foreground block truncate text-sm font-medium">
+                {viewer.name}
+              </span>
+              <span className="block truncate">{viewer.email}</span>
+            </MenuGroupLabel>
+          </MenuGroup>
+          <MenuSeparator />
+          <MenuItem value="sign-out" destructive onClick={() => void leave()}>
+            <LogOutIcon aria-hidden />
+            Cerrar sesión
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      {failed && (
+        <p role="alert" className="text-destructive px-2">
+          No pudimos cerrar la sesión. Probá de nuevo.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
+  return (
+    <div className="flex flex-col gap-2 p-2">
+      <AccountMenu viewer={viewer} />
+      <nav className="flex flex-col gap-1">
+        {/* A button part, not a bare link: the assistant sees only UI SDK's parts. */}
+        <NavButton
+          className={`${row} aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold h-8`}
+          render={<Link to="/conversaciones" />}
+          onClick={onNavigate}
         >
           <MessagesSquareIcon aria-hidden />
           Conversaciones
-        </Link>
+        </NavButton>
       </nav>
-      <div className="flex flex-col gap-1">
-        <div className="px-2">
-          <p className="truncate font-medium">{viewer.name}</p>
-          <p className="text-muted-foreground truncate">{viewer.email}</p>
-        </div>
-        {failed && (
-          <p role="alert" className="text-destructive px-2">
-            No pudimos cerrar la sesión. Probá de nuevo.
-          </p>
-        )}
-        <button type="button" className={item} onClick={() => void leave()}>
-          <LogOutIcon aria-hidden />
-          Cerrar sesión
-        </button>
-      </div>
+    </div>
+  );
+}
+
+/** The app's menu, beside every screen; on a phone, `MobileNavigation` opens it instead. */
+export function AppSidebar({ viewer }: { viewer: Viewer }) {
+  return (
+    <aside className="text-sidebar-foreground w-60 shrink-0 max-md:hidden">
+      <Navigation viewer={viewer} />
     </aside>
+  );
+}
+
+/** The button that opens the app's menu on a phone. */
+export function MobileNavigation({ viewer }: { viewer: Viewer }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Drawer side="left" open={open} onOpenChange={setOpen}>
+      <DrawerTrigger
+        aria-label="Abrir menú"
+        className={`${buttonClass("ghost", "icon")} md:hidden`}
+      >
+        <MenuIcon aria-hidden />
+      </DrawerTrigger>
+      <DrawerContent title="Menú">
+        <Navigation viewer={viewer} onNavigate={() => setOpen(false)} />
+      </DrawerContent>
+    </Drawer>
   );
 }
