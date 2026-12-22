@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 import { loadEnv } from "vite-plus";
 
@@ -55,8 +56,7 @@ export function renderEnvLocal(port: number): string {
 }
 
 export function parseEnvPort(content: string): number | undefined {
-  const match = /^PORT="?(\d+)"?$/m.exec(content);
-  return match ? Number(match[1]) : undefined;
+  return Number(parseEnv(content).PORT) || undefined;
 }
 
 export function git(args: string[]): string {

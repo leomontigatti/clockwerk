@@ -30,10 +30,11 @@ function useSignIn(returnTo: string) {
     try {
       const refusal = await attempt();
       if (refusal === null) {
+        // Still pending: the form stays closed until the new page replaces it.
         startNewSession(returnTo);
-      } else {
-        setError(refusal);
+        return;
       }
+      setError(refusal);
     } catch (thrown) {
       log.error("sign-in", "a sign-in threw", { error: errorClass(thrown) });
       setError(failed);

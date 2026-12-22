@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import * as z from "zod";
 
 import { DevSignIn, PasswordSignIn } from "#/components/sign-in-forms.tsx";
+import { useReloadOnSessionChange } from "#/hooks/use-session-guard.ts";
 import { returnPath } from "#/lib/return-path.ts";
 import { getViewer } from "#/server/account.functions.ts";
 import { getSignIn } from "#/server/sign-in.functions.ts";
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/ingresar")({
 
 function SignIn() {
   const signIn = Route.useLoaderData();
+  // Back to a form left mid sign-in would find its button still disabled.
+  useReloadOnSessionChange();
   const returnTo = Route.useSearch().volver ?? "/";
   return (
     <main className="flex min-h-svh items-center justify-center p-6">

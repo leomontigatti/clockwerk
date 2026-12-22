@@ -52,6 +52,8 @@ describe("signing in at /api/auth", () => {
 
     expect(response.ok).toBe(false);
     expect((await postToAuth("sign-in/email", credentials)).status).toBe(401);
+    // The email is still free, so no user was left behind either.
+    await expect(addUser("org-a", credentials)).resolves.toMatchObject(credentials);
   });
 
   it("with BETTER_AUTH_URL set, lets in a sign-in from that address and refuses one from another", async () => {

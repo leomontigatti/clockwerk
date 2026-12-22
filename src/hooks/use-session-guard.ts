@@ -4,6 +4,14 @@ import { errorClass, log } from "#/lib/log.ts";
 import { isSignedInAs, reloadForNewSession, reloadOnSessionChange } from "#/lib/session-change.ts";
 import { getViewer } from "#/server/account.functions.ts";
 
+/**
+ * Reloads the page when another tab signs in or out, or when the browser restores
+ * it from its back-forward cache (`reloadOnSessionChange`).
+ */
+export function useReloadOnSessionChange() {
+  useEffect(() => reloadOnSessionChange(), []);
+}
+
 const recheckMs = 5000;
 
 /**
@@ -16,7 +24,7 @@ const recheckMs = 5000;
 export function useSessionGuard(userId: string) {
   const loadedAs = useRef(userId);
 
-  useEffect(() => reloadOnSessionChange(), []);
+  useReloadOnSessionChange();
 
   useEffect(() => {
     if (userId !== loadedAs.current) {

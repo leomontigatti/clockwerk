@@ -34,8 +34,15 @@ describe("renderEnvLocal / parseEnvPort", () => {
     expect(parseEnvPort(content)).toBe(5321);
   });
 
-  it("reads no port from a file without one", () => {
-    expect(parseEnvPort('OTHER="x"\n')).toBeUndefined();
+  it.each(["PORT=5331", "PORT = 5331 # mine", "PORT='5331'", "export PORT=5331"])(
+    "reads a port written by hand as %s",
+    (line) => {
+      expect(parseEnvPort(`${line}\n`)).toBe(5331);
+    },
+  );
+
+  it.each(['OTHER="x"\n', 'NOTE="one\nPORT=5331\ntwo"\n'])("reads no port from %j", (content) => {
+    expect(parseEnvPort(content)).toBeUndefined();
   });
 });
 
