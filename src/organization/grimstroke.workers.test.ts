@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { connect, pair } from "#/dev/fake-grimstroke.ts";
 import {
   adminCaller,
+  networkTo,
   setUpTestOrganization,
   staffCaller,
 } from "#/organization/organization.test-support.ts";
-import { networkTo } from "#/test-support/grimstroke-network.ts";
 
 const minute = 60_000;
 
@@ -43,8 +43,8 @@ async function paired(at: Awaited<ReturnType<typeof setUp>>) {
   return pairing;
 }
 
-async function connection(organization: Organization) {
-  const read = await organization.grimstroke(staffCaller);
+async function connection(organization: Organization, caller = adminCaller) {
+  const read = await organization.grimstroke(caller);
   return read.ok ? read.connection : read.reason;
 }
 
@@ -63,7 +63,7 @@ describe("the pairing code", () => {
   it("is read whatever its case, spaces and dashes", async () => {
     const at = await setUp();
     const code = await newCode(at.organization);
-    const typed = ` ${code.slice(0, 4).toLowerCase()} - ${code.slice(4).toLowerCase()} `;
+    const typed = `${" - ".repeat(30)}${code.slice(0, 4).toLowerCase()} - ${code.slice(4)} `;
 
     expect(await pair(at.network, at.address, typed)).not.toBeNull();
   });
@@ -79,13 +79,16 @@ describe("the pairing code", () => {
     expect(await pair(at.network, at.address, inTime)).not.toBeNull();
   });
 
-  it("stops working after ten wrong guesses", async () => {
+  it.each([
+    { guesses: 9, works: true },
+    { guesses: 10, works: false },
+  ])("after $guesses wrong guesses, works: $works", async ({ guesses, works }) => {
     const at = await setUp();
     const code = await newCode(at.organization);
-    for (let guess = 0; guess < 10; guess += 1) {
+    for (let guess = 0; guess < guesses; guess += 1) {
       expect(await pair(at.network, at.address, "WRONG234")).toBeNull();
     }
-    expect(await pair(at.network, at.address, code)).toBeNull();
+    expect((await pair(at.network, at.address, code)) !== null).toBe(works);
   });
 
   it("is replaced by a newer one", async () => {
@@ -110,7 +113,7 @@ describe("the pairing code", () => {
 });
 
 describe("the connection", () => {
-  it("shows every member whether grimstroke is paired and connected", async () => {
+  it("shows an admin and staff whether grimstroke is paired and connected", async () => {
     const at = await setUp();
     expect(await connection(at.organization)).toBe("unpaired");
 
@@ -119,6 +122,7 @@ describe("the connection", () => {
 
     const connected = await connect(at.network, pairing);
     expect(await connection(at.organization)).toBe("connected");
+    expect(await connection(at.organization, staffCaller)).toBe("connected");
 
     if (connected.ok) {
       connected.socket.close();
@@ -142,14 +146,16 @@ describe("the connection", () => {
     expect(await connection(at.organization)).toBe("disconnected");
   });
 
-  it("is refused in a version it does not speak", async () => {
+  it("is refused in a version it does not speak, and the open one stays", async () => {
     const at = await setUp();
     const pairing = await paired(at);
+    await connect(at.network, pairing);
 
     expect(await connect(at.network, pairing, ["grimstroke.v2"])).toEqual({
       ok: false,
       status: 400,
     });
+    expect(await connection(at.organization)).toBe("connected");
     expect(await connect(at.network, pairing, ["grimstroke.v2", "grimstroke.v1"])).toMatchObject({
       ok: true,
       protocol: "grimstroke.v1",

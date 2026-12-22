@@ -6,19 +6,22 @@ import type { Organization } from "#/organization/organization.ts";
 // (https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md). It has no
 // session: the address names the organization, and its object checks the code or the token.
 
-const paths = new URLPattern({ pathname: "/grimstroke/:organizationId/:action(pair|connect)" });
+const paths = new URLPattern({
+  pathname: "/grimstroke/:organizationId([\\w\\-]+)/:action(pair|connect)",
+});
 
-const pairSchema = z.object({ contract: z.literal(1), code: z.string().max(64) });
+const pairSchema = z.object({ contract: z.literal(1), code: z.string() });
 
 /** The address staff type into grimstroke, which is also its inbox's URL. */
 function grimstrokeAddress(origin: string, organizationId: string) {
-  return `${origin}/grimstroke/${encodeURIComponent(organizationId)}`;
+  return `${origin}/grimstroke/${organizationId}`;
 }
 
 /**
  * Serves a request of grimstroke's; null when the path is not one. `find` gives
  * the organization's object, or null when there is no such organization: an
- * object is created by calling it, so a made-up address must reach none.
+ * object is created by calling it, so a made-up address must reach none, and is
+ * refused as a wrong code or token is.
  */
 export async function serveGrimstroke(
   request: Request,
@@ -28,13 +31,10 @@ export async function serveGrimstroke(
   if (!groups?.organizationId) {
     return null;
   }
-  const organizationId = decodeURIComponent(groups.organizationId);
+  const { organizationId } = groups;
   const organization = await find(organizationId);
-  if (!organization) {
-    return new Response(null, { status: 404 });
-  }
   if (groups.action === "connect") {
-    return organization.fetch(request);
+    return organization ? organization.fetch(request) : new Response(null, { status: 401 });
   }
   if (request.method !== "POST") {
     return new Response(null, { status: 405 });
@@ -43,8 +43,8 @@ export async function serveGrimstroke(
   if (!body.success) {
     return new Response(null, { status: 400 });
   }
-  const paired = await organization.pairGrimstroke(body.data.code);
-  return paired.ok
+  const paired = await organization?.pairGrimstroke(body.data.code);
+  return paired?.ok
     ? Response.json({
         url: grimstrokeAddress(new URL(request.url).origin, organizationId),
         token: paired.token,

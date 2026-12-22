@@ -38,8 +38,10 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 ## clockwerk rules
 
 - **The organization's object is the boundary.** A server function reaches data only through
-  `withOrganization()`, which takes the organization and the caller from the verified session. The one
-  exception is the dev sign-in, which seeds the dev organization before anyone is signed in.
+  `withOrganization()`, which takes the organization and the caller from the verified session. Two
+  exceptions have no session: the dev sign-in, which seeds the dev organization, and grimstroke
+  (`src/server/grimstroke-route.ts`), whose address names the organization and whose code or token
+  the object checks (`src/organization/grimstroke.ts`).
 - **The object authorizes every call** from its own member table: a public method is one
   `return this.as(caller, requirement, (acting) => …)`. The exceptions are named in `vite.config.ts`.
 - **Checks and writes are synchronous**, in one `database.transaction`, so nothing comes between them.
