@@ -429,10 +429,22 @@ export default defineConfig({
         // The organization object's class. The entry points that take no caller, so
         // `this.as` cannot authorize them: the setup and the dev sign-in's member list,
         // which the Worker calls before anyone signs in (src/dev/seed.ts,
-        // src/server/sign-in.functions.ts).
+        // src/server/sign-in.functions.ts); and grimstroke's, whose code or token the
+        // object checks itself (src/server/grimstroke-route.ts).
         files: ["src/organization/organization*.ts"],
         rules: {
-          "object/authorized-methods": ["error", { unauthorized: ["setUp", "activeMembers"] }],
+          "object/authorized-methods": [
+            "error",
+            {
+              unauthorized: [
+                "setUp",
+                "activeMembers",
+                "pairGrimstroke",
+                "fetch",
+                "webSocketMessage",
+              ],
+            },
+          ],
         },
       },
       {

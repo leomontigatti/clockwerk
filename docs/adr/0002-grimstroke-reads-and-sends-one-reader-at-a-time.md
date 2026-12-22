@@ -37,3 +37,5 @@ sends. Coexistence's signup unlinks every device, so that is the switchover.
   yet proven on a real number, and to fall back to conversation, text and time.
 - The app only replies in existing chats, since starting chats is a known cause
   of bans. New ones start on the phone.
+
+Governs: `src/organization/grimstroke.ts`, `src/server/grimstroke-route.ts`

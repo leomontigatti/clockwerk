@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { roleNames } from "#/lib/access.ts";
 
-import { flag, timestamps } from "#/organization/schema-columns.ts";
+import { flag, instant, timestamps } from "#/organization/schema-columns.ts";
 
 // The organization object's SQLite schema (ADR-0001). Everything in it belongs to
 // the one organization the object is, so no table carries an organization id.
@@ -33,3 +33,16 @@ export const member = sqliteTable(
   },
   (table) => [uniqueIndex("member_email_unique").on(sql`lower(${table.email})`)],
 );
+
+/** The one-time code that pairs grimstroke: one row at most, gone once used. */
+export const pairingCode = sqliteTable("pairing_code", {
+  code: text("code").primaryKey(),
+  expiresAt: instant("expires_at").notNull(),
+  wrongGuesses: integer("wrong_guesses").notNull().default(0),
+});
+
+/** The computer whose grimstroke is paired: one row at most, by its token's SHA-256. */
+export const grimstrokePairing = sqliteTable("grimstroke_pairing", {
+  tokenHash: text("token_hash").primaryKey(),
+  createdAt: timestamps.createdAt,
+});

@@ -27,6 +27,14 @@ run `pnpm auth:migrate`, put any `BETTER_AUTH_SECRET` of 32 characters or more i
 start the server. The dev members sign in with `devPassword` (`src/dev/world.ts`). There is no public
 sign-up.
 
+## A fake grimstroke
+
+`pnpm grimstroke:fake <address> <code>` stands in for the office computer: it pairs with a one-time
+code, then stays connected until Ctrl+C. With no arguments it connects with the last pairing. The
+address is `<the app's address>/grimstroke/dev-organization`. It speaks
+[grimstroke's contract](https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md),
+with no WhatsApp and no number behind it.
+
 ## Schemas
 
 - The organization object's: `src/organization/schema.ts`, then `pnpm organization:generate`. The

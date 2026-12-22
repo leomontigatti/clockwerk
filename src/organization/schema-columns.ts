@@ -2,7 +2,7 @@ import { integer } from "drizzle-orm/sqlite-core";
 
 // The column kinds the organization object's tables share (`schema.ts`).
 
-const instant = (name: string) => integer(name, { mode: "number" });
+export const instant = (name: string) => integer(name, { mode: "number" });
 
 export const flag = (name: string) => integer(name, { mode: "boolean" });
 
