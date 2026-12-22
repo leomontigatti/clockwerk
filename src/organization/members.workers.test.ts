@@ -52,6 +52,7 @@ describe("setting up an organization", () => {
         admin: { ...adminCaller, name: " ", email: "ana@example.com" },
       }),
     ).toEqual({ ok: false, reason: "invalidMember" });
+    expect(await organization.activeMembers()).toEqual([]);
 
     const admin = { ...adminCaller, name: "Ana Admin", email: "ana@example.com" };
     expect(await organization.setUp({ organizationId, name: "Uno", admin })).toEqual({ ok: true });

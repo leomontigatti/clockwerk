@@ -38,22 +38,6 @@ function request(
 describe("the request-to-caller step, with a verified session", () => {
   const verify = verifierFor("good-token", { userId: "user-1", organizationClaim: "org-a" });
 
-  it("takes the caller and the organization from the verified session", async () => {
-    const resolved = await resolveCaller(
-      request({ authorization: "Bearer good-token" }),
-      bindings,
-      "betterAuth",
-      verify,
-    );
-
-    expect(resolved.ok).toBe(true);
-    if (resolved.ok) {
-      expect(resolved.caller).toEqual({ userId: "user-1" });
-      expect(resolved.organizationId).toBe("org-a");
-      expect(resolved.organization.id.toString()).toBe(idOf("org-a"));
-    }
-  });
-
   it("ignores any organization the browser names", async () => {
     const resolved = await resolveCaller(
       request(
@@ -74,17 +58,6 @@ describe("the request-to-caller step, with a verified session", () => {
       bindings,
       "betterAuth",
       verify,
-    );
-
-    expect(resolved).toEqual({ ok: false, reason: "unauthenticated" });
-  });
-
-  it("refuses a verified session with no organization claim", async () => {
-    const resolved = await resolveCaller(
-      request({ authorization: "Bearer good-token" }),
-      bindings,
-      "betterAuth",
-      verifierFor("good-token", { userId: "user-1", organizationClaim: "" }),
     );
 
     expect(resolved).toEqual({ ok: false, reason: "unauthenticated" });

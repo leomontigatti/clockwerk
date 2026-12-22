@@ -31,9 +31,9 @@ function useSignIn(returnTo: string) {
       const refusal = await attempt();
       if (refusal === null) {
         startNewSession(returnTo);
-        return;
+      } else {
+        setError(refusal);
       }
-      setError(refusal);
     } catch (thrown) {
       log.error("sign-in", "a sign-in threw", { error: errorClass(thrown) });
       setError(failed);

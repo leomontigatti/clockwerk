@@ -242,8 +242,8 @@ function skipGroup(texts: string[], at: number): number {
 
 export type TestCount = { cases: number; weakeners: Record<string, number> };
 
-// The names `it` and `test` go by in this file, with `import { test as setup }`, as
-// playwright's setup project writes it.
+// The names `it` and `test` go by in this file, aliases such as
+// `import { test as setup }` included.
 function caseNames(tokens: Token[]): Set<string> {
   const names = new Set(caseRoots);
   tokens.forEach((token, index) => {

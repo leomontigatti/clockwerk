@@ -127,7 +127,8 @@ export async function createCredentialUser(
 ): Promise<{ ok: true } | { ok: false; reason: "emailTaken" }> {
   const { password, ...person } = input;
   const email = person.email.toLowerCase();
-  const taken = await drizzle(env.AUTH_DB)
+  const database = drizzle(env.AUTH_DB);
+  const taken = await database
     .select({ id: schema.user.id })
     .from(schema.user)
     .where(eq(schema.user.email, email))
@@ -135,16 +136,20 @@ export async function createCredentialUser(
   if (taken) {
     return { ok: false, reason: "emailTaken" };
   }
-  const context = await authFor(env).$context;
-  await context.internalAdapter.createUser(
-    { ...person, email, emailVerified: false },
-    { method: "admin" },
-  );
-  await context.internalAdapter.linkAccount({
+  const now = new Date();
+  const stamps = { createdAt: now, updatedAt: now };
+  const credential = {
+    id: crypto.randomUUID(),
     userId: person.id,
     providerId: "credential",
     accountId: person.id,
     password: await hashPassword(password),
-  });
+  };
+  // One batch, which D1 runs whole or not at all: a user without a password could
+  // never sign in, and their email would stay taken.
+  await database.batch([
+    database.insert(schema.user).values({ ...person, email, ...stamps }),
+    database.insert(schema.account).values({ ...credential, ...stamps }),
+  ]);
   return { ok: true };
 }

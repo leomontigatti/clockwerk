@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { migrationProblems } from "./check-migrations.ts";
-import type { Migrations } from "./check-migrations.ts";
+import type { Migrations, Source } from "./check-migrations.ts";
 
 const entry = (idx: number) => ({
   idx,
@@ -14,6 +14,8 @@ const entry = (idx: number) => ({
 const journalOf = (entries: unknown[], dialect = "sqlite") =>
   JSON.stringify({ version: "7", dialect, entries }, null, 2);
 
+const source: Source = { directory: "migrations", generate: "pnpm generate" };
+
 const main: Migrations = {
   sql: {
     "0000_organization.sql": "CREATE TABLE a (id integer);",
@@ -25,7 +27,7 @@ const main: Migrations = {
 describe("frozen migrations", () => {
   test("passes the migrations on main unchanged, with a new one appended", () => {
     expect(
-      migrationProblems(main, {
+      migrationProblems(source, main, {
         sql: { ...main.sql, "0002_organization.sql": "CREATE TABLE c (id integer);" },
         journal: journalOf([entry(0), entry(1), entry(2)]),
       }),
@@ -34,7 +36,7 @@ describe("frozen migrations", () => {
 
   test("passes a journal written with other whitespace", () => {
     expect(
-      migrationProblems(main, {
+      migrationProblems(source, main, {
         ...main,
         journal: JSON.stringify({ version: "7", dialect: "sqlite", entries: [entry(0), entry(1)] }),
       }),
@@ -42,7 +44,7 @@ describe("frozen migrations", () => {
   });
 
   test("reports a migration on main that was edited or deleted", () => {
-    const problems = migrationProblems(main, {
+    const problems = migrationProblems(source, main, {
       ...main,
       sql: { "0000_organization.sql": "CREATE TABLE a (id integer, name text);" },
     });
@@ -60,7 +62,7 @@ describe("frozen migrations", () => {
       [entry(1), entry(0)],
       [entry(0), entry(2), entry(1)],
     ]) {
-      const problems = migrationProblems(main, { ...main, journal: journalOf(entries) });
+      const problems = migrationProblems(source, main, { ...main, journal: journalOf(entries) });
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain("_journal.json");
     }
@@ -72,7 +74,7 @@ describe("frozen migrations", () => {
       entry(3),
       { ...entry(2), when: entry(1).when },
     ]) {
-      const problems = migrationProblems(main, {
+      const problems = migrationProblems(source, main, {
         sql: { ...main.sql, "0002_organization.sql": "CREATE TABLE c (id integer);" },
         journal: journalOf([entry(0), entry(1), appended]),
       });
@@ -83,7 +85,7 @@ describe("frozen migrations", () => {
 
   test("reports a journal whose other fields changed, or that cannot be read", () => {
     for (const journal of [journalOf([entry(0), entry(1)], "postgresql"), "{", undefined]) {
-      const problems = migrationProblems(main, { ...main, journal });
+      const problems = migrationProblems(source, main, { ...main, journal });
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain("_journal.json");
     }

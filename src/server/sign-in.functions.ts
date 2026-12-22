@@ -12,14 +12,10 @@ import { currentAuthMode, forwardCookies, workerEnv } from "#/server/with-organi
 // (`src/lib/password-sign-in.ts`); without it, the dev sign-in picks a member of
 // the dev organization, seeded on its first use (`src/dev/seed.ts`).
 
-async function seededDevMembers() {
-  const organization = organizationObject(workerEnv, devOrganizationId);
-  const members = await organization.activeMembers();
-  if (members.length > 0) {
-    return members;
-  }
-  await seedDevOrganization(organization);
-  return organization.activeMembers();
+// Opens the object without `withOrganization()`: nobody is signed in yet, and the
+// organization is always the dev one.
+function seededDevMembers() {
+  return seedDevOrganization(organizationObject(workerEnv, devOrganizationId));
 }
 
 /**

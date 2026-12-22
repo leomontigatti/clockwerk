@@ -6,13 +6,14 @@ import type { WorkerEnv } from "#/server/caller.ts";
 
 /**
  * Fills the dev organization's object with `src/dev/world.ts`, through the
- * object's own methods. One already set up keeps what it has: two first page
- * loads at once seed it once.
+ * object's own methods, and returns its members. Each call adds only what is
+ * missing, so a seed cut short is finished by the next page load.
  */
 export async function seedDevOrganization(organization: DurableObjectStub<Organization>) {
   const { admin, staff } = devPeople;
   await organization.setUp({ organizationId: devOrganizationId, name: devOrganizationName, admin });
   await organization.addMember({ userId: admin.userId }, { ...staff, role: "staff" });
+  return organization.activeMembers();
 }
 
 /**

@@ -61,7 +61,7 @@ regexes = [
   '''^[<\[{(].*[>\]})]$''',
   '''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''',
   '''^%[A-Za-z0-9_]+%$''',
-  # The local-only role password and the docker-image default. Exempting the
+  # Passwords everyone uses as a placeholder. Exempting the
   # *password* keeps the host free: exempting bare hosts would hide a real
   # `postgres://admin:pw@db/app`.
   '''^(?i:postgres|password|pass|passwd|secret|changeme|your[-_]?password|xxx+|\*+|\.\.\.+)$''',

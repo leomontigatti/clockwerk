@@ -1,6 +1,5 @@
 // A sign-in or a sign-out loads the app afresh in every open tab. Whatever a
-// tab holds in memory (the router's loader cache, the query cache, the screen
-// itself) belongs to whoever was signed in before, so a full page load drops
+// tab holds in memory (the router's loader cache, the screen itself) belongs to whoever was signed in before, so a full page load drops
 // it all instead of each cache being cleared by hand.
 //
 // The change is written to local storage, and other tabs hear it through the

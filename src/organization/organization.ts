@@ -69,6 +69,8 @@ export class Organization extends DurableObject {
   }
 
   addMember(caller: Caller, input: MemberInput) {
-    return this.as(caller, "admin", () => insertMember(this.#database, input));
+    return this.as(caller, "admin", () =>
+      this.#database.transaction((tx) => insertMember(tx, input)),
+    );
   }
 }

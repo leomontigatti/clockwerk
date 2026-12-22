@@ -46,18 +46,12 @@ describe("signing in at /api/auth", () => {
   });
 
   it("is not open to sign-up", async () => {
-    const response = await postToAuth("sign-up/email", {
-      name: "Intrusa",
-      email: "intrusa@example.com",
-      password: "a-password",
-    });
+    const credentials = { email: "intrusa@example.com", password: "a-password" };
+
+    const response = await postToAuth("sign-up/email", { name: "Intrusa", ...credentials });
 
     expect(response.ok).toBe(false);
-    expect(
-      await env.AUTH_DB.prepare("select id from user where email = ?")
-        .bind("intrusa@example.com")
-        .first(),
-    ).toBeNull();
+    expect((await postToAuth("sign-in/email", credentials)).status).toBe(401);
   });
 
   it("with BETTER_AUTH_URL set, lets in a sign-in from that address and refuses one from another", async () => {
@@ -80,6 +74,21 @@ describe("signing in at /api/auth", () => {
     expect(own.status).toBe(200);
     expect(other.status).toBe(403);
     expect(other.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe("creating a user who signs in", () => {
+  it("leaves nothing behind when it fails half-way, so a retry works", async () => {
+    const user = { email: "ana@example.com", password: "the-password" };
+    await env.AUTH_DB.prepare(
+      "create trigger refuse_account before insert on account begin select raise(abort, 'refused'); end",
+    ).run();
+    await expect(addUser("org-a", user)).rejects.toThrow();
+    await env.AUTH_DB.prepare("drop trigger refuse_account").run();
+
+    await addUser("org-a", user);
+
+    expect((await postToAuth("sign-in/email", user)).status).toBe(200);
   });
 });
 

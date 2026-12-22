@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { choosePort, devPort, parseEnvPort, renderEnvLocal } from "./worktree-port.ts";
+import { choosePort, devPort, parseEnvPort, renderEnvLocal, withPort } from "./worktree-port.ts";
 
 describe("choosePort", () => {
   it("is stable for the same worktree", () => {
@@ -25,6 +25,13 @@ describe("choosePort", () => {
 describe("renderEnvLocal / parseEnvPort", () => {
   it("writes a file whose port reads back", () => {
     expect(parseEnvPort(renderEnvLocal(5321))).toBe(5321);
+  });
+
+  it("adds the port to a file that sets other variables, keeping them", () => {
+    const content = withPort('OTHER="x"', 5321);
+
+    expect(content.split("\n")[0]).toBe('OTHER="x"');
+    expect(parseEnvPort(content)).toBe(5321);
   });
 
   it("reads no port from a file without one", () => {

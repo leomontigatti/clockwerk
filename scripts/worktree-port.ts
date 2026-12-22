@@ -80,12 +80,20 @@ function isMainCheckout(root: string): boolean {
   );
 }
 
-// Writes the worktree's `.env.local` when it has none; returns the port it wrote.
+/** An `.env.local` with `port` added below what it has. */
+export function withPort(content: string, port: number): string {
+  const kept = content === "" || content.endsWith("\n") ? content : `${content}\n`;
+  return kept + renderEnvLocal(port);
+}
+
+// Writes the worktree's port to its `.env.local` when that sets none; returns the port it wrote.
 function ensure(): number | undefined {
   const root = git(["rev-parse", "--show-toplevel"]);
   const envLocalPath = path.join(root, ENV_LOCAL);
 
-  if (isMainCheckout(root) || existsSync(envLocalPath)) {
+  const content = existsSync(envLocalPath) ? readFileSync(envLocalPath, "utf8") : "";
+
+  if (isMainCheckout(root) || parseEnvPort(content) !== undefined) {
     return undefined;
   }
 
@@ -99,7 +107,7 @@ function ensure(): number | undefined {
   );
   const port = choosePort(path.basename(root), claimed);
 
-  writeFileSync(envLocalPath, renderEnvLocal(port));
+  writeFileSync(envLocalPath, withPort(content, port));
   return port;
 }
 
