@@ -25,17 +25,17 @@ function Whatsapp() {
 function OfficeComputer() {
   const { viewer } = Route.useRouteContext();
   const { connection, pairedAt, address } = useGrimstroke();
-  // The pairing an admin is replacing: once another takes its place, the steps are done.
-  const [replacing, setReplacing] = useState<number | null>(null);
+  // When the pairing an admin is replacing was made: once another takes its place, the steps are done.
+  const [replacedPairedAt, setReplacedPairedAt] = useState<number | null>(null);
+  const isPaired = pairedAt !== null;
+  const isReplacing = isPaired && replacedPairedAt === pairedAt;
   const isAdmin = viewer.role === "admin";
 
-  if (isAdmin && replacing === pairedAt) {
-    return (
-      <PairGrimstroke
-        address={address}
-        onCancel={pairedAt === null ? undefined : () => setReplacing(null)}
-      />
-    );
+  if (isAdmin && !isPaired) {
+    return <PairGrimstroke address={address} />;
+  }
+  if (isAdmin && isReplacing) {
+    return <PairGrimstroke address={address} replacing onBack={() => setReplacedPairedAt(null)} />;
   }
   const { title, description } = connectionCopy[connection];
   return (
@@ -47,11 +47,11 @@ function OfficeComputer() {
       </h2>
       <p className="text-muted-foreground max-w-sm">{description}</p>
       {isAdmin && (
-        <Button variant="link" onClick={() => setReplacing(pairedAt)}>
+        <Button variant="link" onClick={() => setReplacedPairedAt(pairedAt)}>
           Conectar otra computadora
         </Button>
       )}
-      {!isAdmin && connection === "unpaired" && (
+      {!isAdmin && !isPaired && (
         <p className="text-muted-foreground">Un administrador puede conectar una computadora.</p>
       )}
     </div>

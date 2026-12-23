@@ -111,21 +111,23 @@ function Step(props: { number: number; title: string; children?: ReactNode }) {
   );
 }
 
-/** The steps that pair the office computer; with `onCancel`, another in place of the one paired. */
+/** The steps that pair the office computer or, when `replacing`, another in its place. */
 export function PairGrimstroke({
   address,
-  onCancel,
+  replacing = false,
+  onBack,
 }: {
   address: string;
-  onCancel?: (() => void) | undefined;
+  replacing?: boolean;
+  onBack?: () => void;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 p-6 text-sm">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-medium">Conectá la computadora de la oficina</h2>
         <p className="text-muted-foreground">
-          {onCancel
-            ? "Al conectar otra, la de ahora deja de funcionar."
+          {replacing
+            ? "Al conectar otra, la de ahora deja de funcionar, y se pierden los mensajes que todavía no entregó."
             : "Los mensajes de WhatsApp llegan por ella, así que tiene que quedar prendida."}
         </p>
       </div>
@@ -143,9 +145,9 @@ export function PairGrimstroke({
           <ConnectionDot connection="unpaired" />
           Esperando a la computadora…
         </p>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
-            Cancelar
+        {onBack && (
+          <Button variant="ghost" onClick={onBack}>
+            Volver
           </Button>
         )}
       </div>

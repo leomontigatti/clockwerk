@@ -136,16 +136,20 @@ describe("the connection", () => {
     const at = await setUp();
     expect(await at.organization.grimstroke(adminCaller)).toMatchObject({ pairedAt: null });
 
-    const start = Date.now();
+    const pairedAt = async () => {
+      const read = await at.organization.grimstroke(adminCaller);
+      return read.ok ? read.pairedAt : read.reason;
+    };
+    passTime(0);
+    const first = Date.now();
     await paired(at);
-    const first = await at.organization.grimstroke(adminCaller);
     passTime(minute);
-    await paired(at);
-    const second = await at.organization.grimstroke(adminCaller);
+    expect(await pairedAt()).toBe(first);
 
-    const pairedAt = [first, second].map((read) => (read.ok ? read.pairedAt : null));
-    expect(pairedAt[0]).toBeGreaterThanOrEqual(start);
-    expect(pairedAt[1]).toBeGreaterThanOrEqual(start + minute);
+    const second = Date.now();
+    await paired(at);
+    passTime(minute);
+    expect(await pairedAt()).toBe(second);
   });
 
   it("is refused without a pairing, and with a token that is not the pairing's", async () => {

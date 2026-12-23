@@ -3,21 +3,27 @@ import "#/test-support/jsdom.ts";
 
 import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
 
 import { routeTree } from "#/routeTree.gen.ts";
+import { unnamedControls } from "#/test-support/unnamed-controls.ts";
 
 // The WhatsApp screen, cut from the server: the tests say what each call answers.
 interface Server {
   role: string;
   grimstroke: { connection: string; pairedAt: number | null };
   createPairingCode: Mock;
+  answers: "the state" | "a refusal" | "nothing";
+  reload: Mock;
 }
 const server = vi.hoisted((): Server => ({
   role: "admin",
   grimstroke: { connection: "unpaired", pairedAt: null },
   createPairingCode: vi.fn(),
+  answers: "the state",
+  reload: vi.fn(),
 }));
 vi.mock("#/server/account.functions.ts", () => ({
   getViewer: () =>
@@ -33,13 +39,22 @@ vi.mock("#/server/account.functions.ts", () => ({
     }),
 }));
 vi.mock("#/server/grimstroke.functions.ts", () => ({
-  getGrimstroke: () =>
-    Promise.resolve({
-      ok: true,
-      address: "https://clockwerk.test/grimstroke/an-id",
-      ...server.grimstroke,
-    }),
+  getGrimstroke: () => {
+    if (server.answers === "nothing") {
+      return Promise.reject(new Error("down"));
+    }
+    return Promise.resolve(
+      server.answers === "a refusal"
+        ? { ok: false, reason: "unauthenticated" }
+        : { ok: true, address: "https://clockwerk.test/grimstroke/an-id", ...server.grimstroke },
+    );
+  },
   createPairingCode: server.createPairingCode,
+}));
+// The page's own reload, which jsdom does not have.
+vi.mock(import("#/lib/session-change.ts"), async (original) => ({
+  ...(await original()),
+  reloadForNewSession: server.reload,
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));
@@ -48,6 +63,8 @@ vi.mock("#/styles.css?url", () => ({ default: undefined }));
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   server.role = "admin";
+  server.answers = "the state";
+  server.reload.mockReset();
   server.grimstroke = { connection: "unpaired", pairedAt: null };
   server.createPairingCode.mockReset();
   server.createPairingCode.mockResolvedValue({ ok: true, code: "K7QM2XWD", expiresAt: Date.now() });
@@ -65,10 +82,12 @@ async function open() {
   await screen.findByRole("heading", { level: 1 });
 }
 
+const nextCheck = () => act(() => vi.advanceTimersByTimeAsync(6000));
+
 /** What the server says from now on, once the screen has asked again. */
 async function becomes(connection: string, pairedAt: number) {
   server.grimstroke = { connection, pairedAt };
-  await act(() => vi.advanceTimersByTimeAsync(6000));
+  await nextCheck();
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -102,7 +121,7 @@ describe("the WhatsApp screen", () => {
     server.grimstroke = { connection: "disconnected", pairedAt: 1 };
     await open();
     click("Conectar otra computadora");
-    click("Cancelar");
+    click("Volver");
 
     expect(steps()).toBeNull();
   });
@@ -135,5 +154,45 @@ describe("the WhatsApp screen", () => {
 
     expect(steps()).toBeNull();
     expect(screen.queryByRole("button", { name: /Crear|Conectar/ })).toBeNull();
+  });
+
+  it("stops saying connected while it cannot ask, keeps the code on screen, and recovers", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.grimstroke = { connection: "connected", pairedAt: 1 };
+    await open();
+    click("Conectar otra computadora");
+    click("Crear código");
+    await screen.findByText("K7QM-2XWD");
+
+    server.answers = "nothing";
+    await nextCheck();
+    expect(screen.queryByRole("link", { name: "Computadora Conectada" })).toBeNull();
+    expect(screen.getByText("K7QM-2XWD")).toBeDefined();
+
+    server.answers = "the state";
+    await nextCheck();
+    expect(screen.getByRole("link", { name: "Computadora Conectada" })).toBeDefined();
+  });
+
+  it("reloads once the session has ended, and only then", async () => {
+    await open();
+    await nextCheck();
+    expect(server.reload).not.toHaveBeenCalled();
+
+    server.answers = "a refusal";
+    await nextCheck();
+    expect(server.reload).toHaveBeenCalledOnce();
+  });
+
+  it("names the controls that show up along the way", async () => {
+    const agent = createAgent();
+    server.grimstroke = { connection: "connected", pairedAt: 1 };
+    await open();
+    expect(await unnamedControls(agent)).toEqual([]);
+
+    click("Conectar otra computadora");
+    click("Crear código");
+    await screen.findByRole("button", { name: "Copiar código" });
+    expect(await unnamedControls(agent)).toEqual([]);
   });
 });

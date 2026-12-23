@@ -1,18 +1,25 @@
 import { createContext, use, useEffect, useState } from "react";
 
 import { errorClass, log } from "#/lib/log.ts";
+import { reloadForNewSession } from "#/lib/session-change.ts";
 import { getGrimstroke } from "#/server/grimstroke.functions.ts";
 
-export type Grimstroke = Extract<Awaited<ReturnType<typeof getGrimstroke>>, { ok: true }>;
+type Loaded = Extract<Awaited<ReturnType<typeof getGrimstroke>>, { ok: true }>;
+
+/** What the server last said, with the connection unknown while it cannot be asked. */
+export type Grimstroke = Omit<Loaded, "connection"> & {
+  connection: Loaded["connection"] | "unknown";
+};
 
 const recheckMs = 5000;
 
 /**
  * The state of the office computer, from the page's load and then asked again while
- * the page is in view. A check that fails keeps the last answer until the next one.
+ * the page is in view. A check that fails leaves the connection unknown until the next
+ * one; a refused one means the session ended, and reloads the page.
  */
-export function useLiveGrimstroke(loaded: Grimstroke) {
-  const [grimstroke, setGrimstroke] = useState(loaded);
+export function useLiveGrimstroke(loaded: Loaded) {
+  const [grimstroke, setGrimstroke] = useState<Grimstroke>(loaded);
 
   useEffect(() => {
     let stopped = false;
@@ -28,9 +35,11 @@ export function useLiveGrimstroke(loaded: Grimstroke) {
         if (stopped) {
           return;
         }
-        if (result?.ok) {
-          setGrimstroke(result);
+        if (result && !result.ok) {
+          reloadForNewSession();
+          return;
         }
+        setGrimstroke((last) => result ?? { ...last, connection: "unknown" });
       }
       next = setTimeout(() => void check(), recheckMs);
     }

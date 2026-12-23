@@ -22,12 +22,18 @@ export const connectionCopy: Record<
     title: "La computadora está conectada",
     description: "Tiene que quedar prendida para recibir y enviar mensajes.",
   },
+  unknown: {
+    label: "Sin datos",
+    title: "No sabemos si la computadora está conectada",
+    description: "Fijate que este dispositivo tenga internet. Seguimos probando solos.",
+  },
 };
 
 const dots: Record<Connection, string> = {
   unpaired: "bg-muted-foreground",
   disconnected: "bg-warning",
   connected: "bg-success",
+  unknown: "bg-muted-foreground",
 };
 
 /** The state as a colour, always beside its words. */
