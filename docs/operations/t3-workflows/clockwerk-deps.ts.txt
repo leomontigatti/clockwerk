@@ -2,7 +2,7 @@
 // Installed at ~/.t3/workflows/clockwerk-deps.ts; the reviewed copy is
 // docs/operations/t3-workflows/clockwerk-deps.ts.txt in the repo, and the two must match.
 //
-// Procedure: docs/agents/dependency-updates.md § The run. This file only orders the steps and
+// Procedure: docs/agents/dependency-updates.md. This file only orders the steps and
 // checkpoints them; the procedure stays in the repo, reviewed like code.
 //
 // Why `every("1 hour")` and not `daily("09:00", { weekdays: [5] })`: `daily` skips a slot missed
@@ -109,7 +109,7 @@ workflow(
     yield* title(`clockwerk dependencies ${claim.week}`);
     yield* tags(["clockwerk", "deps"]);
 
-    // 2. § The run, up to opening the PR. No babysitting here, so the PR is checkpointed.
+    // 2. § The week's PR, up to opening it. No babysitting here, so the PR is checkpointed.
     const update = yield* agent("update", {
       project: PROJECT,
       workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
@@ -122,7 +122,8 @@ workflow(
         `the PR is open: do not babysit or merge it, and do not start § UI SDK's PR or ` +
         `§ A major's PR; later steps of this workflow do that. Return prUrl (null when nothing ` +
         `moved), moved (each package and hand pin that moved, "<name> <from> → <to>"), heldBack ` +
-        `(each package and pin held back, with why and its issue), auditFindings, uiSdkVersion ` +
+        `(each package and pin held back, with why and its issue, and UI SDK when an open PR ` +
+        `already moves it, with that PR's URL), auditFindings, uiSdkVersion ` +
         `(the version step 9 found, or null), and majors: every npm package major step 9 found, ` +
         `with its issue URL and whether that issue already links an open PR. ${UNATTENDED}`,
     });
@@ -156,7 +157,8 @@ workflow(
     }
 
     // 4. The PRs that wait for the owner: UI SDK's, then one per major. One at a time, since each
-    // validates the whole tree. One that fails does not stop the next.
+    // validates the whole tree. One that fails does not stop the next. A major whose PR is already
+    // open is only listed: an earlier run's agent may have failed before it reported that PR.
     const waiting = [
       ...(update.value.uiSdkVersion === null
         ? []
@@ -177,7 +179,15 @@ workflow(
             `package only (issue: ${major.issueUrl}).`,
         })),
     ];
-    const forOwner: Array<{ what: string; prUrl: string | null; ready: boolean; note: string }> = [];
+    const forOwner: Array<{ what: string; prUrl: string | null; ready: boolean; note: string }> =
+      update.value.majors
+        .filter((major) => major.hasOpenPr)
+        .map((major) => ({
+          what: `${major.package} ${major.version}`,
+          prUrl: null,
+          ready: false,
+          note: `an earlier run's PR is still open, linked from ${major.issueUrl}`,
+        }));
     for (const { name, what, how } of waiting) {
       const opened = yield* agent.try(name, {
         project: PROJECT,

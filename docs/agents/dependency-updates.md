@@ -24,7 +24,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 - **Start from `origin/main`**: `git fetch origin && git merge --ff-only origin/main`, then
   `pnpm install --frozen-lockfile`. The worktree T3 makes can start a commit behind.
-- **Validate the whole tree**, since a bump reaches every suite: `pnpm check`,
+- **Validate the whole tree**, since a bump reaches every suite, one command at a time (the build and
+  the worker-types check write the same generated file): `pnpm check`,
   `pnpm check:worker-types`, `pnpm test:unit` and `pnpm test:workers` with no paths, `pnpm build`,
   `pnpm check:dependency-audit`, `pnpm check:fallow` and `pnpm check:dupes`.
 - **A fix is code like any other**, held to [coding-standards.md](coding-standards.md). One that
@@ -68,15 +69,18 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
      release notes. Leave out UI SDK, and a package in `update.ignoreDeps`, which has its own issue.
    - **UI SDK**: the newest version old enough that both packages have, by
      `pnpm view @ui-sdk/react time --json` and the same for `@ui-sdk/core`. It waits when it is
-     newer than the pinned one and no open PR moves UI SDK.
+     newer than the pinned one and no open PR moves UI SDK; name an open one in the result.
 10. **Open the PR** titled `build(deps): update the dependencies for the week of <date>`, or none
     when nothing moved. Above `## Review`, list the packages and hand pins that moved (from, to),
     what was held back, the skill grants denied, the audit's findings, and the majors waiting with
-    their issues.
+    their issues. An earlier week's PR still open is replaced: carry over what its review or the
+    owner left on it, then close it with a comment linking the new one.
 11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of the
     exception in the root `AGENTS.md`. `main` has no branch protection, so GitHub refuses nothing:
-    read that every check finished and passed before merging. In the workflow this step is
-    `babysit`'s, not `update`'s.
+    before merging, read on the PR's head commit that `checks`, `actions-gate`, `pr-title`,
+    `test-edits` and `review-record`, and any other job a workflow in `.github/workflows/` runs on
+    pull requests, each reported and passed. One not reported yet is still pending. In the workflow
+    this step is `babysit`'s, not `update`'s.
 
 ## UI SDK's PR
 
@@ -146,7 +150,8 @@ No package manager moves these. A new major of one gets an issue and no PR: a pe
   updates to the newest versions.
 - **One project at a time**: ringmaster's update is due from Monday 10:00 and mirana's from
   Wednesday 09:00, on the same laptop. A tick is not free while either has a run going, or has not
-  claimed the week yet; from Sunday only a run going holds it. When one of the two workflows is
+  claimed the week yet; from Sunday only a run going holds it. The other two do not look at
+  clockwerk's, so a run still going on Monday at 10:00 can overlap ringmaster's. When one of the two workflows is
   removed, delete its `<project>/deps/claimed-week` key (`t3 workflow store delete`), or clockwerk's
   run waits for Sunday every week.
 - **Order**: `update` opens the week's PR and `babysit` merges it. `ui-sdk`, then one
