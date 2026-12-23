@@ -2,6 +2,8 @@
 // (https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md), with no
 // WhatsApp behind it: for the tests, and for local work (`pnpm grimstroke:fake`).
 
+import * as z from "zod";
+
 /** What pairing gives grimstroke: the inbox's URL, and the token of every later request. */
 export interface Pairing {
   url: string;
@@ -40,7 +42,43 @@ export async function pair(
   return answer.json<Pairing>();
 }
 
-/** A computer whose number is linked and receiving. */
+const askedSchema = z.object({
+  type: z.enum(["send", "read"]),
+  link_id: z.string(),
+  chat_id: z.string(),
+  /** Of a `send`. */
+  message_id: z.string().default(""),
+  text: z.string().default(""),
+  /** Of a `read`. */
+  message_ids: z.array(z.string()).default([]),
+});
+
+/** A `send` or a `read` clockwerk sent. */
+type Asked = z.infer<typeof askedSchema>;
+
+const heardSchema = z.union([
+  askedSchema,
+  z.object({ type: z.literal("handover_ack"), seq: z.number() }),
+]);
+
+type Json = string | number | boolean | null | undefined | Json[] | JsonObject;
+
+/** A frame, or an item of one. */
+export interface JsonObject {
+  [key: string]: Json;
+}
+
+/** The fields of a `status` a test or a person changes. */
+export interface FakeStatus {
+  whatsapp?: string;
+  reason?: string | null;
+  link_id?: string | null;
+  receive?: boolean | null;
+  phone?: string | null;
+  history_progress?: number | null;
+}
+
+/** What grimstroke says of its WhatsApp: here, a number that is linked and receiving. */
 const linked = {
   type: "status",
   whatsapp: "connected",
@@ -58,6 +96,7 @@ export async function connect(
   network: Network,
   { url, token }: Pairing,
   protocols = ["grimstroke.v1"],
+  status: FakeStatus = {},
 ) {
   const opened = await network.open(`${url}/connect`, token, protocols);
   if (!opened.ok) {
@@ -67,11 +106,47 @@ export async function connect(
   const closed = new Promise<number>((resolve) => {
     socket.addEventListener("close", ({ code }) => resolve(code));
   });
-  socket.send(JSON.stringify(linked));
+  const asked: Asked[] = [];
+  const acknowledged = new Set<number>();
+  let onAsked: (frame: Asked) => void = () => {};
+  socket.addEventListener("message", ({ data }) => {
+    if (typeof data !== "string" || data === "pong") {
+      return;
+    }
+    const frame = heardSchema.parse(JSON.parse(data));
+    if (frame.type === "handover_ack") {
+      acknowledged.add(frame.seq);
+    } else {
+      asked.push(frame);
+      onAsked(frame);
+    }
+  });
+  let seq = 0;
+  const say = (frame: JsonObject) => socket.send(JSON.stringify(frame));
+  say({ ...linked, ...status });
   return {
     ...opened,
     /** The code clockwerk closed it with. */
     closed,
+    /** What clockwerk asked for, in order: replies to send, and messages to mark as read. */
+    asked,
+    /** Hears each thing clockwerk asks for from now on. */
+    listen(listener: (frame: Asked) => void) {
+      onAsked = listener;
+    },
+    status: (change: FakeStatus) => say({ ...linked, ...change }),
+    /** Hands items over as one batch; says whether it has been acknowledged. */
+    handOver(items: JsonObject[]) {
+      seq += 1;
+      const batch = seq;
+      say({ type: "handover", seq: batch, items });
+      return () => acknowledged.has(batch);
+    },
+    /** What became of a reply. */
+    answer: (messageId: string, result: JsonObject = { status: "sent", at: Date.now() }) =>
+      say({ type: "send_result", message_id: messageId, ...result }),
+    /** WhatsApp was told of a `read`. */
+    readDone: (read: Asked) => say({ ...read, type: "read_done" }),
     /** The keepalive, and what answered it. */
     ping() {
       return new Promise((resolve) => {

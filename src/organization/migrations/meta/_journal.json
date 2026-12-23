@@ -15,6 +15,13 @@
       "when": 1797959789843,
       "tag": "0001_organization",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798061302139,
+      "tag": "0002_organization",
+      "breakpoints": true
     }
   ]
 }

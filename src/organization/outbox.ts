@@ -1,0 +1,256 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import * as z from "zod";
+
+import { longestText } from "#/lib/conversations.ts";
+import type { MessageStatus } from "#/lib/conversations.ts";
+
+import type { Database, Writer } from "#/organization/database.ts";
+import { raiseStatus } from "#/organization/intake.ts";
+import type { Acting } from "#/organization/members.ts";
+import { conversation, message, sendAttempt, whatsappLink } from "#/organization/schema.ts";
+
+// The replies staff write, and their way out: one at a time, in the order they were
+// written, each under a message id chosen before it goes, so that one whose fate is not
+// known is asked about again and never sent twice.
+
+/** Where a reply waiting to go shows: after every message with a time of its own. */
+const lastPlace = Number.MAX_SAFE_INTEGER;
+
+const replySchema = z.object({
+  conversationId: z.string(),
+  /** The browser's own name for this reply, the same when it tries again. */
+  replyId: z.uuid(),
+  text: z.string().trim().min(1).max(longestText),
+});
+
+export type ReplyInput = z.input<typeof replySchema>;
+
+/** Puts a member's reply at the end of the queue. The same `replyId` again changes nothing. */
+export function queueReply(
+  database: Database,
+  acting: Acting,
+  input: ReplyInput,
+): { ok: true } | { ok: false; reason: "invalidInput" | "notFound" } {
+  const parsed = replySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" };
+  }
+  const { conversationId, replyId, text } = parsed.data;
+  return database.transaction((tx) => {
+    const found = tx
+      .select({ id: conversation.id })
+      .from(conversation)
+      .where(eq(conversation.id, conversationId))
+      .get();
+    if (!found) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    tx.insert(message)
+      .values({
+        conversationId,
+        replyId,
+        fromMe: true,
+        messageId: `3EB0${randomBytes(9).toString("hex").toUpperCase()}`,
+        at: Date.now(),
+        sortAt: lastPlace,
+        kind: "text",
+        text,
+        status: "waiting",
+        sentBy: acting.userId,
+      })
+      .onConflictDoNothing({ target: message.replyId })
+      .run();
+    return { ok: true } as const;
+  });
+}
+
+/** What was last said of the business's WhatsApp. */
+export interface LinkStatus {
+  state: string;
+  reason: string | null;
+  linkId: string | null;
+  receive: boolean | null;
+  phone: string | null;
+  historyProgress: number | null;
+}
+
+export function linkStatus(writer: Writer) {
+  return writer.select().from(whatsappLink).get();
+}
+
+/**
+ * Keeps the latest status, and settles what it decides: a reply that was going out under
+ * another link may have gone, and one written for another number never goes to this one.
+ */
+export function updateLink(database: Database, status: LinkStatus) {
+  database.transaction((tx) => {
+    const lastPhone = linkStatus(tx)?.phone ?? null;
+    const row = { ...status, id: 1, phone: status.phone ?? lastPhone };
+    tx.insert(whatsappLink)
+      .values(row)
+      .onConflictDoUpdate({ target: whatsappLink.id, set: row })
+      .run();
+    const attempt = tx.select().from(sendAttempt).get();
+    if (attempt && attempt.linkId !== status.linkId) {
+      settle(tx, attempt.messageId, { status: "unknown" });
+    }
+    if (lastPhone !== null && row.phone !== lastPhone) {
+      tx.update(message)
+        .set({ status: "failed", error: "anotherNumber", sortAt: message.at })
+        .where(eq(message.status, "waiting"))
+        .run();
+    }
+  });
+}
+
+/** A reply as it is handed over. */
+export interface OutgoingReply {
+  linkId: string;
+  contactId: string;
+  messageId: string;
+  text: string;
+}
+
+function outgoing(writer: Writer): OutgoingReply | null {
+  const row = writer
+    .select({
+      linkId: sendAttempt.linkId,
+      contactId: sendAttempt.contactId,
+      messageId: message.messageId,
+      text: message.text,
+    })
+    .from(sendAttempt)
+    .innerJoin(message, eq(message.id, sendAttempt.messageId))
+    .get();
+  return row ? { ...row, text: row.text ?? "" } : null;
+}
+
+/** The reply with no answer yet, to hand over again unchanged after a lost connection; null when there is none. */
+export function repeatReply(database: Database): OutgoingReply | null {
+  return database.transaction((tx) => {
+    tx.update(sendAttempt).set({ repeated: true }).run();
+    return outgoing(tx);
+  });
+}
+
+/** The next reply to hand over; null while one has no answer yet, or none can go. */
+export function nextReply(database: Database): OutgoingReply | null {
+  return database.transaction((tx) => {
+    const link = linkStatus(tx);
+    if (link?.state !== "connected" || link.linkId === null) {
+      return null;
+    }
+    if (tx.select().from(sendAttempt).get()) {
+      return null;
+    }
+    const waiting = tx
+      .select({ id: message.id, contactId: conversation.contactId, phone: conversation.phone })
+      .from(message)
+      .innerJoin(conversation, eq(conversation.id, message.conversationId))
+      .where(eq(message.status, "waiting"))
+      .orderBy(asc(message.id))
+      .all();
+    for (const next of waiting) {
+      // With receiving off, the computer knows no contacts and takes only a phone.
+      const byPhone = next.phone === null ? null : `pn:${next.phone}`;
+      const contactId = link.receive === false ? byPhone : next.contactId;
+      if (contactId !== null) {
+        tx.insert(sendAttempt).values({ messageId: next.id, linkId: link.linkId, contactId }).run();
+        tx.update(message).set({ status: "sending" }).where(eq(message.id, next.id)).run();
+        return outgoing(tx);
+      }
+      tx.update(message)
+        .set({ status: "failed", error: "noPhone", sortAt: message.at })
+        .where(eq(message.id, next.id))
+        .run();
+    }
+    return null;
+  });
+}
+
+interface SendResult {
+  messageId: string;
+  status: "sent" | "failed" | "unknown";
+  error: string | null;
+  at: number | null;
+}
+
+/** Records what became of the reply being sent. A result for any other changes nothing. */
+export function recordResult(database: Database, result: SendResult) {
+  database.transaction((tx) => {
+    const attempt = tx
+      .select({ messageId: sendAttempt.messageId, repeated: sendAttempt.repeated })
+      .from(sendAttempt)
+      .innerJoin(message, eq(message.id, sendAttempt.messageId))
+      .where(eq(message.messageId, result.messageId))
+      .get();
+    if (!attempt) {
+      return;
+    }
+    // Sent again under a link that has ended, its first try may have gone out.
+    const mayHaveGone = attempt.repeated && result.error === "stale_link";
+    settle(tx, attempt.messageId, mayHaveGone ? { ...result, status: "unknown" } : result);
+  });
+}
+
+/** Ends the attempt, with its message at the time it went, unless a receipt already said more. */
+function settle(
+  writer: Writer,
+  id: number,
+  outcome: { status: MessageStatus; error?: string | null; at?: number | null },
+) {
+  writer.delete(sendAttempt).run();
+  const row = writer.select().from(message).where(eq(message.id, id)).get();
+  if (!row) {
+    return;
+  }
+  const at = outcome.status === "sent" ? (outcome.at ?? row.at) : row.at;
+  writer.update(message).set({ at, sortAt: at }).where(eq(message.id, id)).run();
+  if (raiseStatus(writer, row, outcome.status) && outcome.status === "failed") {
+    writer.update(message).set({ error: outcome.error }).where(eq(message.id, id)).run();
+  }
+}
+
+/** How many replies have not gone out yet. */
+export function waitingReplies(database: Database) {
+  const { count } = database
+    .select({ count: sql<number>`count(*)` })
+    .from(message)
+    .where(inArray(message.status, ["waiting", "sending"]))
+    .get() ?? { count: 0 };
+  return count;
+}
+
+const readBatch = 256;
+
+interface ReadReceipts {
+  contactId: string;
+  messageIds: string[];
+}
+
+/** What WhatsApp is still to be told was read, by contact, in as many batches as it takes. */
+export function pendingReads(database: Database, conversationId?: string): ReadReceipts[] {
+  const rows = database
+    .select({
+      contactId: conversation.contactId,
+      messageIds: sql<string>`json_group_array(${message.messageId})`,
+    })
+    .from(message)
+    .innerJoin(conversation, eq(conversation.id, message.conversationId))
+    .where(
+      and(
+        eq(message.receiptPending, true),
+        conversationId === undefined ? undefined : eq(conversation.id, conversationId),
+      ),
+    )
+    .groupBy(conversation.id)
+    .all();
+  return rows.flatMap(({ contactId, messageIds }) => {
+    const ids = z.array(z.string()).parse(JSON.parse(messageIds));
+    return Array.from({ length: Math.ceil(ids.length / readBatch) }, (_, batch) => ({
+      contactId,
+      messageIds: ids.slice(batch * readBatch, (batch + 1) * readBatch),
+    }));
+  });
+}

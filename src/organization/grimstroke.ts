@@ -2,8 +2,23 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { gt, sql } from "drizzle-orm";
 import * as z from "zod";
 
+import { errorClass, log } from "#/lib/log.ts";
+
+import { settleReads } from "#/organization/conversations.ts";
 import type { Database } from "#/organization/database.ts";
-import { grimstrokePairing, pairingCode } from "#/organization/schema.ts";
+import { readFrame, readItem } from "#/organization/grimstroke-frames.ts";
+import { takeIn } from "#/organization/intake.ts";
+import {
+  linkStatus,
+  nextReply,
+  pendingReads,
+  recordResult,
+  repeatReply,
+  updateLink,
+  waitingReplies,
+} from "#/organization/outbox.ts";
+import type { LinkStatus, OutgoingReply } from "#/organization/outbox.ts";
+import { grimstrokePairing, pairingCode, setAsideItem } from "#/organization/schema.ts";
 
 // grimstroke's connection to the organization: the business's WhatsApp, through a
 // program on the office computer (docs/adr/0002). clockwerk's side of
@@ -77,7 +92,45 @@ const replacedCode = 1000;
 /** grimstroke pings every 30 seconds: a connection silent for this long is lost, though still open here. */
 const silenceMs = 90_000;
 
-const attachmentSchema = z.object({ connectedAt: z.number() });
+/** The connection failed here: grimstroke opens another, and hands over again what was not acknowledged. */
+const failedCode = 1011;
+
+const attachmentSchema = z.object({
+  connectedAt: z.number(),
+  /** The link of the last status; absent until the first, before which nothing is sent. */
+  linkId: z.string().nullable().optional(),
+});
+
+/** Stores a handover's items in one transaction; one that cannot be read is set aside, and holds up no other. */
+function takeInHandover(database: Database, items: unknown[]) {
+  database.transaction((tx) => {
+    for (const raw of items) {
+      const item = readItem(raw);
+      if (item === "malformed") {
+        log.error("grimstroke", "set aside an item that could not be read");
+        tx.insert(setAsideItem)
+          .values({ item: JSON.stringify(raw) })
+          .run();
+      } else if (item !== "unknown") {
+        takeIn(tx, item);
+      }
+    }
+  });
+}
+
+/** What the office computer says of the business's WhatsApp. */
+interface WhatsappState {
+  state: string;
+  reason: string | null;
+  historyProgress: number | null;
+}
+
+interface GrimstrokeState {
+  connection: "unpaired" | "disconnected" | "connected";
+  pairedAt: number | null;
+  whatsapp: WhatsappState | null;
+  waitingReplies: number;
+}
 
 /** The WebSocket grimstroke holds with the object. It hibernates between messages. */
 export class GrimstrokeConnection {
@@ -119,8 +172,114 @@ export class GrimstrokeConnection {
     this.#close(revokedCode, "token revoked");
   }
 
-  /** What members see: whether a computer is paired and since when, and whether it is connected now. */
-  state() {
+  /**
+   * Takes a frame of grimstroke's. When one cannot be stored the connection ends, with
+   * nothing acknowledged: a thrown error would reach the logs with what it was storing.
+   */
+  receive(socket: WebSocket, data: string | ArrayBuffer) {
+    const frame = typeof data === "string" ? readFrame(data) : null;
+    if (!frame || socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    try {
+      switch (frame.type) {
+        case "status":
+          return this.#onStatus(socket, frame.status);
+        case "handover":
+          takeInHandover(this.#database, frame.items);
+          return socket.send(JSON.stringify({ type: "handover_ack", seq: frame.seq }));
+        case "send_result":
+          recordResult(this.#database, frame.result);
+          return this.sendNext();
+        case "read_done":
+          return settleReads(this.#database, frame.chat_id, frame.message_ids);
+      }
+    } catch (error) {
+      log.error("grimstroke", "a frame could not be taken in", {
+        frame: frame.type,
+        error: errorClass(error),
+      });
+      socket.close(failedCode, "could not be stored");
+    }
+  }
+
+  #onStatus(socket: WebSocket, status: LinkStatus) {
+    updateLink(this.#database, status);
+    const attachment = attachmentSchema.parse(socket.deserializeAttachment());
+    socket.serializeAttachment({ ...attachment, linkId: status.linkId });
+    if (attachment.linkId === undefined) {
+      const unanswered = repeatReply(this.#database);
+      if (unanswered) {
+        this.#sendReply(socket, unanswered);
+      }
+    }
+    if (attachment.linkId !== status.linkId) {
+      this.sendReads();
+    }
+    this.sendNext();
+  }
+
+  /** Hands over the next reply, when there is one and it can go now. */
+  sendNext() {
+    const socket = this.#ready();
+    const reply = socket && nextReply(this.#database);
+    if (reply) {
+      this.#sendReply(socket, reply);
+    }
+  }
+
+  /** Tells WhatsApp what was read, in one conversation or in all. */
+  sendReads(conversationId?: string) {
+    const socket = this.#ready();
+    const link = linkStatus(this.#database);
+    if (!socket || !link?.linkId || link.receive !== true) {
+      return;
+    }
+    for (const { contactId, messageIds } of pendingReads(this.#database, conversationId)) {
+      const read = { chat_id: contactId, message_ids: messageIds };
+      socket.send(JSON.stringify({ type: "read", link_id: link.linkId, ...read }));
+    }
+  }
+
+  #sendReply(socket: WebSocket, reply: OutgoingReply) {
+    socket.send(
+      JSON.stringify({
+        type: "send",
+        link_id: reply.linkId,
+        chat_id: reply.contactId,
+        message_id: reply.messageId,
+        kind: "text",
+        text: reply.text,
+      }),
+    );
+  }
+
+  /** The connection, once it has told its status. */
+  #ready() {
+    return this.#sockets().find(
+      (socket) => attachmentSchema.parse(socket.deserializeAttachment()).linkId !== undefined,
+    );
+  }
+
+  /**
+   * What members see: whether a computer is paired and since when, whether it is connected
+   * now, what it says of WhatsApp while it is, and how many replies have not gone out.
+   */
+  state(): GrimstrokeState {
+    const { connection, pairedAt } = this.#connection();
+    const told = connection === "connected" && this.#ready() !== undefined;
+    const link = told ? linkStatus(this.#database) : undefined;
+    return {
+      connection,
+      pairedAt,
+      whatsapp: link
+        ? { state: link.state, reason: link.reason, historyProgress: link.historyProgress }
+        : null,
+      waitingReplies: waitingReplies(this.#database),
+    };
+  }
+
+  #connection() {
     const pairing = this.#pairing();
     if (!pairing) {
       return { connection: "unpaired" as const, pairedAt: null };

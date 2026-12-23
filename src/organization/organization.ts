@@ -1,5 +1,17 @@
 import { DurableObject } from "cloudflare:workers";
 
+import {
+  listConversations,
+  markRead,
+  readConversation,
+  setVisibility,
+} from "#/organization/conversations.ts";
+import type {
+  ConversationInput,
+  ConversationListInput,
+  MarkReadInput,
+  VisibilityInput,
+} from "#/organization/conversations.ts";
 import { migrateDatabase, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import {
@@ -22,6 +34,8 @@ import type {
   Refusal,
   Requirement,
 } from "#/organization/members.ts";
+import { queueReply } from "#/organization/outbox.ts";
+import type { ReplyInput } from "#/organization/outbox.ts";
 
 /**
  * One organization's data, in its own SQLite-backed Durable Object (ADR-0001):
@@ -83,8 +97,9 @@ export class Organization extends DurableObject {
     return this.#grimstroke.accept(request);
   }
 
-  /** Nothing reads a frame yet. A handover goes unacknowledged, so grimstroke keeps its messages. */
-  override webSocketMessage() {}
+  override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    this.#grimstroke.receive(socket, data);
+  }
 
   // The WhatsApp link
 
@@ -97,6 +112,39 @@ export class Organization extends DurableObject {
       ok: true as const,
       ...this.#grimstroke.state(),
     }));
+  }
+
+  // The inbox
+
+  conversations(caller: Caller, input: ConversationListInput) {
+    return this.as(caller, "any", () => listConversations(this.#database, input));
+  }
+
+  conversation(caller: Caller, input: ConversationInput) {
+    return this.as(caller, "any", () => readConversation(this.#database, input));
+  }
+
+  setVisibility(caller: Caller, input: VisibilityInput) {
+    return this.as(caller, "any", () => setVisibility(this.#database, input));
+  }
+
+  /** Queues a reply, which goes out at once when it can. */
+  reply(caller: Caller, input: ReplyInput) {
+    return this.as(caller, "any", (acting) => {
+      const queued = queueReply(this.#database, acting, input);
+      this.#grimstroke.sendNext();
+      return queued;
+    });
+  }
+
+  markRead(caller: Caller, input: MarkReadInput) {
+    return this.as(caller, "any", () => {
+      const marked = markRead(this.#database, input);
+      if (marked.ok) {
+        this.#grimstroke.sendReads(input.conversationId);
+      }
+      return marked;
+    });
   }
 
   // Members
