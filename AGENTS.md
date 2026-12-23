@@ -15,8 +15,8 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
   decision follows or departs from.
 - **Merging is the owner's**, every PR, with one exception: you may merge the week's PR of
   [dependency-updates.md](docs/agents/dependency-updates.md) without asking, while it holds only
-  minor and patch updates (on `0.x`, only patch) and no UI SDK, once every check passed, the review
-  left no open finding or **ask**, and it merges clean
+  minor and patch updates (on `0.x`, only patch) and no UI SDK, once every check its step 11 names
+  passed, the review left no open finding or **ask**, and it merges clean
   (`gh pr merge <n> --squash --match-head-commit <head sha>`). A major's PR and UI SDK's wait for
   the owner.
 - **Cloudflare**: nothing is deployed. Do not deploy, or create anything there, unless asked.

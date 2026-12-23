@@ -128,6 +128,21 @@ workflow(
         `with its issue URL and whether that issue already links an open PR. ${UNATTENDED}`,
     });
 
+    // What the run reports to the owner. A major whose PR is already open is only listed: an
+    // earlier run's agent may have failed before it reported that PR.
+    const forOwner: Array<{ what: string; prUrl: string | null; ready: boolean; note: string }> =
+      update.value.majors
+        .filter((major) => major.hasOpenPr)
+        .map((major) => ({
+          what: `${major.package} ${major.version}`,
+          prUrl: null,
+          ready: false,
+          note: `an earlier run's PR is still open, linked from ${major.issueUrl}`,
+        }));
+    const alsoWaiting =
+      [...update.value.heldBack, ...forOwner.map(({ what, note }) => `${what}: ${note}`)].join("; ") ||
+      "nothing";
+
     // 3. See the week's PR to its merge, the one merge AGENTS.md grants the agent.
     if (update.value.prUrl !== null) {
       const pr = { project: PROJECT, url: update.value.prUrl };
@@ -141,24 +156,28 @@ workflow(
         brief:
           `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
           `it once it meets every condition AGENTS.md puts on merging the week's dependency ` +
-          `PR. While you wait on checks or review, end your turn without submitting a result. ` +
+          `PR. main has no branch protection, so the skill finds no required checks: before ` +
+          `merging, read every check ${DOC} § The week's PR, step 11, names on the head you ` +
+          `merge, and wait for one not reported yet. While you wait on checks or review, end ` +
+          `your turn without submitting a result. ` +
           `Submit { merged, note } when it is merged, or when it is blocked on something only ` +
           `the owner can decide (note says what). ${UNATTENDED}`,
       });
       if (!babysat.value.merged) {
-        return yield* stop(`week PR not merged: ${babysat.value.note}`);
+        return yield* stop(
+          `week PR not merged: ${babysat.value.note} · also waiting: ${alsoWaiting}`,
+        );
       }
 
       // GitHub confirms the merge the agent reports: the PRs below must branch after it.
       const merged = yield* pullRequests.wait("week-merged", pr, { until: "merged", timeout: "1 hour" });
       if (Option.isNone(merged) || merged.value.state !== "merged") {
-        return yield* stop("the week's PR did not reach merged");
+        return yield* stop(`the week's PR did not reach merged · also waiting: ${alsoWaiting}`);
       }
     }
 
     // 4. The PRs that wait for the owner: UI SDK's, then one per major. One at a time, since each
-    // validates the whole tree. One that fails does not stop the next. A major whose PR is already
-    // open is only listed: an earlier run's agent may have failed before it reported that PR.
+    // validates the whole tree. One that fails does not stop the next.
     const waiting = [
       ...(update.value.uiSdkVersion === null
         ? []
@@ -179,15 +198,6 @@ workflow(
             `package only (issue: ${major.issueUrl}).`,
         })),
     ];
-    const forOwner: Array<{ what: string; prUrl: string | null; ready: boolean; note: string }> =
-      update.value.majors
-        .filter((major) => major.hasOpenPr)
-        .map((major) => ({
-          what: `${major.package} ${major.version}`,
-          prUrl: null,
-          ready: false,
-          note: `an earlier run's PR is still open, linked from ${major.issueUrl}`,
-        }));
     for (const { name, what, how } of waiting) {
       const opened = yield* agent.try(name, {
         project: PROJECT,
