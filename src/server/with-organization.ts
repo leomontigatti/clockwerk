@@ -34,7 +34,11 @@ type Data<T> = T extends Disposable ? Omit<T, typeof Symbol.dispose> : T;
  * session is refused here. A refusal is a result, never a throw.
  */
 export async function withOrganization<T>(
-  work: (organization: DurableObjectStub<Organization>, caller: Caller) => T,
+  work: (
+    organization: DurableObjectStub<Organization>,
+    caller: Caller,
+    organizationId: string,
+  ) => T,
 ): Promise<Data<Awaited<T>> | { ok: false; reason: "unauthenticated" }> {
   const mode = currentAuthMode();
   const resolved = await resolveCaller(
@@ -46,5 +50,7 @@ export async function withOrganization<T>(
   if (!resolved.ok) {
     return resolved;
   }
-  return (await work(resolved.organization, resolved.caller)) as Data<Awaited<T>>;
+  return (await work(resolved.organization, resolved.caller, resolved.organizationId)) as Data<
+    Awaited<T>
+  >;
 }

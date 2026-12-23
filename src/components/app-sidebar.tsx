@@ -1,14 +1,15 @@
-import { Link } from "@tanstack/react-router";
-import { Button as NavButton } from "@ui-sdk/react/button";
 import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MenuIcon,
+  MessageCircleIcon,
   MessagesSquareIcon,
+  MonitorIcon,
   StoreIcon,
 } from "lucide-react";
 import { useState } from "react";
 
+import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
 import { buttonClass } from "#/components/ui/button.tsx";
 import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import {
@@ -20,6 +21,8 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "#/components/ui/menu.tsx";
+import { NavLink, navRowClass } from "#/components/ui/nav-link.tsx";
+import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
@@ -29,9 +32,6 @@ interface Viewer {
   email: string;
   organizationName: string;
 }
-
-const row =
-  "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-md p-2 text-left text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
 
 /** The organization, opening the signed-in member's account: who they are, and the way out. */
 function AccountMenu({ viewer }: { viewer: Viewer }) {
@@ -52,7 +52,7 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
   return (
     <>
       <Menu>
-        <MenuTrigger className={`${row} data-open:bg-sidebar-accent h-12`}>
+        <MenuTrigger className={`${navRowClass} data-open:bg-sidebar-accent h-12`}>
           <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full">
             <StoreIcon aria-hidden />
           </span>
@@ -84,21 +84,37 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
   );
 }
 
+/** The office computer's state, on every screen, opening the page that connects it. */
+function OfficeComputerLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+  const { connection } = useGrimstroke();
+  return (
+    <NavLink to="/whatsapp" shortcut onNavigate={onNavigate}>
+      <MonitorIcon aria-hidden />
+      <span className="flex-1">Computadora</span> <ConnectionDot connection={connection} />
+      <span className="text-muted-foreground text-xs whitespace-nowrap">
+        {connectionCopy[connection].label}
+      </span>
+    </NavLink>
+  );
+}
+
 function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
   return (
-    <div className="flex flex-col gap-2 p-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-2 p-2">
       <AccountMenu viewer={viewer} />
       <nav className="flex flex-col gap-1">
-        {/* A button part, not a bare link: the assistant sees only UI SDK's parts. */}
-        <NavButton
-          className={`${row} aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold h-8`}
-          render={<Link to="/conversaciones" />}
-          onClick={onNavigate}
-        >
+        <NavLink to="/conversaciones" onNavigate={onNavigate}>
           <MessagesSquareIcon aria-hidden />
           Conversaciones
-        </NavButton>
+        </NavLink>
+        <NavLink to="/whatsapp" onNavigate={onNavigate}>
+          <MessageCircleIcon aria-hidden />
+          WhatsApp
+        </NavLink>
       </nav>
+      <div className="mt-auto">
+        <OfficeComputerLink onNavigate={onNavigate} />
+      </div>
     </div>
   );
 }
@@ -106,7 +122,7 @@ function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () =>
 /** The app's menu, beside every screen; on a phone, `MobileNavigation` opens it instead. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
   return (
-    <aside className="text-sidebar-foreground w-60 shrink-0 max-md:hidden">
+    <aside className="text-sidebar-foreground sticky top-0 flex h-svh w-60 shrink-0 max-md:hidden">
       <Navigation viewer={viewer} />
     </aside>
   );

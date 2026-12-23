@@ -18,6 +18,15 @@ vi.mock("#/server/account.functions.ts", () => ({
   getViewer: () =>
     server.fails ? Promise.reject(new Error("down")) : Promise.resolve(server.viewer),
 }));
+vi.mock("#/server/grimstroke.functions.ts", () => ({
+  getGrimstroke: () =>
+    Promise.resolve({
+      ok: true,
+      connection: "unpaired",
+      pairedAt: null,
+      address: "https://clockwerk.test/grimstroke/an-id",
+    }),
+}));
 vi.mock("#/server/sign-in.functions.ts", () => ({
   getSignIn: () => Promise.resolve(server.signIn),
 }));
@@ -65,6 +74,13 @@ const screens = [
     viewer: signedIn,
     signIn: devSignIn,
     shows: ["Repuestos Prueba", "Conversaciones", "Abrir menú"],
+  },
+  {
+    screen: "the WhatsApp page",
+    path: "/whatsapp",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["WhatsApp", "Copiar dirección", "Crear código"],
   },
 ];
 

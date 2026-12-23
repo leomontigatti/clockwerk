@@ -44,3 +44,7 @@ still run.
 - **Sign-in and app shell** (`src/routes/ingresar.tsx`, `src/routes/_app.tsx`,
   `src/components/`): open `/conversaciones` signed out, sign in and land back on it, sign out, and
   find `/conversaciones` closed again.
+- **The office computer** (`src/routes/_app/whatsapp/`, `src/components/pair-grimstroke.tsx`,
+  `src/hooks/use-grimstroke.ts`): as an admin, create a code on `/whatsapp`, pair the fake
+  grimstroke with it, and see the page and the sidebar turn to connected without a reload; stop the
+  fake and see both turn back. As staff, find no way to pair.

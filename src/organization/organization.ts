@@ -95,7 +95,7 @@ export class Organization extends DurableObject {
   grimstroke(caller: Caller) {
     return this.as(caller, "any", () => ({
       ok: true as const,
-      connection: this.#grimstroke.state(),
+      ...this.#grimstroke.state(),
     }));
   }
 

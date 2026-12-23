@@ -30,8 +30,8 @@ sign-up.
 ## A fake grimstroke
 
 `pnpm grimstroke:fake <address> <code>` stands in for the office computer: it pairs with a one-time
-code, then stays connected until Ctrl+C. With no arguments it connects with the last pairing. The
-address is `<the app's address>/grimstroke/dev-organization`. It speaks
+code, then stays connected until Ctrl+C. With no arguments it connects with the last pairing. An
+admin finds the address and creates the code on `/whatsapp`. It speaks
 [grimstroke's contract](https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md),
 with no WhatsApp and no number behind it.
 

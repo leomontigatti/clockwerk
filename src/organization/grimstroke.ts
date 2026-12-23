@@ -119,13 +119,17 @@ export class GrimstrokeConnection {
     this.#close(revokedCode, "token revoked");
   }
 
-  /** What members see: whether a computer is paired, and whether it is connected now. */
+  /** What members see: whether a computer is paired and since when, and whether it is connected now. */
   state() {
-    if (!this.#pairing()) {
-      return "unpaired";
+    const pairing = this.#pairing();
+    if (!pairing) {
+      return { connection: "unpaired" as const, pairedAt: null };
     }
     const alive = this.#sockets().some((socket) => Date.now() - this.#heardAt(socket) < silenceMs);
-    return alive ? "connected" : "disconnected";
+    return {
+      connection: alive ? ("connected" as const) : ("disconnected" as const),
+      pairedAt: pairing.createdAt,
+    };
   }
 
   #pairing() {
