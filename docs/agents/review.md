@@ -7,13 +7,15 @@ phone numbers and what they wrote.
 
 - **Tenancy and access**: how a request becomes a caller and an organization's object, and what the
   object lets that caller do.
-- **Auth**: Better Auth, the dev sign-in, and every route under `/api`.
+- **Auth**: Better Auth, the dev sign-in, every route under `/api`, and grimstroke's
+  pairing and connection, which have no session.
 - **The Worker's configuration**, which applies at every deploy.
 
 ```review-paths
 full tenancy: ^src/server/(caller|with-organization)\.ts$
 full tenancy: ^src/organization/(organization|members|database|schema)\.ts$
-full auth: ^src/server/(auth|auth-schema|sign-in\.functions)\.ts$
+full auth: ^src/server/(auth|auth-schema|sign-in\.functions|grimstroke-route|known-organization)\.ts$
+full auth: ^src/organization/grimstroke\.ts$
 full auth: ^src/routes/api/
 full migration: ^src/(organization/migrations|server/auth-migrations)/
 full deploy config: ^cloudflare\.config\.ts$

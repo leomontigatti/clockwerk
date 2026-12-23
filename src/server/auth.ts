@@ -153,3 +153,13 @@ export async function createCredentialUser(
   ]);
   return { ok: true };
 }
+
+/** Whether any user belongs to the organization: what says that it exists. */
+export async function hasUsers(env: WorkerEnv, organizationId: string): Promise<boolean> {
+  const found = await drizzle(env.AUTH_DB)
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.organizationId, organizationId))
+    .get();
+  return found !== undefined;
+}

@@ -21,3 +21,15 @@ _Avoid_: owner, manager
 **`staff`** — ui: "Personal"
 The role of a `member` who is not an `admin`.
 _Avoid_: seller, operator
+
+## WhatsApp
+
+**`grimstroke`** — ui: "la computadora de la oficina"
+The program on the office computer that carries the `organization`'s WhatsApp, over a connection it
+opens. Being connected says nothing about WhatsApp itself, which it reports apart.
+_Avoid_: agent, bridge, device
+
+**`pairingCode`** — ui: "Código de conexión"
+What an `admin` types once into `grimstroke` to connect it to the `organization`. Linking the
+number to `grimstroke`, by QR, is another step.
+_Avoid_: link code, QR

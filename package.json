@@ -14,6 +14,7 @@
     "dev:start": "node --import tsx scripts/dev-start.ts",
     "dev:url": "node --import tsx scripts/worktree-port.ts --print",
     "dev:stop": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/dev-stop.ts",
+    "grimstroke:fake": "node --import tsx scripts/fake-grimstroke.ts",
     "build": "vp build",
     "check": "vp check",
     "check:fix": "vp check --fix",
@@ -64,6 +65,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "cf": "1.1.0",
     "drizzle-kit": "^0.31.11",
@@ -73,6 +75,7 @@
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
-    "vite-plus": "^1.10.0"
+    "vite-plus": "^1.10.0",
+    "ws": "^8.23.4"
   }
 }

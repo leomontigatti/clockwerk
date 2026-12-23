@@ -30,7 +30,7 @@ export interface WorkerEnv {
  * `betterAuth` with Better Auth's secret (`src/server/auth.ts`); `dev`, the
  * sign-in that picks a seeded member, otherwise.
  */
-type AuthMode = "betterAuth" | "dev";
+export type AuthMode = "betterAuth" | "dev";
 
 /**
  * Which sign-in the Worker uses. Without a secret it is the dev sign-in on the
