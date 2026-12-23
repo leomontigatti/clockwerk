@@ -13,6 +13,8 @@ const variants = {
 const sizes = {
   default: "h-8 gap-1.5 px-2.5",
   icon: "size-8",
+  row: "w-full gap-3 p-2 text-left whitespace-normal aria-pressed:bg-muted",
+  line: "min-w-0 flex-1 gap-3 py-3 text-left hover:bg-transparent",
 };
 
 /** The classes of a button, for another part drawn as one, such as a drawer's trigger. */
