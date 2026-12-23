@@ -28,9 +28,9 @@ function AppShell() {
   useSessionGuard(viewer.userId);
 
   return (
-    <div className="flex min-h-svh max-md:flex-col">
+    <div className="md:bg-sidebar flex min-h-svh">
       <AppSidebar viewer={viewer} />
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="bg-background flex min-w-0 flex-1 flex-col md:m-2 md:ml-0 md:rounded-xl md:shadow-sm">
         <Outlet />
       </main>
     </div>

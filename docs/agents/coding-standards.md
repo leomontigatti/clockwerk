@@ -46,6 +46,17 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 - **A migration on `main` is never edited**: `pnpm check:migrations`.
 - **A network call goes through the module that owns it**, which takes a fetcher its tests replace.
 
+## Components
+
+- **A control is a UI SDK component**, styled once in `src/components/ui/`: the assistant sees no
+  other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
+  `Button` with the `Link` in `render`.
+- **Every control has a name**: a `FieldLabel`, its text, or an `aria-label` when it shows only an
+  icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
+- **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
+  `node_modules/@ui-sdk/react/docs/components/` before using it, and import it from its own entry.
+- The look is mirana's: its tokens in `src/styles.css`, its classes on UI SDK's parts and states.
+
 ## React
 
 An effect lives in a named hook in `src/hooks/`, never in a component or a route.

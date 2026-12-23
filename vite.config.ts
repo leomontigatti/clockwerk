@@ -353,6 +353,17 @@ export default defineConfig({
       "typescript/no-require-imports": "error",
       "import/export": "error",
       "react/button-has-type": "error",
+      // The assistant sees only UI SDK's parts, and so does the test that every control
+      // has a name (src/control-names.test.tsx).
+      "react/forbid-elements": [
+        "error",
+        {
+          forbid: ["button", "input", "select", "textarea"].map((element) => ({
+            element,
+            message: "use the UI SDK component in src/components/ui/",
+          })),
+        },
+      ],
       "react/unsupported-syntax": "error",
       "jsx-a11y/alt-text": "error",
       "typescript/return-await": ["error", "error-handling-correctness-only"],

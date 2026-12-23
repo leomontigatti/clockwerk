@@ -27,7 +27,8 @@ pnpm test:unit <path>       # or `pnpm test:workers <path>`
 ```
 
 - `*.workers.test.ts` runs in workerd, each file on SQLite storage of its own.
-- Every other `*.test.ts` runs in Node. `tests/lint/` tests the repository's own lint rules
+- Every other test runs in Node; one that renders a screen opens with `// @vitest-environment jsdom`
+  and imports `src/test-support/jsdom.ts` first. `tests/lint/` tests the repository's own lint rules
   (`scripts/oxlint-object-plugin.mjs`) through `vp lint`.
 
 ## Hooks inside the session
