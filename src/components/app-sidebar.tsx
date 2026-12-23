@@ -4,11 +4,14 @@ import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MenuIcon,
+  MessageCircleIcon,
   MessagesSquareIcon,
+  MonitorIcon,
   StoreIcon,
 } from "lucide-react";
 import { useState } from "react";
 
+import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
 import { buttonClass } from "#/components/ui/button.tsx";
 import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import {
@@ -20,6 +23,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "#/components/ui/menu.tsx";
+import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
@@ -84,9 +88,23 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
   );
 }
 
+/** The office computer's state, on every screen, opening the page that connects it. */
+function OfficeComputerLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+  const { connection } = useGrimstroke();
+  return (
+    <NavButton className={`${row} mt-auto`} render={<Link to="/whatsapp" />} onClick={onNavigate}>
+      <MonitorIcon aria-hidden />
+      <span className="flex-1">Computadora</span> <ConnectionDot connection={connection} />
+      <span className="text-muted-foreground text-xs whitespace-nowrap">
+        {connectionCopy[connection].label}
+      </span>
+    </NavButton>
+  );
+}
+
 function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
   return (
-    <div className="flex flex-col gap-2 p-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-2 p-2">
       <AccountMenu viewer={viewer} />
       <nav className="flex flex-col gap-1">
         {/* A button part, not a bare link: the assistant sees only UI SDK's parts. */}
@@ -98,7 +116,16 @@ function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () =>
           <MessagesSquareIcon aria-hidden />
           Conversaciones
         </NavButton>
+        <NavButton
+          className={`${row} aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold h-8`}
+          render={<Link to="/whatsapp" />}
+          onClick={onNavigate}
+        >
+          <MessageCircleIcon aria-hidden />
+          WhatsApp
+        </NavButton>
       </nav>
+      <OfficeComputerLink onNavigate={onNavigate} />
     </div>
   );
 }
@@ -106,7 +133,7 @@ function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () =>
 /** The app's menu, beside every screen; on a phone, `MobileNavigation` opens it instead. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
   return (
-    <aside className="text-sidebar-foreground w-60 shrink-0 max-md:hidden">
+    <aside className="text-sidebar-foreground sticky top-0 flex h-svh w-60 shrink-0 max-md:hidden">
       <Navigation viewer={viewer} />
     </aside>
   );

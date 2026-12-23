@@ -13,7 +13,7 @@ const paths = new URLPattern({
 const pairSchema = z.object({ contract: z.literal(1), code: z.string() });
 
 /** The address staff type into grimstroke, which is also its inbox's URL. */
-function grimstrokeAddress(origin: string, organizationId: string) {
+export function grimstrokeAddress(origin: string, organizationId: string) {
   return `${origin}/grimstroke/${organizationId}`;
 }
 

@@ -132,6 +132,22 @@ describe("the connection", () => {
     });
   });
 
+  it("says when its computer was paired, so a screen can tell another took its place", async () => {
+    const at = await setUp();
+    expect(await at.organization.grimstroke(adminCaller)).toMatchObject({ pairedAt: null });
+
+    const start = Date.now();
+    await paired(at);
+    const first = await at.organization.grimstroke(adminCaller);
+    passTime(minute);
+    await paired(at);
+    const second = await at.organization.grimstroke(adminCaller);
+
+    const pairedAt = [first, second].map((read) => (read.ok ? read.pairedAt : null));
+    expect(pairedAt[0]).toBeGreaterThanOrEqual(start);
+    expect(pairedAt[1]).toBeGreaterThanOrEqual(start + minute);
+  });
+
   it("is refused without a pairing, and with a token that is not the pairing's", async () => {
     const at = await setUp();
     const stranger = { url: at.address, token: "made-up-token" };
