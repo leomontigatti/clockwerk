@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { devPeople } from "../../src/dev/world.ts";
+import { devOrganizationName, devPeople } from "../../src/dev/world.ts";
 
 const fakeGrimstroke = fileURLToPath(new URL("../../scripts/fake-grimstroke.ts", import.meta.url));
 
@@ -22,8 +22,8 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-// A click before React has taken a loaded page over does nothing, so the first one on
-// each loaded page is made again until its result shows.
+// A click before React has taken a loaded page over does nothing, so each loaded page
+// starts with one that is safe to repeat: opening a list or a menu.
 test("an admin signs in and pairs the office computer", async ({ page }, testInfo) => {
   const errors = watchErrors(page);
 
@@ -38,21 +38,19 @@ test("an admin signs in and pairs the office computer", async ({ page }, testInf
 
   const sidebar = page.getByRole("complementary");
   const computer = sidebar.getByRole("link", { name: "Computadora" });
+  const signOut = page.getByRole("menuitem", { name: "Cerrar sesión" });
+  await expect(async () => {
+    await sidebar.getByRole("button", { name: devOrganizationName }).click({ timeout: 1000 });
+    await expect(signOut).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(signOut).toBeHidden();
   await sidebar.getByRole("link", { name: "WhatsApp" }).click();
   await expect(computer.getByText("Sin conectar", { exact: true })).toBeVisible();
 
-  const shownCode = page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-  // A refusal ends the retries too, so a second code cannot hide it.
-  const answer = shownCode.or(page.getByRole("alert"));
-  await expect(async () => {
-    if (!(await answer.isVisible())) {
-      await page.getByRole("button", { name: "Crear código" }).click({ timeout: 1000 });
-    }
-    await expect(answer).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expect(shownCode).toBeVisible();
+  await page.getByRole("button", { name: "Crear código" }).click();
   const address = await page.getByText(/^http\S+\/grimstroke\//).innerText();
-  const code = await shownCode.innerText();
+  const code = await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).innerText();
 
   // It saves its pairing under its working directory: not over the developer's own.
   const cwd = testInfo.outputPath("grimstroke");
