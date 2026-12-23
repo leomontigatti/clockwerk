@@ -12,11 +12,13 @@ export type Grimstroke = Omit<Loaded, "connection"> & {
 };
 
 const recheckMs = 5000;
+const answerMs = 10_000;
 
 /**
  * The state of the office computer, from the page's load and then asked again while
- * the page is in view. A check that fails leaves the connection unknown until the next
- * one; a refused one means the session ended, and reloads the page.
+ * the page is in view. A check that fails, or gets no answer in time, leaves the
+ * connection unknown until the next one; a refused one means the session ended, and
+ * reloads the page.
  */
 export function useLiveGrimstroke(loaded: Loaded) {
   const [grimstroke, setGrimstroke] = useState<Grimstroke>(loaded);
@@ -26,12 +28,15 @@ export function useLiveGrimstroke(loaded: Loaded) {
     let next: ReturnType<typeof setTimeout>;
     async function check() {
       if (!document.hidden) {
-        const result = await getGrimstroke().catch((error: unknown) => {
+        const request = new AbortController();
+        const deadline = setTimeout(() => request.abort(), answerMs);
+        const result = await getGrimstroke({ signal: request.signal }).catch((error: unknown) => {
           log.warn("grimstroke", "could not check the office computer; retrying", {
             error: errorClass(error),
           });
           return null;
         });
+        clearTimeout(deadline);
         if (stopped) {
           return;
         }

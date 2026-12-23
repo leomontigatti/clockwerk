@@ -15,7 +15,7 @@ interface Server {
   role: string;
   grimstroke: { connection: string; pairedAt: number | null };
   createPairingCode: Mock;
-  answers: "the state" | "a refusal" | "nothing";
+  answers: "the state" | "a refusal" | "nothing" | "never";
   reload: Mock;
 }
 const server = vi.hoisted((): Server => ({
@@ -39,7 +39,12 @@ vi.mock("#/server/account.functions.ts", () => ({
     }),
 }));
 vi.mock("#/server/grimstroke.functions.ts", () => ({
-  getGrimstroke: () => {
+  getGrimstroke: (options?: { signal: AbortSignal }) => {
+    if (server.answers === "never") {
+      return new Promise((_resolve, reject) => {
+        options?.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    }
     if (server.answers === "nothing") {
       return Promise.reject(new Error("down"));
     }
@@ -168,6 +173,21 @@ describe("the WhatsApp screen", () => {
     await nextCheck();
     expect(screen.queryByRole("link", { name: "Computadora Conectada" })).toBeNull();
     expect(screen.getByText("K7QM-2XWD")).toBeDefined();
+
+    server.answers = "the state";
+    await nextCheck();
+    expect(screen.getByRole("link", { name: "Computadora Conectada" })).toBeDefined();
+  });
+
+  it("stops saying connected when a check gets no answer at all, and asks again", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.grimstroke = { connection: "connected", pairedAt: 1 };
+    await open();
+
+    server.answers = "never";
+    await nextCheck();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByRole("link", { name: "Computadora Conectada" })).toBeNull();
 
     server.answers = "the state";
     await nextCheck();
