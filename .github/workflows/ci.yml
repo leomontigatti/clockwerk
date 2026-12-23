@@ -4,7 +4,8 @@
 # `test-edits` and `review-record`, each in its own workflow file. Branch protection is
 # a repo setting, so renaming a job does not update it.
 #   - checks      : secrets scan, format, lint and types, migrations, dependency audit,
-#                   fallow, unit and Workers tests, and the production build.
+#                   fallow, unit and Workers tests, the production build, and the
+#                   browser smoke test.
 #   - actions-gate: zizmor and actionlint over the workflows.
 name: CI
 
@@ -53,7 +54,7 @@ jobs:
             git update-ref refs/remotes/origin/main "$GITHUB_SHA"
           fi
       # A diff made only of Markdown and `docs/` cannot change what the audits, the
-      # Workers tests or the build see, so those steps skip on it (`docs_only`). The job still runs, so the required context reports; a
+      # Workers tests, the build or the browser smoke test see, so those steps skip on it (`docs_only`). The job still runs, so the required context reports; a
       # `paths:` filter on the workflow would leave it pending and block the merge.
       # An empty
       # diff (a push to main, or a manual run on it, where origin/main is HEAD) counts as
@@ -69,7 +70,7 @@ jobs:
           changed="$(git diff --name-only --no-renames origin/main...HEAD)"
           if [ -n "$changed" ] && ! grep -qvE '(\.md$|^docs/)' <<<"$changed"; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "Docs-only diff: the audit, Workers test and build steps skip."
+            echo "Docs-only diff: the audit, Workers test, build and browser smoke steps skip."
           fi
       # Secrets gate, first because nothing else matters if the branch carries a
       # credential. Rules are in `.gitleaks.toml` (picked up from the repository
@@ -143,6 +144,12 @@ jobs:
         run: pnpm test:workers
       - if: steps.diff.outputs.docs_only != 'true'
         run: pnpm build
+      # One path through the running app in a real browser (tests/smoke/): the dev server,
+      # its seed and the fake grimstroke, no keys. It drives the Google Chrome the runner
+      # image ships, so no browser is downloaded.
+      - name: browser smoke test
+        if: steps.diff.outputs.docs_only != 'true'
+        run: pnpm test:smoke
 
   # Every workflow in `.github/workflows/` goes through zizmor (Actions security
   # posture: pin freshness, trigger safety, permissions, template injection) and
