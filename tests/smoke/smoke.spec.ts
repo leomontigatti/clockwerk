@@ -39,16 +39,18 @@ test("an admin signs in and pairs the office computer", async ({ page }, testInf
   const sidebar = page.getByRole("complementary");
   const computer = sidebar.getByRole("link", { name: "Computadora" });
   await sidebar.getByRole("link", { name: "WhatsApp" }).click();
-  await expect(computer).toContainText("Sin conectar");
+  await expect(computer.getByText("Sin conectar", { exact: true })).toBeVisible();
 
   const shownCode = page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  // A refusal ends the retries too, so a second code cannot hide it.
+  const answer = shownCode.or(page.getByRole("alert"));
   await expect(async () => {
-    // The button is renamed once the code shows, late or not.
-    if (!(await shownCode.isVisible())) {
+    if (!(await answer.isVisible())) {
       await page.getByRole("button", { name: "Crear código" }).click({ timeout: 1000 });
     }
-    await expect(shownCode).toBeVisible({ timeout: 1000 });
+    await expect(answer).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expect(shownCode).toBeVisible();
   const address = await page.getByText(/^http\S+\/grimstroke\//).innerText();
   const code = await shownCode.innerText();
 
@@ -64,7 +66,7 @@ test("an admin signs in and pairs the office computer", async ({ page }, testInf
     await expect(
       page.getByRole("heading", { name: "La computadora está conectada" }),
     ).toBeVisible();
-    await expect(computer).toContainText("Conectada");
+    await expect(computer.getByText("Conectada", { exact: true })).toBeVisible();
   } finally {
     fake.kill();
   }
