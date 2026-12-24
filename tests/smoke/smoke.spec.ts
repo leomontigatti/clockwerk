@@ -50,7 +50,9 @@ test("an admin signs in and pairs the office computer", async ({ page }, testInf
 
   await page.getByRole("button", { name: "Crear código" }).click();
   const address = await page.getByText(/^http\S+\/grimstroke\//).innerText();
-  const code = await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).innerText();
+  const shownCode = page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  await expect(shownCode).toBeVisible();
+  const code = await shownCode.innerText();
 
   // It saves its pairing under its working directory: not over the developer's own.
   const cwd = testInfo.outputPath("grimstroke");
