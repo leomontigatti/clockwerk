@@ -45,6 +45,10 @@ const opusRate = 48_000;
 /** How long a one-channel Opus recording in Ogg lasts, by the position its last page ends at; null for any other Ogg. */
 function voiceSeconds(bytes: Uint8Array) {
   const firstPacket = 27 + (bytes[26] ?? 0);
+  // The packet that opens an Opus recording is 19 bytes long.
+  if (bytes.length < firstPacket + 19) {
+    return null;
+  }
   const isMonoOpus = latin(bytes, firstPacket, 8) === "OpusHead" && bytes[firstPacket + 9] === 1;
   if (!isMonoOpus) {
     return null;

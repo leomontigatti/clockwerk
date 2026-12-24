@@ -5,7 +5,7 @@ import * as z from "zod";
 import { errorClass, log } from "#/lib/log.ts";
 
 import { settleReads } from "#/organization/conversations.ts";
-import type { Database } from "#/organization/database.ts";
+import type { Database, Writer } from "#/organization/database.ts";
 import { readFrame, readItem, sendFrame } from "#/organization/grimstroke-frames.ts";
 import { takeIn } from "#/organization/intake.ts";
 import {
@@ -113,21 +113,36 @@ const attachmentSchema = z.object({
   linkId: z.string().nullable().optional(),
 });
 
-/** Stores a handover's items in one transaction; one that cannot be read is set aside, and holds up no other. */
+/** Stores a handover's items in one transaction; one that cannot be read or stored is set aside, and holds up no other. */
 function takeInHandover(database: Database, items: unknown[]) {
   database.transaction((tx) => {
     for (const raw of items) {
       const item = readItem(raw);
-      if (item === "malformed") {
-        log.error("grimstroke", "set aside an item that could not be read");
+      if (item !== "unknown" && !tryTakeIn(tx, item)) {
         tx.insert(setAsideItem)
           .values({ item: JSON.stringify(raw) })
           .run();
-      } else if (item !== "unknown") {
-        takeIn(tx, item);
       }
     }
   });
+}
+
+/** Stores one item, all of it or nothing; says whether it could. */
+function tryTakeIn(writer: Writer, item: Exclude<ReturnType<typeof readItem>, "unknown">) {
+  if (item === "malformed") {
+    log.error("grimstroke", "set aside an item that could not be read");
+    return false;
+  }
+  try {
+    writer.transaction((tx) => takeIn(tx, item));
+    return true;
+  } catch (error) {
+    log.error("grimstroke", "set aside an item that could not be stored", {
+      item: item.type,
+      error: errorClass(error),
+    });
+    return false;
+  }
 }
 
 /** What the office computer says of the business's WhatsApp. */

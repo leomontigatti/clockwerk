@@ -69,6 +69,8 @@ export const conversation = sqliteTable("conversation", {
   contactId: text("contact_id").notNull().unique(),
   phone: text("phone"),
   name: text("name"),
+  /** The business's number it was last heard of on: another has no chat with this contact. */
+  linkedPhone: text("linked_phone"),
   visibility: text("visibility", { enum: visibilityNames }).notNull().default("active"),
   ...timestamps,
 });
@@ -81,6 +83,8 @@ export const contactAlias = sqliteTable(
     conversationId: text("conversation_id")
       .notNull()
       .references(() => conversation.id),
+    /** It names someone else now: kept so that hearing the old news again merges nobody. */
+    released: flag("released").notNull().default(false),
   },
   (table) => [index("contact_alias_conversation").on(table.conversationId)],
 );
@@ -115,6 +119,7 @@ export const message = sqliteTable(
     reason: text("reason"),
     mediaId: text("media_id"),
     editedText: text("edited_text"),
+    editedTruncated: flag("edited_truncated").notNull().default(false),
     editedAt: instant("edited_at"),
     deletedAt: instant("deleted_at"),
     theirReaction: text("their_reaction"),

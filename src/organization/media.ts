@@ -38,7 +38,11 @@ export function addMedia(database: Database, input: MediaInput) {
   database
     .insert(media)
     .values({ ...parsed.data, state: "stored" })
-    .onConflictDoUpdate({ target: media.id, set: { state: "stored", reason: null } })
+    // A contact may have sent the same bytes under a vaguer type.
+    .onConflictDoUpdate({
+      target: media.id,
+      set: { ...parsed.data, state: "stored", reason: null },
+    })
     .run();
   return { ok: true } as const;
 }

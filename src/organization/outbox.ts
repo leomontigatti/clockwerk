@@ -179,28 +179,49 @@ export function nextReply(database: Database): OutgoingReply | null {
       return null;
     }
     const waiting = tx
-      .select({ id: message.id, contactId: conversation.contactId, phone: conversation.phone })
+      .select({
+        id: message.id,
+        contactId: conversation.contactId,
+        phone: conversation.phone,
+        linkedPhone: conversation.linkedPhone,
+      })
       .from(message)
       .innerJoin(conversation, eq(conversation.id, message.conversationId))
       .where(eq(message.status, "waiting"))
       .orderBy(asc(message.id))
       .all();
     for (const next of waiting) {
-      // With receiving off, the computer knows no contacts and takes only a phone.
-      const byPhone = next.phone === null ? null : `pn:${next.phone}`;
-      const contactId = link.receive === false ? byPhone : next.contactId;
-      if (contactId !== null) {
-        tx.insert(sendAttempt).values({ messageId: next.id, linkId: link.linkId, contactId }).run();
+      const to = link.receive === false ? byPhone(next, link.phone) : { contactId: next.contactId };
+      if ("contactId" in to) {
+        tx.insert(sendAttempt)
+          .values({ messageId: next.id, linkId: link.linkId, contactId: to.contactId })
+          .run();
         tx.update(message).set({ status: "sending" }).where(eq(message.id, next.id)).run();
         return outgoing(tx);
       }
       tx.update(message)
-        .set({ status: "failed", error: "noPhone", sortAt: message.at })
+        .set({ status: "failed", error: to.error, sortAt: message.at })
         .where(eq(message.id, next.id))
         .run();
     }
     return null;
   });
+}
+
+/**
+ * Whom a reply goes to with receiving off, when the computer knows no contacts: it takes any
+ * phone, so that the chat exists on the number linked now is checked here.
+ */
+function byPhone(
+  { phone, linkedPhone }: Pick<typeof conversation.$inferSelect, "phone" | "linkedPhone">,
+  businessPhone: string | null,
+): { contactId: string } | { error: string } {
+  if (phone === null) {
+    return { error: "noPhone" };
+  }
+  return linkedPhone !== null && linkedPhone === businessPhone
+    ? { contactId: `pn:${phone}` }
+    : { error: "anotherNumber" };
 }
 
 interface SendResult {

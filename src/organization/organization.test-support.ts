@@ -59,6 +59,16 @@ export function deactivate(organization: OrganizationStub, userId: string) {
   });
 }
 
+/** Makes the object's storage refuse one message, by WhatsApp's id. */
+export function refuseMessage(organization: OrganizationStub, messageId: string) {
+  return runInDurableObject(organization, (_instance, state) => {
+    state.storage.sql.exec(
+      `create trigger refused before insert on message when new.message_id = '${messageId}'
+       begin select raise(abort, 'refused'); end`,
+    );
+  });
+}
+
 const origin = "https://clockwerk.test";
 
 /** The fake grimstroke's network, straight into the Worker's route to `organization`. */

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { JsonObject } from "#/dev/fake-grimstroke.ts";
 import {
+  refuseMessage,
   setUpPairedOrganization,
   setUpTestOrganization,
   staffCaller,
@@ -109,6 +110,46 @@ describe("taking messages in", () => {
 
     const conversations = await list(at);
     expect(conversations.map(({ last }) => last.text)).toEqual(["Otra", "Buenas"]);
+    const first = await at.organization.conversation(staffCaller, {
+      conversationId: conversations[1]!.id,
+    });
+    expect(first).toMatchObject({ messages: [{ text: "Hola" }, { text: "Buenas" }] });
+  });
+
+  it("shows messages of one instant by arrival, though one was edited before it came", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      about("edit", "M2", 2000, { text: "segundo, corregido" }),
+      says("M1", 1000, "primero"),
+      says("M2", 1000, "segundo"),
+    );
+
+    expect(await texts(at)).toEqual(["primero", "segundo, corregido"]);
+  });
+
+  it("tells of an edit, not of what it replaced, whether it was cut", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      says("M1", 1000, "cortado", { truncated: true }),
+      about("edit", "M1", 3000, { text: "entero" }),
+      says("M2", 2000, "entero"),
+      about("edit", "M2", 3000, { text: "cortado", truncated: true }),
+    );
+
+    const { messages } = await thread(at);
+    expect(messages.map(({ truncated }) => truncated)).toEqual([false, true]);
+  });
+
+  it("sets aside an item that cannot be stored, and takes in the rest of its batch", async () => {
+    const at = await setUpPairedOrganization();
+    await refuseMessage(at.organization, "M1");
+    await handOver(await at.connect(), chat(), says("M1", 1000, "uno"), says("M2", 2000, "dos"));
+
+    expect(await texts(at)).toEqual(["dos"]);
   });
 
   it("shows messages by their own time, then by arrival, with history among the new ones", async () => {
@@ -274,6 +315,23 @@ describe("a contact whose id changes", () => {
     expect(await list(at, ["hidden"])).toMatchObject([{ unread: 2, last: { text: "dos" } }]);
   });
 
+  it("stays hidden when its new id was only ignored", async () => {
+    const at = await setUpPairedOrganization();
+    const computer = await at.connect();
+    const items = [says("M1", 1000, "uno", { chat_id: "pn:1" }), says("M2", 2000, "dos")];
+    await handOver(computer, chat("pn:1"), chat(), ...items);
+    const [newer, older] = await list(at);
+    const set = (conversationId: string, visibility: "ignored" | "hidden") =>
+      at.organization.setVisibility(staffCaller, { conversationId, visibility });
+    await set(newer!.id, "ignored");
+    await set(older!.id, "hidden");
+
+    await handOver(computer, chat(ana, { replaces: ["pn:1"] }));
+
+    expect(await list(at)).toEqual([]);
+    expect(await list(at, ["hidden"])).toHaveLength(1);
+  });
+
   it("leaves a conversation with its contact when the phone it had goes to another", async () => {
     const at = await setUpPairedOrganization();
     await handOver(
@@ -287,6 +345,32 @@ describe("a contact whose id changes", () => {
     expect((await list(at)).map(({ name, last }) => [name, last.text])).toEqual([
       ["Otra Persona", "de otra"],
       ["Ana Ejemplo", "de Ana"],
+    ]);
+  });
+
+  it("never mixes two people who had the same phone when their news comes twice", async () => {
+    const at = await setUpPairedOrganization();
+    const phone = "pn:5491100000001";
+    const news = [
+      chat(phone),
+      says("M1", 1000, "la primera", { chat_id: phone }),
+      chat(ana, { replaces: [phone] }),
+      chat(phone, { name: "Otra Persona" }),
+      says("M2", 2000, "la segunda", { chat_id: phone }),
+    ];
+    await handOver(await at.connect(), ...news);
+    await handOver(await at.connect(), ...news.slice(2));
+
+    const conversations = await list(at);
+    expect(conversations.map(({ name }) => name)).toEqual(["Otra Persona", "Ana Ejemplo"]);
+    const threads = await Promise.all(
+      conversations.map(({ id: conversationId }) =>
+        at.organization.conversation(staffCaller, { conversationId }),
+      ),
+    );
+    expect(threads).toMatchObject([
+      { messages: [{ text: "la segunda" }] },
+      { messages: [{ text: "la primera" }] },
     ]);
   });
 
@@ -352,8 +436,9 @@ describe("the outbox", () => {
     }
     await vi.waitFor(async () => expect(await statuses(at)).toEqual(["sent", "sent", "sent"]));
     expect(sends(back)).toEqual(["uno", "dos", "tres"]);
-    await at.connect();
-    expect(sends(back)).toHaveLength(3);
+    const again = await at.connect();
+    await handOver(again);
+    expect(sends(again)).toEqual([]);
   });
 
   it("asks again for a reply with no answer when the connection returns, unchanged", async () => {
@@ -486,6 +571,21 @@ describe("the outbox", () => {
     });
   });
 
+  it("starts no chat by phone from a number that never had it", async () => {
+    const at = await setUpPairedOrganization();
+    const { computer, id } = await withConversation(at);
+    await handOver(computer, chat(ana, { phone: "5491100000001" }));
+    computer.status({ receive: false, link_id: "another-link", phone: "5491100000099" });
+    await handOver(computer);
+    await reply(at, id, "uno");
+
+    expect(sends(computer)).toEqual([]);
+    expect((await thread(at)).messages.at(-1)).toMatchObject({
+      status: "failed",
+      error: "anotherNumber",
+    });
+  });
+
   it("goes by phone when the computer only sends, and fails for a contact with none", async () => {
     const at = await setUpPairedOrganization();
     const { computer, id } = await withConversation(at);
@@ -548,6 +648,8 @@ describe("reading", () => {
     const messageIds = messages.map(({ id }) => id);
     await at.organization.markRead(staffCaller, { conversationId: conversation.id, messageIds });
 
+    await vi.waitFor(() => expect(reads(computer)).toEqual([["M1"]]));
+
     const back = await at.connect();
     await vi.waitFor(() => expect(reads(back)).toEqual([["M1"]]));
     back.readDone(back.asked[0]!);
@@ -556,6 +658,19 @@ describe("reading", () => {
     const again = await at.connect();
     await handOver(again);
     expect(reads(again)).toEqual([]);
+  });
+
+  it("counts as read what was answered from the phone, even when the answer comes first", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      says("P1", 2000, "respuesta", { from_me: true }),
+      says("M1", 1000, "uno"),
+      says("M2", 3000, "dos"),
+    );
+
+    expect(await list(at)).toMatchObject([{ unread: 1 }]);
   });
 
   it("counts as read what was answered from the phone", async () => {

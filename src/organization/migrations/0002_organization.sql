@@ -1,6 +1,7 @@
 CREATE TABLE `contact_alias` (
 	`contact_id` text PRIMARY KEY NOT NULL,
 	`conversation_id` text NOT NULL,
+	`released` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`conversation_id`) REFERENCES `conversation`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -10,6 +11,7 @@ CREATE TABLE `conversation` (
 	`contact_id` text NOT NULL,
 	`phone` text,
 	`name` text,
+	`linked_phone` text,
 	`visibility` text DEFAULT 'active' NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
@@ -40,6 +42,7 @@ CREATE TABLE `message` (
 	`reason` text,
 	`media_id` text,
 	`edited_text` text,
+	`edited_truncated` integer DEFAULT false NOT NULL,
 	`edited_at` integer,
 	`deleted_at` integer,
 	`their_reaction` text,

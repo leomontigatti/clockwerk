@@ -1,10 +1,17 @@
-import { and, eq, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 
-import { messageStatuses } from "#/lib/conversations.ts";
+import { messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import type { MessageStatus, messageKinds } from "#/lib/conversations.ts";
 
 import type { Writer } from "#/organization/database.ts";
-import { contactAlias, conversation, media, message, sendAttempt } from "#/organization/schema.ts";
+import {
+  contactAlias,
+  conversation,
+  media,
+  message,
+  sendAttempt,
+  whatsappLink,
+} from "#/organization/schema.ts";
 
 // Takes in what happened on WhatsApp, in clockwerk's own terms: who carried it is not
 // said here (docs/adr/0002). Anything can come twice, and in any order, so each item is
@@ -50,7 +57,7 @@ export type IntakeItem =
       history: boolean;
       content: MessageContent;
     }
-  | { type: "edit"; ref: MessageRef; at: number; text: string }
+  | { type: "edit"; ref: MessageRef; at: number; text: string; truncated: boolean }
   | { type: "deletion"; ref: MessageRef; at: number }
   | { type: "reaction"; ref: MessageRef; at: number; byMe: boolean; emoji: string | null }
   | {
@@ -69,8 +76,8 @@ export function takeIn(writer: Writer, item: IntakeItem): void {
     case "message":
       return storeMessage(writer, item);
     case "edit": {
-      const row = messageRow(writer, item.ref);
-      return edit(writer, row, item.text, item.at);
+      const { text: editedText, truncated: editedTruncated, at: editedAt } = item;
+      return edit(writer, messageRow(writer, item.ref), { editedText, editedTruncated, editedAt });
     }
     case "deletion": {
       const row = messageRow(writer, item.ref);
@@ -109,7 +116,7 @@ export function findConversation(writer: Writer, contactId: string) {
       .select({ conversation })
       .from(contactAlias)
       .innerJoin(conversation, eq(conversation.id, contactAlias.conversationId))
-      .where(eq(contactAlias.contactId, contactId))
+      .where(and(eq(contactAlias.contactId, contactId), eq(contactAlias.released, false)))
       .get()?.conversation
   );
 }
@@ -120,13 +127,26 @@ function addConversation(writer: Writer, contactId: string) {
 
 function meetContact(writer: Writer, item: Extract<IntakeItem, { type: "contact" }>) {
   const { contactId, phone, name } = item;
-  const replaces = item.replaces.filter((id) => id !== contactId);
   // An old id that comes as a contact's own is someone else's by now.
-  writer.delete(contactAlias).where(eq(contactAlias.contactId, contactId)).run();
+  writer
+    .update(contactAlias)
+    .set({ released: true })
+    .where(eq(contactAlias.contactId, contactId))
+    .run();
   const own = (id: string) =>
     writer.select().from(conversation).where(eq(conversation.contactId, id)).get();
 
   let target = own(contactId);
+  // An id this contact had and lost comes again only when old news does.
+  const lost = new Set(
+    writer
+      .select({ id: contactAlias.contactId })
+      .from(contactAlias)
+      .where(and(eq(contactAlias.conversationId, target?.id ?? ""), contactAlias.released))
+      .all()
+      .map(({ id }) => id),
+  );
+  const replaces = item.replaces.filter((id) => id !== contactId && !lost.has(id));
   for (const oldId of replaces) {
     // Only a conversation still under that id is this contact's. An alias of another's
     // is a phone that changed hands: what was said stays with whom it was said to.
@@ -146,7 +166,7 @@ function meetContact(writer: Writer, item: Extract<IntakeItem, { type: "contact"
       .values({ contactId: oldId, conversationId: target.id })
       .onConflictDoUpdate({
         target: contactAlias.contactId,
-        set: { conversationId: target.id },
+        set: { conversationId: target.id, released: false },
       })
       .run();
   }
@@ -160,9 +180,14 @@ function meetContact(writer: Writer, item: Extract<IntakeItem, { type: "contact"
   }
   writer
     .update(conversation)
-    .set({ phone, name: name ?? target.name })
+    .set({ phone, name: name ?? target.name, linkedPhone: linkedPhone(writer) })
     .where(eq(conversation.id, target.id))
     .run();
+}
+
+/** The business's number whose messages are coming in. */
+function linkedPhone(writer: Writer) {
+  return writer.select({ phone: whatsappLink.phone }).from(whatsappLink).get()?.phone ?? null;
 }
 
 /** Moves all of `old` into the conversation `targetId`, the same contact's, and removes it. */
@@ -200,14 +225,13 @@ function mergeConversation(
     .set({ conversationId: targetId })
     .where(eq(contactAlias.conversationId, old.id))
     .run();
-  // What staff chose for the contact holds under its new id.
-  if (old.visibility !== "active") {
-    writer
-      .update(conversation)
-      .set({ visibility: old.visibility })
-      .where(and(eq(conversation.id, targetId), eq(conversation.visibility, "active")))
-      .run();
-  }
+  // What staff chose for the contact holds under its new id: of two choices, the one that shows less.
+  const showLess = visibilityNames.slice(0, visibilityNames.indexOf(old.visibility));
+  writer
+    .update(conversation)
+    .set({ visibility: old.visibility })
+    .where(and(eq(conversation.id, targetId), inArray(conversation.visibility, showLess)))
+    .run();
   writer.delete(conversation).where(eq(conversation.id, old.id)).run();
 }
 
@@ -222,7 +246,7 @@ function absorb(writer: Writer, kept: MessageRow, dropped: MessageRow) {
   if (kept.kind === "unsupported" && dropped.kind !== null) {
     change(writer, kept, contentOf(dropped));
   }
-  edit(writer, kept, dropped.editedText, dropped.editedAt);
+  edit(writer, kept, dropped);
   react(writer, kept, { byMe: true, emoji: dropped.ourReaction, at: dropped.ourReactionAt });
   react(writer, kept, { byMe: false, emoji: dropped.theirReaction, at: dropped.theirReactionAt });
   if (dropped.status !== null) {
@@ -266,48 +290,81 @@ function change(writer: Writer, row: MessageRow, values: Partial<MessageRow>) {
   writer.update(message).set(values).where(eq(message.id, row.id)).run();
 }
 
-function contentOf(row: MessageRow): Partial<MessageRow> {
-  const { kind, text, truncated, fileName, seconds, reason, mediaId } = row;
+function contentOf(
+  from: Omit<MessageContent, "media" | "kind"> & Pick<MessageRow, "kind" | "mediaId">,
+) {
+  const { kind, text, truncated, fileName, seconds, reason, mediaId } = from;
   return { kind, text, truncated, fileName, seconds, reason, mediaId };
 }
 
 function storeMessage(writer: Writer, item: Extract<IntakeItem, { type: "message" }>) {
   const { at, history, content } = item;
-  const row = messageRow(writer, item.ref);
+  let row = messageRow(writer, item.ref);
   if (content.media) {
     writer.insert(media).values(content.media).onConflictDoNothing().run();
   }
+  const shown = contentOf({ ...content, mediaId: content.media?.id ?? null });
   if (row.kind === null) {
-    const { media: file, ...shown } = content;
-    change(writer, row, { ...shown, mediaId: file?.id ?? null, at, sortAt: at, history });
+    // A new row: messages of the same instant show in the order they came, whatever was said of them before.
+    writer.delete(message).where(eq(message.id, row.id)).run();
+    row = writer
+      .insert(message)
+      .values({ ...row, ...shown, id: undefined, at, sortAt: at, history })
+      .returning()
+      .get();
   } else if (row.kind === "unsupported" && content.kind !== "unsupported") {
     // The same message, now one that can be shown.
-    const { media: file, ...shown } = content;
-    change(writer, row, { ...shown, mediaId: file?.id ?? null });
+    change(writer, row, shown);
   }
+  writer
+    .update(conversation)
+    .set({ linkedPhone: linkedPhone(writer) })
+    .where(eq(conversation.id, row.conversationId))
+    .run();
   if (item.ref.fromMe) {
     raiseStatus(writer, row, "sent");
-    if (!history) {
-      answeredElsewhere(writer, row.conversationId, at);
-    }
+  }
+  if (!history) {
+    seeAnswered(writer, row);
   }
 }
 
-/** The business wrote at `at` on another device, so what came before was read there. */
-function answeredElsewhere(writer: Writer, conversationId: string, at: number) {
-  writer
-    .update(message)
-    .set({ seenAt: Date.now() })
-    .where(
-      and(
-        eq(message.conversationId, conversationId),
-        eq(message.fromMe, false),
-        isNotNull(message.kind),
-        isNull(message.seenAt),
-        lte(message.at, at),
-      ),
-    )
-    .run();
+/** What the business answered on another device was read there, whichever of the two came first. */
+function seeAnswered(writer: Writer, row: MessageRow) {
+  const { conversationId, fromMe, at } = row;
+  const answer = fromMe
+    ? row
+    : writer
+        .select({ at: message.at })
+        .from(message)
+        .where(
+          and(
+            eq(message.conversationId, conversationId),
+            eq(message.fromMe, true),
+            eq(message.history, false),
+            isNotNull(message.kind),
+            isNull(message.sentBy),
+            gte(message.at, at),
+          ),
+        )
+        .orderBy(desc(message.at))
+        .limit(1)
+        .get();
+  if (answer) {
+    writer
+      .update(message)
+      .set({ seenAt: Date.now() })
+      .where(
+        and(
+          eq(message.conversationId, conversationId),
+          eq(message.fromMe, false),
+          isNotNull(message.kind),
+          isNull(message.seenAt),
+          lte(message.at, answer.at),
+        ),
+      )
+      .run();
+  }
 }
 
 /** Whether something said at `at`, if ever, is newer than what was said at `last`. */
@@ -315,9 +372,14 @@ function isNewer(at: number | null, last: number | null): at is number {
   return at !== null && (last === null || at > last);
 }
 
-function edit(writer: Writer, row: MessageRow, editedText: string | null, editedAt: number | null) {
+function edit(
+  writer: Writer,
+  row: MessageRow,
+  latest: Pick<MessageRow, "editedText" | "editedTruncated" | "editedAt">,
+) {
+  const { editedText, editedTruncated, editedAt } = latest;
   if (isNewer(editedAt, row.editedAt)) {
-    change(writer, row, { editedText, editedAt });
+    change(writer, row, { editedText, editedTruncated, editedAt });
   }
 }
 

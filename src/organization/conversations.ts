@@ -12,13 +12,12 @@ import { conversation, media, member, message } from "#/organization/schema.ts";
 // and that it was read.
 
 const pageSize = 50;
-const longestPage = 2000;
 
 const listSchema = z.object({
   visibility: z.array(z.enum(visibilityNames)).min(1),
   /** Part of a name or a phone. */
   search: z.string().max(200).default(""),
-  limit: z.number().int().min(1).max(longestPage).default(pageSize),
+  limit: z.number().int().min(1).default(pageSize),
 });
 
 export type ConversationListInput = z.input<typeof listSchema>;
@@ -120,7 +119,7 @@ function shownMessage(row: {
     history: one.history,
     kind: one.kind ?? "unsupported",
     text: deleted ? null : (one.editedText ?? one.text),
-    truncated: one.truncated,
+    truncated: one.editedAt === null ? one.truncated : one.editedTruncated,
     fileName: deleted ? null : one.fileName,
     seconds: one.seconds,
     reason: one.reason,
@@ -141,7 +140,7 @@ function shownMessage(row: {
 
 const conversationSchema = z.object({
   conversationId: z.string(),
-  limit: z.number().int().min(1).max(longestPage).default(pageSize),
+  limit: z.number().int().min(1).default(pageSize),
 });
 
 export type ConversationInput = z.input<typeof conversationSchema>;
@@ -202,7 +201,7 @@ export function setVisibility(database: Database, input: VisibilityInput) {
 const readSchema = z.object({
   conversationId: z.string(),
   /** The messages on the member's screen, by id: one that came since is still unread. */
-  messageIds: z.array(z.number().int()).max(longestPage),
+  messageIds: z.array(z.number().int()),
 });
 
 export type MarkReadInput = z.input<typeof readSchema>;

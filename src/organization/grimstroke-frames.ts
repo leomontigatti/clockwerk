@@ -163,12 +163,15 @@ const items = {
       replaces: item.replaces,
     })),
   message: messageItem,
-  edit: z.object({ ...reference, text: z.string() }).transform((item): IntakeItem => ({
-    type: "edit",
-    ref: refOf(item),
-    at: item.at,
-    text: item.text,
-  })),
+  edit: z
+    .object({ ...reference, text: z.string(), truncated: z.boolean().default(false) })
+    .transform((item): IntakeItem => ({
+      type: "edit",
+      ref: refOf(item),
+      at: item.at,
+      text: item.text,
+      truncated: item.truncated,
+    })),
   delete: z
     .object(reference)
     .transform((item): IntakeItem => ({ type: "deletion", ref: refOf(item), at: item.at })),

@@ -60,11 +60,11 @@ describe("a file grimstroke brings", () => {
     const at = await setUp();
     expect((await at.show()).status).toBe(404);
 
-    expect((await putMedia(at.network, at.pairing, at.mediaId, pdf)).status).toBe(204);
-    expect((await putMedia(at.network, at.pairing, at.mediaId, pdf)).status).toBe(204);
-
+    for (const _time of ["first", "again"]) {
+      expect((await putMedia(at.network, at.pairing, at.mediaId, pdf)).status).toBe(204);
+      expect(new Uint8Array(await (await at.show()).arrayBuffer())).toEqual(pdf);
+    }
     const shown = await at.show();
-    expect(new Uint8Array(await shown.arrayBuffer())).toEqual(pdf);
     expect(shown.headers.get("content-disposition")).toBe("inline; filename*=UTF-8''a%C3%B1o.pdf");
   });
 
@@ -140,7 +140,27 @@ function voiceNote({ seconds, channels = 1 }: { seconds: number; channels?: numb
   return new Blob([oggPage(0, head), oggPage(seconds * 48_000, new Uint8Array(40))]);
 }
 
+/** Every file kept, whoever's it is. */
+async function storedFiles() {
+  const { objects } = await env.MEDIA.list();
+  return objects.map(({ key }) => key);
+}
+
 describe("a file staff send", () => {
+  it("goes out by what it is, when a contact sent the same under a vaguer type", async () => {
+    const at = await setUp(pdf, "application/octet-stream");
+    const uploaded = await storeUpload(at.store, staffCaller, new Blob([pdf]));
+    const queued = await at.organization.reply(staffCaller, {
+      conversationId: at.conversationId,
+      replyId: crypto.randomUUID(),
+      media: { id: uploaded.ok ? uploaded.mediaId : "" },
+    });
+
+    expect(queued).toEqual({ ok: true });
+    await vi.waitFor(() => expect(at.computer.asked).toHaveLength(1));
+    expect(at.computer.asked[0]).toMatchObject({ media: { mime: "application/pdf" } });
+  });
+
   it.each([
     {
       what: "a PDF",
@@ -185,7 +205,9 @@ describe("a file staff send", () => {
   it.each([
     { what: "a type WhatsApp is not sent", file: new Blob(["<html>"]) },
     { what: "a recording in stereo", file: voiceNote({ seconds: 7, channels: 2 }) },
-  ])("is refused when it is $what", async ({ file }) => {
+    { what: "a recording cut short", file: voiceNote({ seconds: 7 }).slice(0, 38) },
+  ])("is refused when it is $what, and stores nothing", async ({ file }) => {
+    const before = await storedFiles();
     const organization = await setUpTestOrganization();
     const store = { organization, organizationId: "an-organization" };
 
@@ -193,16 +215,18 @@ describe("a file staff send", () => {
       ok: false,
       reason: "unsupportedFile",
     });
+    expect(await storedFiles()).toEqual(before);
   });
 
   it("is refused from whoever is not a member, and stores nothing", async () => {
     const at = await setUp();
-    const file = new TextEncoder().encode("%PDF-1.7 from a stranger");
-    expect(await storeUpload(at.store, stranger, new Blob([file]))).toEqual({
+    const before = await storedFiles();
+    const file = new Blob(["%PDF-1.7 from a stranger"]);
+    expect(await storeUpload(at.store, stranger, file)).toEqual({
       ok: false,
       reason: "unauthenticated",
     });
-    expect(await env.MEDIA.head(`an-organization/${await idOf(file)}`)).toBeNull();
+    expect(await storedFiles()).toEqual(before);
   });
 
   it("is not queued before it is here", async () => {
@@ -213,5 +237,9 @@ describe("a file staff send", () => {
       media: { id: at.mediaId },
     });
     expect(reply).toEqual({ ok: false, reason: "invalidInput" });
+    const read = await at.organization.conversation(staffCaller, {
+      conversationId: at.conversationId,
+    });
+    expect(read).toMatchObject({ messages: [{ fileName: "año.pdf" }] });
   });
 });
