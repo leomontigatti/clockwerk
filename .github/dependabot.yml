@@ -1,6 +1,7 @@
 # Dependabot version updates for the action pins only: minor and patch, one grouped
 # PR a week. A pin never needs a code fix beside it, which is what Dependabot cannot
-# write. The npm packages are bumped by hand, and so is a major.
+# write. A weekly workflow moves the npm packages and the other pinned tools
+# (docs/agents/dependency-updates.md). A major of an action is bumped by hand.
 #
 # `cooldown` keeps a release out of a PR until it is seven days old, zizmor's
 # `dependabot-cooldown` floor.

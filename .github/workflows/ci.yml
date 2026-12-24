@@ -153,7 +153,8 @@ jobs:
   # Online audits are on, which needs a token: `known-vulnerable-actions`,
   # `impostor-commit` and `ref-version-mismatch` are how the SHA pins stay honest.
   # `github.token` is read-only here and is used for nothing else.
-  # Both tools are version-pinned; bumping them is a manual edit.
+  # Both tools are version-pinned; the weekly update moves them
+  # (docs/agents/dependency-updates.md § Hand pins).
   actions-gate:
     name: actions-gate
     runs-on: ubuntu-latest
