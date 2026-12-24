@@ -18,7 +18,12 @@ import {
   waitingReplies,
 } from "#/organization/outbox.ts";
 import type { LinkStatus, OutgoingReply } from "#/organization/outbox.ts";
-import { grimstrokePairing, pairingCode, setAsideItem } from "#/organization/schema.ts";
+import {
+  grimstrokePairing,
+  lastHandover,
+  pairingCode,
+  setAsideItem,
+} from "#/organization/schema.ts";
 
 // grimstroke's connection to the organization: the business's WhatsApp, through a
 // program on the office computer (docs/adr/0002). clockwerk's side of
@@ -113,17 +118,35 @@ const attachmentSchema = z.object({
   linkId: z.string().nullable().optional(),
 });
 
-/** Stores a handover's items in one transaction; one that cannot be read or stored is set aside, and holds up no other. */
+/**
+ * Stores a handover's items in one transaction; one that cannot be read or stored is set
+ * aside, and holds up no other. What comes again after a lost connection is skipped: an old
+ * id can have passed to another contact since, and would be taken for theirs.
+ */
 function takeInHandover(database: Database, items: unknown[]) {
   database.transaction((tx) => {
+    const last = tx.select().from(lastHandover).get();
+    let awaited = last ? last.hashes.slice(last.hashes.length - last.awaited) : [];
+    const hashes: string[] = [];
     for (const raw of items) {
+      const json = JSON.stringify(raw);
+      const hash = hashOf(json);
+      hashes.push(hash);
+      if (awaited[0] === hash) {
+        awaited = awaited.slice(1);
+        continue;
+      }
+      awaited = [];
       const item = readItem(raw);
       if (item !== "unknown" && !tryTakeIn(tx, item)) {
-        tx.insert(setAsideItem)
-          .values({ item: JSON.stringify(raw) })
-          .run();
+        tx.insert(setAsideItem).values({ item: json }).run();
       }
     }
+    const row = { id: 1, hashes: [...hashes, ...awaited], awaited: awaited.length };
+    tx.insert(lastHandover)
+      .values(row)
+      .onConflictDoUpdate({ target: lastHandover.id, set: row })
+      .run();
   });
 }
 
@@ -186,6 +209,10 @@ export class GrimstrokeConnection {
     const { 0: client, 1: server } = new WebSocketPair();
     this.#ctx.acceptWebSocket(server, [socketTag]);
     server.serializeAttachment({ connectedAt: Date.now() });
+    this.#database
+      .update(lastHandover)
+      .set({ awaited: sql`json_array_length(${lastHandover.hashes})` })
+      .run();
     return new Response(null, {
       status: 101,
       webSocket: client,

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 
 import { messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import type { MessageStatus, messageKinds } from "#/lib/conversations.ts";
@@ -116,7 +116,7 @@ export function findConversation(writer: Writer, contactId: string) {
       .select({ conversation })
       .from(contactAlias)
       .innerJoin(conversation, eq(conversation.id, contactAlias.conversationId))
-      .where(and(eq(contactAlias.contactId, contactId), eq(contactAlias.released, false)))
+      .where(eq(contactAlias.contactId, contactId))
       .get()?.conversation
   );
 }
@@ -127,26 +127,13 @@ function addConversation(writer: Writer, contactId: string) {
 
 function meetContact(writer: Writer, item: Extract<IntakeItem, { type: "contact" }>) {
   const { contactId, phone, name } = item;
+  const replaces = item.replaces.filter((id) => id !== contactId);
   // An old id that comes as a contact's own is someone else's by now.
-  writer
-    .update(contactAlias)
-    .set({ released: true })
-    .where(eq(contactAlias.contactId, contactId))
-    .run();
+  writer.delete(contactAlias).where(eq(contactAlias.contactId, contactId)).run();
   const own = (id: string) =>
     writer.select().from(conversation).where(eq(conversation.contactId, id)).get();
 
   let target = own(contactId);
-  // An id this contact had and lost comes again only when old news does.
-  const lost = new Set(
-    writer
-      .select({ id: contactAlias.contactId })
-      .from(contactAlias)
-      .where(and(eq(contactAlias.conversationId, target?.id ?? ""), contactAlias.released))
-      .all()
-      .map(({ id }) => id),
-  );
-  const replaces = item.replaces.filter((id) => id !== contactId && !lost.has(id));
   for (const oldId of replaces) {
     // Only a conversation still under that id is this contact's. An alias of another's
     // is a phone that changed hands: what was said stays with whom it was said to.
@@ -166,7 +153,7 @@ function meetContact(writer: Writer, item: Extract<IntakeItem, { type: "contact"
       .values({ contactId: oldId, conversationId: target.id })
       .onConflictDoUpdate({
         target: contactAlias.contactId,
-        set: { conversationId: target.id, released: false },
+        set: { conversationId: target.id },
       })
       .run();
   }
@@ -225,6 +212,7 @@ function mergeConversation(
     .set({ conversationId: targetId })
     .where(eq(contactAlias.conversationId, old.id))
     .run();
+  seeAnswered(writer, targetId);
   // What staff chose for the contact holds under its new id: of two choices, the one that shows less.
   const showLess = visibilityNames.slice(0, visibilityNames.indexOf(old.visibility));
   writer
@@ -325,31 +313,27 @@ function storeMessage(writer: Writer, item: Extract<IntakeItem, { type: "message
     raiseStatus(writer, row, "sent");
   }
   if (!history) {
-    seeAnswered(writer, row);
+    seeAnswered(writer, row.conversationId);
   }
 }
 
 /** What the business answered on another device was read there, whichever of the two came first. */
-function seeAnswered(writer: Writer, row: MessageRow) {
-  const { conversationId, fromMe, at } = row;
-  const answer = fromMe
-    ? row
-    : writer
-        .select({ at: message.at })
-        .from(message)
-        .where(
-          and(
-            eq(message.conversationId, conversationId),
-            eq(message.fromMe, true),
-            eq(message.history, false),
-            isNotNull(message.kind),
-            isNull(message.sentBy),
-            gte(message.at, at),
-          ),
-        )
-        .orderBy(desc(message.at))
-        .limit(1)
-        .get();
+function seeAnswered(writer: Writer, conversationId: string) {
+  const answer = writer
+    .select({ at: message.at })
+    .from(message)
+    .where(
+      and(
+        eq(message.conversationId, conversationId),
+        eq(message.fromMe, true),
+        eq(message.history, false),
+        isNotNull(message.kind),
+        isNull(message.sentBy),
+      ),
+    )
+    .orderBy(desc(message.sortAt))
+    .limit(1)
+    .get();
   if (answer) {
     writer
       .update(message)

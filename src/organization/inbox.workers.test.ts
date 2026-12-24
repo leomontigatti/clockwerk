@@ -348,6 +348,36 @@ describe("a contact whose id changes", () => {
     ]);
   });
 
+  it("keeps one conversation when the batch that changed its id comes again, with more", async () => {
+    const at = await setUpPairedOrganization();
+    const news = [
+      chat("pn:1"),
+      says("M1", 1000, "uno", { chat_id: "pn:1" }),
+      chat(ana, { replaces: ["pn:1"] }),
+    ];
+    await handOver(await at.connect(), ...news);
+    // Lost twice, and grouped another way the second time.
+    await handOver(await at.connect(), ...news.slice(0, 2));
+    await handOver(await at.connect(), ...news, says("M2", 2000, "dos"));
+
+    expect(await list(at)).toHaveLength(1);
+    expect(await texts(at)).toEqual(["uno", "dos"]);
+  });
+
+  it("counts as read what was answered under the new id before the two were one", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat("pn:1"),
+      says("M1", 1000, "uno", { chat_id: "pn:1" }),
+      chat(),
+      says("P1", 2000, "respuesta", { from_me: true }),
+      chat(ana, { replaces: ["pn:1"] }),
+    );
+
+    expect(await list(at)).toMatchObject([{ unread: 0 }]);
+  });
+
   it("never mixes two people who had the same phone when their news comes twice", async () => {
     const at = await setUpPairedOrganization();
     const phone = "pn:5491100000001";
@@ -359,7 +389,7 @@ describe("a contact whose id changes", () => {
       says("M2", 2000, "la segunda", { chat_id: phone }),
     ];
     await handOver(await at.connect(), ...news);
-    await handOver(await at.connect(), ...news.slice(2));
+    await handOver(await at.connect(), ...news);
 
     const conversations = await list(at);
     expect(conversations.map(({ name }) => name)).toEqual(["Otra Persona", "Ana Ejemplo"]);

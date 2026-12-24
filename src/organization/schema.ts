@@ -83,8 +83,6 @@ export const contactAlias = sqliteTable(
     conversationId: text("conversation_id")
       .notNull()
       .references(() => conversation.id),
-    /** It names someone else now: kept so that hearing the old news again merges nobody. */
-    released: flag("released").notNull().default(false),
   },
   (table) => [index("contact_alias_conversation").on(table.conversationId)],
 );
@@ -174,6 +172,15 @@ export const media = sqliteTable("media", {
     .notNull()
     .default("awaited"),
   reason: text("reason"),
+});
+
+/** The batch last handed over, in case its acknowledgement was lost and it comes again: one row at most. */
+export const lastHandover = sqliteTable("last_handover", {
+  id: integer("id").primaryKey(),
+  /** The SHA-256 of each item, in order. */
+  hashes: text("hashes", { mode: "json" }).$type<string[]>().notNull(),
+  /** How many of them, the last ones, this connection may still bring again. */
+  awaited: integer("awaited").notNull().default(0),
 });
 
 /** An item handed over that could not be stored as what it is, kept whole so nothing is lost. */

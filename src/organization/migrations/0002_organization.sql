@@ -1,7 +1,6 @@
 CREATE TABLE `contact_alias` (
 	`contact_id` text PRIMARY KEY NOT NULL,
 	`conversation_id` text NOT NULL,
-	`released` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`conversation_id`) REFERENCES `conversation`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -18,6 +17,12 @@ CREATE TABLE `conversation` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `conversation_contact_id_unique` ON `conversation` (`contact_id`);--> statement-breakpoint
+CREATE TABLE `last_handover` (
+	`id` integer PRIMARY KEY NOT NULL,
+	`hashes` text NOT NULL,
+	`awaited` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `media` (
 	`id` text PRIMARY KEY NOT NULL,
 	`mime` text NOT NULL,
