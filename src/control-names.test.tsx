@@ -30,6 +30,7 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
 vi.mock("#/server/sign-in.functions.ts", () => ({
   getSignIn: () => Promise.resolve(server.signIn),
 }));
+vi.mock("#/server/media-store.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));
 vi.mock("#/styles.css?url", () => ({ default: undefined }));
 
@@ -97,7 +98,7 @@ const fallbacks = [
 ];
 
 /** Paths with no screen of their own. */
-const noScreen = new Set(["/", "/api/auth/$"]);
+const noScreen = new Set(["/", "/api/auth/$", "/api/mensajes/$messageId/archivo"]);
 
 describe("every control has a name", () => {
   it.each([...screens, ...fallbacks])("on $screen", async ({ path, shows, ...answers }) => {

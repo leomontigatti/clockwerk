@@ -1,6 +1,7 @@
 import * as z from "zod";
 
 import type { IntakeItem, MessageContent } from "#/organization/intake.ts";
+import type { OutgoingReply } from "#/organization/outbox.ts";
 
 // The frames of grimstroke's contract
 // (https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md), read into
@@ -71,6 +72,21 @@ export function readFrame(data: string) {
     return null;
   }
   return frame.safeParse(parsed).data ?? null;
+}
+
+/** The frame that sends a reply. */
+export function sendFrame({ attempt, message, media }: OutgoingReply) {
+  return {
+    type: "send",
+    link_id: attempt.linkId,
+    chat_id: attempt.contactId,
+    message_id: message.messageId,
+    kind: message.kind,
+    text: message.kind === "voice" ? undefined : message.text,
+    media: media ? { media_id: media.id, mime: media.mime, size: media.size } : undefined,
+    file_name: message.fileName ?? undefined,
+    seconds: message.seconds ?? undefined,
+  };
 }
 
 const reference = {

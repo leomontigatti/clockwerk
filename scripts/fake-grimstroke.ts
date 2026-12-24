@@ -21,6 +21,7 @@ const revokedCode = 4003;
 
 const network: Network = {
   post: (url, body) => fetch(url, { method: "POST", body, redirect: "manual" }),
+  media: (url, init) => fetch(url, init),
   open: (url, token, protocols) =>
     new Promise((resolve, reject) => {
       const socket = new WebSocket(url.replace(/^http/, "ws"), protocols, {

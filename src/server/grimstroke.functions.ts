@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
-import { grimstrokeAddress } from "#/server/grimstroke-route.ts";
+import { grimstrokeAddress } from "#/server/grimstroke-address.ts";
 import { withOrganization } from "#/server/with-organization.ts";
 
 /** Whether grimstroke is connected, and the address staff type into it to pair it. */

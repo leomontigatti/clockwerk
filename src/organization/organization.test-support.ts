@@ -68,6 +68,7 @@ export function networkTo(organization: OrganizationStub) {
     return response ?? new Response(null, { status: 404 });
   };
   const network: Network = {
+    media: (url, init) => send(new Request(url, init)),
     post: (url, body) => send(new Request(url, { method: "POST", body })),
     async open(url, token, protocols) {
       const response = await send(
@@ -101,6 +102,8 @@ export async function setUpPairedOrganization() {
   }
   return {
     organization,
+    network,
+    pairing,
     async connect(status?: FakeStatus) {
       const connection = await connect(network, pairing, undefined, status);
       if (!connection.ok) {

@@ -23,7 +23,26 @@ type Opened<T> = { ok: true; protocol: string | null; socket: T } | { ok: false;
 /** How the fake reaches clockwerk: over a real network, or straight into it in a test. */
 export interface Network {
   post(url: string, body: string): Promise<Response>;
+  /** A `PUT` or a `GET` of a file. */
+  media(url: string, init: RequestInit): Promise<Response>;
   open(url: string, token: string, protocols: string[]): Promise<Opened<Socket>>;
+}
+
+/** Brings a file to clockwerk, under the id a message named it by. */
+export function putMedia(
+  network: Network,
+  { url, token }: Pairing,
+  mediaId: string,
+  body: Uint8Array<ArrayBuffer>,
+) {
+  const headers = { authorization: `Bearer ${token}` };
+  return network.media(`${url}/media/${mediaId}`, { method: "PUT", headers, body });
+}
+
+/** Takes the file of a reply from clockwerk. */
+export function getMedia(network: Network, { url, token }: Pairing, mediaId: string) {
+  const headers = { authorization: `Bearer ${token}` };
+  return network.media(`${url}/media/${mediaId}`, { headers });
 }
 
 /** Trades a one-time code for a pairing; null when the code is refused. */
@@ -48,7 +67,11 @@ const askedSchema = z.object({
   chat_id: z.string(),
   /** Of a `send`. */
   message_id: z.string().default(""),
-  text: z.string().default(""),
+  kind: z.string().default(""),
+  text: z.string().nullable().default(null),
+  media: z.object({ media_id: z.string(), mime: z.string(), size: z.number() }).optional(),
+  file_name: z.string().optional(),
+  seconds: z.number().optional(),
   /** Of a `read`. */
   message_ids: z.array(z.string()).default([]),
 });

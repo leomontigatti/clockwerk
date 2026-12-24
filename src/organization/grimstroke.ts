@@ -6,7 +6,7 @@ import { errorClass, log } from "#/lib/log.ts";
 
 import { settleReads } from "#/organization/conversations.ts";
 import type { Database } from "#/organization/database.ts";
-import { readFrame, readItem } from "#/organization/grimstroke-frames.ts";
+import { readFrame, readItem, sendFrame } from "#/organization/grimstroke-frames.ts";
 import { takeIn } from "#/organization/intake.ts";
 import {
   linkStatus,
@@ -84,6 +84,18 @@ export function pairGrimstroke(
   });
 }
 
+/** The token of a request of grimstroke's; empty when it carries none. */
+export function bearerToken(request: Request) {
+  const [scheme, token] = request.headers.get("authorization")?.split(" ") ?? [];
+  return scheme === "Bearer" && token ? token : "";
+}
+
+/** Whether `token` is the paired computer's. */
+export function isPairedToken(database: Database, token: string) {
+  const pairing = database.select().from(grimstrokePairing).get();
+  return token !== "" && pairing?.tokenHash === hashOf(token);
+}
+
 const protocol = "grimstroke.v1";
 const socketTag = "grimstroke";
 /** Closes a connection whose token another pairing revoked; any other close, grimstroke reopens. */
@@ -148,8 +160,7 @@ export class GrimstrokeConnection {
     if (request.headers.get("upgrade") !== "websocket") {
       return new Response(null, { status: 426 });
     }
-    const [scheme, token] = request.headers.get("authorization")?.split(" ") ?? [];
-    if (scheme !== "Bearer" || !token || this.#pairing()?.tokenHash !== hashOf(token)) {
+    if (!isPairedToken(this.#database, bearerToken(request))) {
       return new Response(null, { status: 401 });
     }
     const offered = request.headers.get("sec-websocket-protocol")?.split(",") ?? [];
@@ -242,16 +253,7 @@ export class GrimstrokeConnection {
   }
 
   #sendReply(socket: WebSocket, reply: OutgoingReply) {
-    socket.send(
-      JSON.stringify({
-        type: "send",
-        link_id: reply.linkId,
-        chat_id: reply.contactId,
-        message_id: reply.messageId,
-        kind: "text",
-        text: reply.text,
-      }),
-    );
+    socket.send(JSON.stringify(sendFrame(reply)));
   }
 
   /** The connection, once it has told its status. */

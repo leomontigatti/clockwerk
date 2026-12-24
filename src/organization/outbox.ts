@@ -4,11 +4,12 @@ import * as z from "zod";
 
 import { longestText } from "#/lib/conversations.ts";
 import type { MessageStatus } from "#/lib/conversations.ts";
+import { replyKind } from "#/lib/media-files.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { raiseStatus } from "#/organization/intake.ts";
 import type { Acting } from "#/organization/members.ts";
-import { conversation, message, sendAttempt, whatsappLink } from "#/organization/schema.ts";
+import { conversation, media, message, sendAttempt, whatsappLink } from "#/organization/schema.ts";
 
 // The replies staff write, and their way out: one at a time, in the order they were
 // written, each under a message id chosen before it goes, so that one whose fate is not
@@ -21,7 +22,17 @@ const replySchema = z.object({
   conversationId: z.string(),
   /** The browser's own name for this reply, the same when it tries again. */
   replyId: z.uuid(),
-  text: z.string().trim().min(1).max(longestText),
+  /** The reply, or the caption of its file. */
+  text: z.string().trim().max(longestText).default(""),
+  /** A file uploaded before (`addMedia`). */
+  media: z
+    .object({
+      id: z.string(),
+      fileName: z.string().trim().min(1).max(255).nullable().default(null),
+      seconds: z.number().int().nonnegative().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
 });
 
 export type ReplyInput = z.input<typeof replySchema>;
@@ -36,7 +47,7 @@ export function queueReply(
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" };
   }
-  const { conversationId, replyId, text } = parsed.data;
+  const { conversationId, replyId } = parsed.data;
   return database.transaction((tx) => {
     const found = tx
       .select({ id: conversation.id })
@@ -46,6 +57,10 @@ export function queueReply(
     if (!found) {
       return { ok: false, reason: "notFound" } as const;
     }
+    const content = contentOf(tx, parsed.data);
+    if (!content) {
+      return { ok: false, reason: "invalidInput" } as const;
+    }
     tx.insert(message)
       .values({
         conversationId,
@@ -54,8 +69,7 @@ export function queueReply(
         messageId: `3EB0${randomBytes(9).toString("hex").toUpperCase()}`,
         at: Date.now(),
         sortAt: lastPlace,
-        kind: "text",
-        text,
+        ...content,
         status: "waiting",
         sentBy: acting.userId,
       })
@@ -63,6 +77,34 @@ export function queueReply(
       .run();
     return { ok: true } as const;
   });
+}
+
+/** What a reply says, by the file it carries; null when it says nothing, or its file is not here. */
+function contentOf(
+  writer: Writer,
+  { text, media: file }: z.output<typeof replySchema>,
+): Pick<typeof message.$inferInsert, "kind" | "text" | "mediaId" | "fileName" | "seconds"> | null {
+  if (!file) {
+    return text === "" ? null : { kind: "text", text };
+  }
+  const stored = writer
+    .select({ mime: media.mime })
+    .from(media)
+    .where(and(eq(media.id, file.id), eq(media.state, "stored")))
+    .get();
+  const kind = stored && replyKind(stored.mime);
+  const caption = text === "" ? null : text;
+  switch (kind) {
+    case "image":
+      return { kind, mediaId: file.id, text: caption };
+    case "document":
+      return { kind, mediaId: file.id, text: caption, fileName: file.fileName ?? "archivo.pdf" };
+    case "voice":
+      return { kind, mediaId: file.id, seconds: file.seconds ?? 0 };
+    case undefined:
+    case null:
+      return null;
+  }
 }
 
 /** What was last said of the business's WhatsApp. */
@@ -104,27 +146,19 @@ export function updateLink(database: Database, status: LinkStatus) {
   });
 }
 
-/** A reply as it is handed over. */
-export interface OutgoingReply {
-  linkId: string;
-  contactId: string;
-  messageId: string;
-  text: string;
+function outgoing(writer: Writer) {
+  return (
+    writer
+      .select({ attempt: sendAttempt, message, media })
+      .from(sendAttempt)
+      .innerJoin(message, eq(message.id, sendAttempt.messageId))
+      .leftJoin(media, eq(media.id, message.mediaId))
+      .get() ?? null
+  );
 }
 
-function outgoing(writer: Writer): OutgoingReply | null {
-  const row = writer
-    .select({
-      linkId: sendAttempt.linkId,
-      contactId: sendAttempt.contactId,
-      messageId: message.messageId,
-      text: message.text,
-    })
-    .from(sendAttempt)
-    .innerJoin(message, eq(message.id, sendAttempt.messageId))
-    .get();
-  return row ? { ...row, text: row.text ?? "" } : null;
-}
+/** A reply as it is handed over: the message, its file, and the link and contact it goes under. */
+export type OutgoingReply = NonNullable<ReturnType<typeof outgoing>>;
 
 /** The reply with no answer yet, to hand over again unchanged after a lost connection; null when there is none. */
 export function repeatReply(database: Database): OutgoingReply | null {

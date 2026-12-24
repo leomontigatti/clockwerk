@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiMensajesMessageIdArchivoRouteImport } from './routes/api/mensajes/$messageId/archivo'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -45,6 +46,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMensajesMessageIdArchivoRoute =
+  ApiMensajesMessageIdArchivoRouteImport.update({
+    id: '/api/mensajes/$messageId/archivo',
+    path: '/api/mensajes/$messageId/archivo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/conversaciones/': typeof AppConversacionesIndexRoute
   '/whatsapp/': typeof AppWhatsappIndexRoute
+  '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
@@ -59,6 +67,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/conversaciones': typeof AppConversacionesIndexRoute
   '/whatsapp': typeof AppWhatsappIndexRoute
+  '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,13 +77,25 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/conversaciones/': typeof AppConversacionesIndexRoute
   '/_app/whatsapp/': typeof AppWhatsappIndexRoute
+  '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/ingresar' | '/api/auth/$' | '/conversaciones/' | '/whatsapp/'
+    | '/'
+    | '/ingresar'
+    | '/api/auth/$'
+    | '/conversaciones/'
+    | '/whatsapp/'
+    | '/api/mensajes/$messageId/archivo'
   fileRoutesByTo: FileRoutesByTo
-  to: '/ingresar' | '/' | '/api/auth/$' | '/conversaciones' | '/whatsapp'
+  to:
+    | '/ingresar'
+    | '/'
+    | '/api/auth/$'
+    | '/conversaciones'
+    | '/whatsapp'
+    | '/api/mensajes/$messageId/archivo'
   id:
     | '__root__'
     | '/_app'
@@ -83,12 +104,14 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/_app/conversaciones/'
     | '/_app/whatsapp/'
+    | '/api/mensajes/$messageId/archivo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   IngresarRoute: typeof IngresarRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiMensajesMessageIdArchivoRoute: typeof ApiMensajesMessageIdArchivoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -135,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mensajes/$messageId/archivo': {
+      id: '/api/mensajes/$messageId/archivo'
+      path: '/api/mensajes/$messageId/archivo'
+      fullPath: '/api/mensajes/$messageId/archivo'
+      preLoaderRoute: typeof ApiMensajesMessageIdArchivoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -156,6 +186,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   IngresarRoute: IngresarRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiMensajesMessageIdArchivoRoute: ApiMensajesMessageIdArchivoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

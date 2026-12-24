@@ -17,8 +17,11 @@ import type { Database } from "#/organization/database.ts";
 import {
   GrimstrokeConnection,
   createPairingCode,
+  isPairedToken,
   pairGrimstroke,
 } from "#/organization/grimstroke.ts";
+import { addMedia, expectedMedia, markStored, messageMedia } from "#/organization/media.ts";
+import type { MediaInput } from "#/organization/media.ts";
 import {
   authorize,
   insertMember,
@@ -92,6 +95,18 @@ export class Organization extends DurableObject {
     return paired;
   }
 
+  /** A file grimstroke brings: whether its token is good, and a message carries that file. */
+  expectedMedia(token: string, mediaId: string) {
+    return isPairedToken(this.#database, token)
+      ? expectedMedia(this.#database, mediaId)
+      : ({ ok: false, reason: "unauthenticated" } as const);
+  }
+
+  /** The Worker has stored a file grimstroke brought. */
+  mediaStored(mediaId: string) {
+    markStored(this.#database, mediaId);
+  }
+
   /** grimstroke's WebSocket: the one request forwarded to the object. */
   override fetch(request: Request) {
     return this.#grimstroke.accept(request);
@@ -135,6 +150,16 @@ export class Organization extends DurableObject {
       this.#grimstroke.sendNext();
       return queued;
     });
+  }
+
+  /** Records a file the Worker stored, for a reply to carry. */
+  addMedia(caller: Caller, file: MediaInput) {
+    return this.as(caller, "any", () => addMedia(this.#database, file));
+  }
+
+  /** The file a message shows, by the message's id. */
+  messageMedia(caller: Caller, messageId: number) {
+    return this.as(caller, "any", () => messageMedia(this.#database, messageId));
   }
 
   markRead(caller: Caller, input: MarkReadInput) {

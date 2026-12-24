@@ -33,3 +33,28 @@ _Avoid_: agent, bridge, device
 What an `admin` types once into `grimstroke` to connect it to the `organization`. Linking the
 number to `grimstroke`, by QR, is another step.
 _Avoid_: link code, QR
+
+## Inbox
+
+**`conversation`** — ui: "Conversación"
+The one-to-one WhatsApp chat with one contact. A contact WhatsApp starts naming in another way keeps
+its conversation.
+_Avoid_: chat, thread
+
+**`visibility`** — ui: "Activa", "Ignorada", "Oculta"
+What staff chose for a `conversation`: `active`; `ignored`, in the inbox and never read by the
+assistant; or `hidden`, out of the inbox and still storing all it receives, until it is restored.
+_Avoid_: archived, muted, blocked
+
+**`message`** — ui: "Mensaje"
+What the contact or the business wrote in a `conversation`, here, on the phone or on another device.
+
+**`history`** — ui: "Importado del teléfono"
+A `message` from before the number was linked, brought in then. It is there to be read, and starts
+nothing.
+_Avoid_: old, archived
+
+**`reply`** — ui: "Respuesta"
+A `message` a `member` writes here. It waits its turn, goes out once, and is never sent again by
+itself.
+_Avoid_: outgoing message, send

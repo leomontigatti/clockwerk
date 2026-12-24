@@ -42,6 +42,9 @@ export default defineConfig(({ mode }) => {
         // migrations `pnpm auth:generate` writes to src/server/auth-migrations.
         // Locally `pnpm auth:migrate` applies them.
         AUTH_DB: bindings.d1({ id: authDatabaseId, name: "clockwerk-auth" }),
+        // The photos, files and voice notes of the conversations, each under its
+        // organization's id (src/server/media-store.ts).
+        MEDIA: bindings.r2({ name: "clockwerk-media" }),
         ...secrets,
       },
     },
