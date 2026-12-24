@@ -13,7 +13,12 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
   assistant, onboarding or settings should work, check how the projects in
   [docs/references.md](docs/references.md) do it, and say which one the
   decision follows or departs from.
-- **Merging is the owner's**, every PR.
+- **Merging is the owner's**, every PR, with one exception: you may merge the week's PR of
+  [dependency-updates.md](docs/agents/dependency-updates.md) without asking, while it holds only
+  minor and patch updates (on `0.x`, only patch) and no UI SDK, once every check its step 11 names
+  passed, the review left no open finding or **ask**, and it merges clean
+  (`gh pr merge <n> --squash --match-head-commit <head sha>`). A major's PR and UI SDK's wait for
+  the owner.
 - **Cloudflare**: nothing is deployed. Do not deploy, or create anything there, unless asked.
 - **Validation**: [validation.md](docs/agents/validation.md) lists the commands.
 - **Coding standards** (code language and test-support files included):
@@ -28,5 +33,7 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 - **Review** (tiers, always-ask areas, hotspots, one-way doors): [review.md](docs/agents/review.md).
 - **Pull requests**: [pull-requests.md](docs/agents/pull-requests.md).
 - **Issues**: [issue-tracker.md](docs/agents/issue-tracker.md).
+- **Dependencies** (the weekly update, a major, UI SDK, a pinned tool, an advisory):
+  [dependency-updates.md](docs/agents/dependency-updates.md).
 - **Docs layout**: what an agent needs to work goes in `docs/agents/`, how to run the app in
   `docs/operations/`, a decision and its reason in `docs/adr/`.

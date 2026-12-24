@@ -1,0 +1,252 @@
+// clockwerk's weekly dependency update as a T3 Labs workflow.
+// Installed at ~/.t3/workflows/clockwerk-deps.ts; the reviewed copy is
+// docs/operations/t3-workflows/clockwerk-deps.ts.txt in the repo, and the two must match.
+//
+// Procedure: docs/agents/dependency-updates.md. This file only orders the steps and
+// checkpoints them; the procedure stays in the repo, reviewed like code.
+//
+// Why `every("1 hour")` and not `daily("09:00", { weekdays: [5] })`: `daily` skips a slot missed
+// by more than 10 minutes, so a sleeping laptop loses the week. An hourly tick collapses downtime
+// into one run, and the `claim` step lets only one tick from Friday 09:00 on through Sunday start
+// the week's run; every other tick is skipped, and skipped runs stay out of run lists.
+
+const { workflow, step, agent, stop, skip, title, tags, subject, every, store, runs, pullRequests, Tick } =
+  T3;
+
+const PROJECT = "/home/poto/.t3/projects/clockwerk";
+const DOC = "docs/agents/dependency-updates.md";
+const UNATTENDED =
+  "This run is unattended: there is no user to ask, so make every call yourself. " +
+  "When you are done, submit your result with t3_submit_output.";
+
+// The ISO week ("2026-W52") a week's run is claimed under.
+const claimed = store.entry("clockwerk/deps/claimed-week", Schema.String);
+
+// The other weekly updates on this laptop. Each runs whole test suites, so this one waits for them.
+const NEIGHBOURS = [
+  { workflow: "ringmaster-deps", claimed: store.entry("ringmaster/deps/claimed-week", Schema.String) },
+  { workflow: "mirana-deps", claimed: store.entry("mirana/deps/claimed-week", Schema.String) },
+];
+
+const Major = Schema.Struct({
+  package: Schema.String,
+  version: Schema.String,
+  issueUrl: Schema.String,
+  hasOpenPr: Schema.Boolean,
+});
+
+const Update = Schema.Struct({
+  prUrl: Schema.NullOr(Schema.String),
+  moved: Schema.Array(Schema.String),
+  heldBack: Schema.Array(Schema.String),
+  auditFindings: Schema.Array(Schema.String),
+  uiSdkVersion: Schema.NullOr(Schema.String),
+  majors: Schema.Array(Major),
+});
+
+const Babysat = Schema.Struct({ merged: Schema.Boolean, note: Schema.String });
+const Opened = Schema.Struct({ prUrl: Schema.NullOr(Schema.String), note: Schema.String });
+const Ready = Schema.Struct({ ready: Schema.Boolean, note: Schema.String });
+
+// Local-time ISO week, its day, and whether the week's slot (Friday 09:00) has passed. The days are
+// counted in UTC, so a daylight-saving change cannot put two Mondays in one week.
+const weekOf = (iso: string) => {
+  const at = new Date(iso);
+  const day = at.getDay() === 0 ? 7 : at.getDay(); // Monday 1 … Sunday 7
+  const thursday = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate() + 4 - day);
+  const year = new Date(thursday).getUTCFullYear();
+  const week = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return {
+    week: `${year}-W${String(week).padStart(2, "0")}`,
+    sunday: day === 7,
+    due: day > 5 || (day === 5 && at.getHours() >= 9),
+  };
+};
+
+workflow(
+  "clockwerk-deps",
+  {
+    version: 1,
+    payload: Tick,
+    triggers: [every("1 hour")],
+    concurrency: 1,
+  },
+  Effect.fn(function* (tick) {
+    // 1. Claim the week, atomically, so a paused run is not started again next hour. A tick that
+    // finds a neighbour busy claims nothing, and the next hour's tries again.
+    const claim = yield* step(
+      "claim",
+      { returns: Schema.Struct({ week: Schema.String, blocked: Schema.NullOr(Schema.String) }) },
+      Effect.gen(function* () {
+        const { week, sunday, due } = weekOf(tick.scheduledAt);
+        if (!due) return { week, blocked: "before Friday 09:00" };
+        for (const neighbour of NEIGHBOURS) {
+          for (const status of ["running", "waiting"] as const) {
+            const live = yield* runs({ workflow: neighbour.workflow, status, limit: 1 });
+            if (live.length > 0) return { week, blocked: `${neighbour.workflow} is ${status}` };
+          }
+          // Its week still unclaimed means it starts within the hour. From Sunday on, stop
+          // waiting for that, so a neighbour that is gone cannot cost clockwerk its week.
+          const last = yield* neighbour.claimed.get;
+          if (!sunday && Option.isSome(last) && last.value !== week) {
+            return { week, blocked: `${neighbour.workflow} has not claimed ${week} yet` };
+          }
+        }
+        return yield* store.transaction(
+          Effect.gen(function* () {
+            const current = yield* claimed.get;
+            if (Option.isSome(current) && current.value === week) {
+              return { week, blocked: "already claimed" };
+            }
+            yield* claimed.set(week);
+            return { week, blocked: null };
+          }),
+        );
+      }),
+    );
+    if (claim.blocked !== null) return yield* skip(`${claim.week}: ${claim.blocked}`);
+
+    yield* title(`clockwerk dependencies ${claim.week}`);
+    yield* tags(["clockwerk", "deps"]);
+
+    // 2. § The week's PR, up to opening it. No babysitting here, so the PR is checkpointed.
+    const update = yield* agent("update", {
+      project: PROJECT,
+      workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+      runtimeMode: "full-access",
+      title: `deps ${claim.week}`,
+      timeout: "3 hours",
+      returns: Update,
+      brief:
+        `Update clockwerk's dependencies by ${DOC} § The week's PR, every step, and stop once ` +
+        `the PR is open: do not babysit or merge it, and do not start § UI SDK's PR or ` +
+        `§ A major's PR; later steps of this workflow do that. Return prUrl (null when nothing ` +
+        `moved), moved (each package and hand pin that moved, "<name> <from> → <to>"), heldBack ` +
+        `(each package and pin held back, with why and its issue, and UI SDK when an open PR ` +
+        `already moves it, with that PR's URL), auditFindings, uiSdkVersion ` +
+        `(the version step 9 found, or null), and majors: every npm package major step 9 found, ` +
+        `with its issue URL and whether that issue already links an open PR. ${UNATTENDED}`,
+    });
+
+    // What the run reports to the owner. A major whose PR is already open is only listed: an
+    // earlier run's agent may have failed before it reported that PR.
+    const forOwner: Array<{ what: string; prUrl: string | null; ready: boolean; note: string }> =
+      update.value.majors
+        .filter((major) => major.hasOpenPr)
+        .map((major) => ({
+          what: `${major.package} ${major.version}`,
+          prUrl: null,
+          ready: false,
+          note: `an earlier run's PR is still open, linked from ${major.issueUrl}`,
+        }));
+    const alsoWaiting =
+      [...update.value.heldBack, ...forOwner.map(({ what, note }) => `${what}: ${note}`)].join("; ") ||
+      "nothing";
+
+    // 3. See the week's PR to its merge, the one merge AGENTS.md grants the agent.
+    if (update.value.prUrl !== null) {
+      const pr = { project: PROJECT, url: update.value.prUrl };
+      yield* subject(update.value.prUrl);
+
+      const babysat = yield* agent("babysit", {
+        thread: update.thread,
+        timeout: "4 hours",
+        quiet: "45 minutes",
+        returns: Babysat,
+        brief:
+          `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
+          `it once it meets every condition AGENTS.md puts on merging the week's dependency ` +
+          `PR. main has no branch protection, so the skill finds no required checks: before ` +
+          `merging, read every check ${DOC} § The week's PR, step 11, names on the head you ` +
+          `merge, and wait for one not reported yet. While you wait on checks or review, end ` +
+          `your turn without submitting a result. ` +
+          `Submit { merged, note } when it is merged, or when it is blocked on something only ` +
+          `the owner can decide (note says what). ${UNATTENDED}`,
+      });
+      if (!babysat.value.merged) {
+        return yield* stop(
+          `week PR not merged: ${babysat.value.note} · also waiting: ${alsoWaiting}`,
+        );
+      }
+
+      // GitHub confirms the merge the agent reports: the PRs below must branch after it.
+      const merged = yield* pullRequests.wait("week-merged", pr, { until: "merged", timeout: "1 hour" });
+      if (Option.isNone(merged) || merged.value.state !== "merged") {
+        return yield* stop(`the week's PR did not reach merged · also waiting: ${alsoWaiting}`);
+      }
+    }
+
+    // 4. The PRs that wait for the owner: UI SDK's, then one per major. One at a time, since each
+    // validates the whole tree. One that fails does not stop the next.
+    const waiting = [
+      ...(update.value.uiSdkVersion === null
+        ? []
+        : [
+            {
+              name: "ui-sdk",
+              what: `UI SDK ${update.value.uiSdkVersion}`,
+              how: `Move UI SDK to ${update.value.uiSdkVersion} by ${DOC} § UI SDK's PR.`,
+            },
+          ]),
+      ...update.value.majors
+        .filter((major) => !major.hasOpenPr)
+        .map((major) => ({
+          name: `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`,
+          what: `${major.package} ${major.version}`,
+          how:
+            `Bump ${major.package} to its new major by ${DOC} § A major's PR, for this one ` +
+            `package only (issue: ${major.issueUrl}).`,
+        })),
+    ];
+    for (const { name, what, how } of waiting) {
+      const opened = yield* agent.try(name, {
+        project: PROJECT,
+        workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+        runtimeMode: "full-access",
+        title: `deps ${what}`,
+        timeout: "3 hours",
+        returns: Opened,
+        brief:
+          `${how} Open its PR, or, when the tree cannot pass, leave the issue the section asks ` +
+          `for and open none. Do not babysit it yet: a later step does. Return { prUrl (null ` +
+          `if none), note: one line on what its breaking changes touched, or why there is no ` +
+          `PR }. ${UNATTENDED}`,
+      });
+      if (opened.outcome !== "done") {
+        forOwner.push({ what, prUrl: null, ready: false, note: `agent failed: ${opened.reason}` });
+        continue;
+      }
+      const { prUrl, note } = opened.value;
+      if (prUrl === null) {
+        forOwner.push({ what, prUrl, ready: false, note });
+        continue;
+      }
+
+      const babysat = yield* agent.try(`${name}-babysit`, {
+        thread: opened.thread,
+        timeout: "4 hours",
+        quiet: "45 minutes",
+        returns: Ready,
+        brief:
+          `See ${prUrl} through CI and review by the babysit-pr skill until it is ready to ` +
+          `merge, and leave it there: this merge is the owner's, always. While you wait on ` +
+          `checks or review, end your turn without submitting a result. Submit { ready, note } ` +
+          `when it is ready, or when something blocks it (note says what). ${UNATTENDED}`,
+      });
+      forOwner.push(
+        babysat.outcome === "done"
+          ? { what, prUrl, ready: babysat.value.ready, note: `${note} · ${babysat.value.note}` }
+          : { what, prUrl, ready: false, note: `${note} · babysit failed: ${babysat.reason}` },
+      );
+    }
+
+    return {
+      week: claim.week,
+      weekPr: update.value.prUrl,
+      moved: update.value.moved,
+      heldBack: update.value.heldBack,
+      auditFindings: update.value.auditFindings,
+      forOwner,
+    };
+  }),
+);

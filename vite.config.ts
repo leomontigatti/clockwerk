@@ -12,6 +12,10 @@ import { devPort } from "./scripts/worktree-port.ts";
 // a port another server holds fails loudly instead of drifting to the next one.
 const port = devPort(process.cwd());
 
+// Set by the browser smoke test (playwright.config.ts) to the folder of its own local
+// data. Its server also reads no `.env`, whose auth secret would change the sign-in.
+const smokeState = process.env.CLOCKWERK_SMOKE_STATE;
+
 // Oxlint's correctness category, pinned rule by rule as errors: an Oxlint upgrade
 // adds a rule only through this list, and no rule sits as a warning nobody reads.
 // All but `unicorn/no-useless-spread`, which flags spreads that group values on purpose.
@@ -236,6 +240,7 @@ function workersRuntime() {
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  envDir: smokeState === undefined ? undefined : false,
   server: { port, strictPort: true },
   // No app plugins under Vitest: the Worker and Start only serve and build, and
   // in a test run they warn on every file and keep the process from exiting.
@@ -247,7 +252,7 @@ export default defineConfig({
         cloudflare({
           viteEnvironment: { name: "ssr" },
           remoteBindings: false,
-          persistState: true,
+          persistState: smokeState === undefined ? true : { path: smokeState },
         }),
         tailwindcss(),
         tanstackStart(),
