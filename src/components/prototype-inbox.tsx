@@ -40,6 +40,7 @@ import * as z from "zod";
 
 import { EmptyState } from "#/components/empty-state.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
+import { PrototypeComposer, PrototypeThread } from "#/components/prototype-chat.tsx";
 import { Button, buttonClass } from "#/components/ui/button.tsx";
 import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -220,18 +221,6 @@ function Bubble({ message, children }: { message: Msg; children?: ReactNode }) {
         </span>
       )}
     </div>
-  );
-}
-
-function InlineMeta({ message }: { message: Msg }) {
-  return (
-    <span className="text-muted-foreground flex items-center gap-1 self-end text-xs">
-      {message.fromPhone && (
-        <SmartphoneIcon aria-label="Desde el teléfono" className="size-3 shrink-0" />
-      )}
-      {message.edited && "Editado"} {message.time}
-      <StatusIcon status={message.status} />
-    </span>
   );
 }
 
@@ -418,59 +407,31 @@ export function VariantA(inbox: Inbox) {
         aria-label="Conversaciones"
         className={`flex w-full flex-col md:w-80 md:shrink-0 md:border-r ${inbox.open ? "max-md:hidden" : ""}`}
       >
-        <PageHeader title={showing === "hidden" ? "Conversaciones ocultas" : "Conversaciones"} />
-        {showing === "hidden" ? (
-          <div className="p-2">
-            <Button variant="ghost" onClick={() => setShowing("all")}>
-              <ArrowLeftIcon aria-hidden /> Volver a la bandeja
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2 p-3">
-            <Search />
-            <span className="flex items-center gap-2">
-              <Segments
-                label="Qué conversaciones ver"
-                options={{ all: "Todas", unread: "Sin leer" }}
-                value={showing}
-                onChange={setShowing}
-              />
-              <New />
-            </span>
-          </div>
-        )}
+        <PageHeader title="Conversaciones" />
+        <div className="flex flex-col gap-2 p-3">
+          <Search />
+          <Segments
+            label="Qué conversaciones ver"
+            options={{ all: "Todas", unread: "Sin leer", hidden: `Ocultas (${hidden})` }}
+            value={showing}
+            onChange={setShowing}
+          />
+        </div>
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2 pt-0">
           {shown.map((chat) => (
             <ChatRow key={chat.id} chat={chat} inbox={inbox} />
           ))}
         </div>
-        {showing !== "hidden" && (
-          <div className="border-t p-2">
-            <Button variant="ghost" onClick={() => setShowing("hidden")}>
-              <EyeOffIcon aria-hidden /> Ocultas ({hidden})
-            </Button>
-          </div>
-        )}
       </section>
       {inbox.open ? (
         <section aria-label="Conversación" className="flex min-w-0 flex-1 flex-col">
           <ThreadHeader chat={inbox.open} inbox={inbox} back="md:hidden">
             <VisibilityMenu chat={inbox.open} inbox={inbox} />
           </ThreadHeader>
-          <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto p-4">
-            <div className="flex flex-col gap-1.5">
-              {days(inbox.open.messages).map((group) => (
-                <div key={group.day} className="flex flex-col gap-1.5">
-                  <DayMark day={group.day} history={group.history} />
-                  {group.messages.map((message) => (
-                    <Bubble key={message.id} message={message}>
-                      <InlineMeta message={message} />
-                    </Bubble>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
+          <PrototypeThread
+            days={days(inbox.open.messages)}
+            status={(message) => <StatusIcon status={message.status} />}
+          />
           <div className="flex flex-col gap-2 p-3 pt-0">
             {inbox.away && (
               <p className="bg-warning/15 text-warning-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
@@ -478,7 +439,7 @@ export function VariantA(inbox: Inbox) {
                 La computadora de la oficina está apagada. Tus respuestas salen cuando vuelva.
               </p>
             )}
-            <Composer key={inbox.open.id} onSend={inbox.send} />
+            <PrototypeComposer key={inbox.open.id} onSend={inbox.send} />
           </div>
         </section>
       ) : (
