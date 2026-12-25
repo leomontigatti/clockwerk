@@ -4,6 +4,7 @@ import { createContext, use, useState } from "react";
 import { refusedFile } from "#/lib/inbox-copy.ts";
 import { inboxKey } from "#/lib/inbox-queries.ts";
 import { errorClass, log } from "#/lib/log.ts";
+import { toVoiceNote } from "#/lib/voice-note.ts";
 import { sendReply, uploadFile } from "#/server/inbox.functions.ts";
 
 /** What a reply is made of: text, a file, or a file and its caption. */
@@ -16,7 +17,7 @@ interface Content {
 type Try = Content & { replyId: string };
 
 interface Draft extends Content {
-  /** A voice note that did not go yet: a reply of its own, apart from what is written. */
+  /** A recording that did not go yet: a reply of its own, apart from what is written. */
   voice: File | null;
   sending: boolean;
   /** Why the last reply did not go. */
@@ -82,7 +83,17 @@ export function useHasUnsentReply(conversationId: string) {
 const notSent = "No pudimos enviar la respuesta. Probá de nuevo.";
 
 /** Uploads the file, if any, and queues the reply; says why it could not. */
-async function deliver(conversationId: string, { text, file, replyId }: Try) {
+async function deliver(conversationId: string, kind: keyof Draft["tries"], reply: Try) {
+  const { text, replyId } = reply;
+  let { file } = reply;
+  if (kind === "voice" && file) {
+    try {
+      file = await toVoiceNote(file);
+    } catch (error) {
+      log.warn("inbox", "could not make a voice note", { error: errorClass(error) });
+      return "No pudimos preparar el mensaje de voz. Probá de nuevo, o con otro navegador.";
+    }
+  }
   const form = new FormData();
   if (file) {
     form.set("file", file);
@@ -113,9 +124,10 @@ export function useReplyDraft(conversationId: string) {
   async function send(kind: keyof Draft["tries"], { text, file }: Content, sent: Change) {
     const lastTry = draft.tries[kind];
     const isRepeat = lastTry?.text === text && lastTry.file === file;
+    // Taken from here on, so nothing else goes until this one is settled.
     const reply = isRepeat ? lastTry : { text, file, replyId: crypto.randomUUID() };
     change(({ tries }) => ({ sending: true, error: null, tries: { ...tries, [kind]: reply } }));
-    const error = await deliver(conversationId, reply).catch((thrown: unknown) => {
+    const error = await deliver(conversationId, kind, reply).catch((thrown: unknown) => {
       log.warn("inbox", "could not send a reply", { error: errorClass(thrown) });
       return notSent;
     });

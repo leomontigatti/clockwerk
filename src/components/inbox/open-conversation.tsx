@@ -31,7 +31,7 @@ export function OpenConversation({ conversationId }: { conversationId: string })
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
   const { data } = useQuery(conversationQuery(conversationId, limit));
-  useMarkRead(conversationId, data?.unreadIds ?? [], data?.readAt ?? 0);
+  useMarkRead(conversationId, data?.unreadIds ?? []);
 
   /** Shows more only once it is here: what is on screen, and what is being written, stays. */
   async function showEarlier() {

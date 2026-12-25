@@ -29,16 +29,16 @@ export function useLiveUpdates() {
       }
       reading = true;
       while (changed && !stopped) {
-        // A first reading still on its way, for the screen or for one about to open, is not
+        // A reading still on its way that is the first, or for a screen about to open, is not
         // started over, and may miss the change: once it ends, all is read again.
-        const first = queryClient
+        const kept = queryClient
           .getQueryCache()
           .findAll({ queryKey: inboxKey, fetchStatus: "fetching" })
-          .filter(({ state }) => state.data === undefined);
-        changed = first.length > 0;
+          .filter((query) => query.state.data === undefined || !query.isActive());
+        changed = kept.length > 0;
         await Promise.allSettled([
           queryClient.invalidateQueries({ queryKey: inboxKey }),
-          ...first.map((query) => query.fetch()),
+          ...kept.map((query) => query.fetch()),
         ]);
       }
       reading = false;

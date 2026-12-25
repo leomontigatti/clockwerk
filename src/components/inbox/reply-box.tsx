@@ -86,13 +86,9 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
   }
 
   async function finishVoice() {
-    try {
-      await sendAnd(sendVoice(await recorder.finish()));
-    } catch (thrown) {
-      log.warn("inbox", "could not make a voice note", { error: errorClass(thrown) });
-      change(() => ({
-        error: "No pudimos preparar el mensaje de voz. Probá con otro navegador.",
-      }));
+    const recorded = await recorder.finish();
+    if (recorded) {
+      await sendAnd(sendVoice(recorded));
     }
   }
 
@@ -107,7 +103,8 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
       {isVoice ? (
         <VoiceReply
           seconds={recorder.seconds}
-          isBusy={recorder.finishing || draft.sending}
+          cutShort={recorder.cutShort}
+          isBusy={draft.sending}
           onDiscard={() => {
             recorder.cancel();
             change(() => ({ voice: null, error: null }));
@@ -129,6 +126,7 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
 /** A voice note being recorded, or on its way; `seconds` is null once it is recorded. */
 function VoiceReply(props: {
   seconds: number | null;
+  cutShort: boolean;
   isBusy: boolean;
   onDiscard: () => void;
   onSend: () => void;
@@ -149,8 +147,15 @@ function VoiceReply(props: {
             "Mensaje de voz"
           ) : (
             <>
-              <span aria-hidden className="bg-destructive size-2 animate-pulse rounded-full" />
-              Grabando <span className="tabular-nums">{clock(props.seconds)}</span>
+              {props.cutShort ? (
+                "El micrófono se desconectó a los"
+              ) : (
+                <>
+                  <span aria-hidden className="bg-destructive size-2 animate-pulse rounded-full" />
+                  Grabando
+                </>
+              )}{" "}
+              <span className="tabular-nums">{clock(props.seconds)}</span>
             </>
           )}
         </InputGroupText>
