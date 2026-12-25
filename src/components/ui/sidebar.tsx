@@ -40,7 +40,7 @@ const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 /** Below `md`, where the sidebar is a sheet. */
-const MOBILE_QUERY = "(max-width: 767px)";
+const MOBILE_QUERY = "(width < 48rem)";
 
 const watchMobile = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);

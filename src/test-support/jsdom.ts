@@ -19,15 +19,6 @@ Element.prototype.checkVisibility = () => true;
 document.elementFromPoint = () => null;
 document.elementsFromPoint = () => [];
 window.scrollTo = () => {};
-// jsdom has no media queries: none matches, so a screen renders as on a desktop.
-window.matchMedia ??= (media) =>
-  Object.assign(new EventTarget(), {
-    matches: false,
-    media,
-    onchange: null,
-    addListener() {},
-    removeListener() {},
-  });
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

@@ -31,9 +31,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "#/components/ui/sidebar.tsx";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
+import { useMenuClosesOnNavigation } from "#/hooks/use-menu-closes-on-navigation.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
@@ -100,7 +100,6 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
  * another row names. A button part, not a bare link: the assistant sees only UI SDK's parts.
  */
 function NavLink(props: { to: LinkProps["to"]; shortcut?: boolean; children: ReactNode }) {
-  const { setOpenMobile } = useSidebar();
   const marked =
     "aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:font-semibold";
   return (
@@ -108,7 +107,6 @@ function NavLink(props: { to: LinkProps["to"]; shortcut?: boolean; children: Rea
       <SidebarMenuButton
         className={props.shortcut ? "" : marked}
         render={<ButtonPart render={<Link to={props.to} />} />}
-        onClick={() => setOpenMobile(false)}
       >
         {props.children}
       </SidebarMenuButton>
@@ -132,6 +130,7 @@ function OfficeComputerLink() {
 
 /** The app's menu: beside every screen or, on a phone, a sheet its header's button opens. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
+  useMenuClosesOnNavigation();
   return (
     <Sidebar variant="inset" role="complementary" className="fixed h-svh">
       <SidebarHeader>
