@@ -50,14 +50,23 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 
 ## Components
 
-- **A control is a UI SDK component**, styled once in `src/components/ui/`: the assistant sees no
+- **A control is a UI SDK component** from `src/components/ui/`: the assistant sees no
   other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
   `Button` with the `Link` in `render`.
+- **`src/components/ui/` holds shadcn.io's components**, copied in (ADR-0001). Look there first,
+  then on [shadcn.io](https://www.shadcn.io/llms.txt), before styling a part yourself. Compose
+  them in `src/components/`; edit a copy only for its Spanish labels, its tones or a fix.
+- **Adding or updating one**: `pnpm dlx shadcn@latest add "https://www.shadcn.io/r/<name>.json?token=…"`.
+  The token is the owner's and secret: ask for it, and never print, write or commit it. Before you
+  commit, read the diff:
+  - put back our edits to any file it overwrote;
+  - drop colours and keyframes it added to `src/styles.css`, unless the component uses them;
+  - translate the labels it shows or gives a screen reader.
 - **Every control has a name**: a `FieldLabel`, its text, or an `aria-label` when it shows only an
   icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
 - **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
   `node_modules/@ui-sdk/react/docs/components/` before using it, and import it from its own entry.
-- The look is mirana's: its tokens in `src/styles.css`, its classes on UI SDK's parts and states.
+- The look is mirana's: its tokens are in `src/styles.css`.
 
 ## React
 

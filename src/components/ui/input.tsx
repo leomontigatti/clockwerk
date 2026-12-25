@@ -1,11 +1,43 @@
-import { Input as InputPart } from "@ui-sdk/react/input";
-import type { ComponentProps } from "react";
+"use client";
 
-/** The box a value is typed or picked in: an input's, a password's, a select's. */
-export const controlClass =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-destructive md:text-sm dark:bg-input/30";
+import { Input as InputPrimitive } from "@ui-sdk/react/input";
+import type React from "react";
+import { cn } from "#/lib/utils.ts";
 
-/** One line of text, inside a `Field` that names it. */
-export function Input(props: Omit<ComponentProps<typeof InputPart>, "className">) {
-  return <InputPart className={`${controlClass} px-2.5 py-1`} {...props} />;
-}
+/*
+ * UI SDK's native input: inside a `Field` it takes the field's label,
+ * description and invalid state (`aria-invalid`, `data-invalid`). Only
+ * structure is written here; the look is the style's.
+ */
+
+export type InputProps = Omit<
+  React.ComponentProps<typeof InputPrimitive>,
+  "className" | "value" | "defaultValue"
+> & {
+  className?: string;
+  /** The value, for a controlled field. A number is written as its text, as a native input does. */
+  value?: string | number;
+  /** The value it starts with. A form reset returns here. */
+  defaultValue?: string | number;
+};
+
+const asText = (value: string | number | undefined) =>
+  value === undefined ? undefined : String(value);
+
+/** The input's look, for another control drawn as one, like a combobox's input. */
+export const inputClassName =
+  "outline-none dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-lg border bg-transparent px-2.5 py-1 text-base transition-colors file:h-6 file:text-sm file:font-medium focus-visible:ring-3 aria-invalid:ring-3 md:text-sm w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
+
+export const Input = (props: InputProps) => {
+  const { className, type = "text", value, defaultValue, ...rest } = props;
+
+  return (
+    <InputPrimitive
+      className={cn(inputClassName, className)}
+      defaultValue={asText(defaultValue)}
+      type={type}
+      value={asText(value)}
+      {...rest}
+    />
+  );
+};

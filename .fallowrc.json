@@ -13,6 +13,8 @@
   // A Durable Object's public methods are its RPC interface: the Worker calls them
   // through the binding's stub, which fallow cannot follow.
   "usedClassMembers": [{ "extends": "DurableObject", "members": ["*"] }],
+  // shadcn.io's components, copied in whole: a part no screen uses yet is not dead code.
+  "ignoreExports": [{ "file": "src/components/ui/**", "exports": ["*"] }],
   "health": {
     // CRAP needs a coverage file, which no run writes: without one it reads every
     // function the object's tests reach through RPC as untested. The cyclomatic and

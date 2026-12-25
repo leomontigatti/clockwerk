@@ -1,28 +1,39 @@
+import { Link } from "@tanstack/react-router";
+import type { LinkProps } from "@tanstack/react-router";
+import { Button as ButtonPart } from "@ui-sdk/react/button";
 import {
   ChevronsUpDownIcon,
   LogOutIcon,
-  MenuIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
   StoreIcon,
 } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
-import { buttonClass } from "#/components/ui/button.tsx";
-import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "#/components/ui/menu.tsx";
-import { NavLink, navRowClass } from "#/components/ui/nav-link.tsx";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuGroupLabel,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "#/components/ui/sidebar.tsx";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
+import { useMenuClosesOnNavigation } from "#/hooks/use-menu-closes-on-navigation.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
@@ -50,45 +61,64 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
   }
 
   return (
-    <>
-      <Menu>
-        <MenuTrigger className={`${navRowClass} data-open:bg-sidebar-accent h-12`}>
-          <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full">
-            <StoreIcon aria-hidden />
-          </span>
-          <span className="truncate font-semibold">{viewer.organizationName}</span>
-          <ChevronsUpDownIcon aria-hidden className="ml-auto" />
-        </MenuTrigger>
-        <MenuContent>
-          <MenuGroup>
-            <MenuGroupLabel>
-              <span className="text-foreground block truncate text-sm font-medium">
-                {viewer.name}
-              </span>
-              <span className="block truncate">{viewer.email}</span>
-            </MenuGroupLabel>
-          </MenuGroup>
-          <MenuSeparator />
-          <MenuItem value="sign-out" destructive onClick={() => void leave()}>
-            <LogOutIcon aria-hidden />
-            Cerrar sesión
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-      {failed && (
-        <p role="alert" className="text-destructive px-2">
-          No pudimos cerrar la sesión. Probá de nuevo.
-        </p>
-      )}
-    </>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <SidebarMenuButton size="lg" render={<DropdownMenuTrigger />}>
+            <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full">
+              <StoreIcon aria-hidden />
+            </span>
+            <span className="truncate font-semibold">{viewer.organizationName}</span>
+            <ChevronsUpDownIcon aria-hidden className="ml-auto" />
+          </SidebarMenuButton>
+          <DropdownMenuContent>
+            <DropdownMenuGroup>
+              <DropdownMenuGroupLabel>
+                <span className="text-foreground block truncate text-sm">{viewer.name}</span>
+                <span className="block truncate font-normal">{viewer.email}</span>
+              </DropdownMenuGroupLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem value="sign-out" variant="destructive" onClick={() => void leave()}>
+              <LogOutIcon aria-hidden />
+              Cerrar sesión
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {failed && (
+          <p role="alert" className="text-destructive px-2 text-sm">
+            No pudimos cerrar la sesión. Probá de nuevo.
+          </p>
+        )}
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+/**
+ * A link in the app's menu, marked on its own page unless it is a `shortcut` to one
+ * another row names. A button part, not a bare link: the assistant sees only UI SDK's parts.
+ */
+function NavLink(props: { to: LinkProps["to"]; shortcut?: boolean; children: ReactNode }) {
+  const marked =
+    "aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:font-semibold";
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        className={props.shortcut ? "" : marked}
+        render={<ButtonPart render={<Link to={props.to} />} />}
+      >
+        {props.children}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
 /** The office computer's state, on every screen, opening the page that connects it. */
-function OfficeComputerLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+function OfficeComputerLink() {
   const { connection } = useGrimstroke();
   return (
-    <NavLink to="/whatsapp" shortcut onNavigate={onNavigate}>
+    <NavLink to="/whatsapp" shortcut>
       <MonitorIcon aria-hidden />
       <span className="flex-1">Computadora</span> <ConnectionDot connection={connection} />
       <span className="text-muted-foreground text-xs whitespace-nowrap">
@@ -98,50 +128,35 @@ function OfficeComputerLink({ onNavigate }: { onNavigate?: (() => void) | undefi
   );
 }
 
-function Navigation({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2 p-2">
-      <AccountMenu viewer={viewer} />
-      <nav className="flex flex-col gap-1">
-        <NavLink to="/conversaciones" onNavigate={onNavigate}>
-          <MessagesSquareIcon aria-hidden />
-          Conversaciones
-        </NavLink>
-        <NavLink to="/whatsapp" onNavigate={onNavigate}>
-          <MessageCircleIcon aria-hidden />
-          WhatsApp
-        </NavLink>
-      </nav>
-      <div className="mt-auto">
-        <OfficeComputerLink onNavigate={onNavigate} />
-      </div>
-    </div>
-  );
-}
-
-/** The app's menu, beside every screen; on a phone, `MobileNavigation` opens it instead. */
+/** The app's menu: beside every screen or, on a phone, a sheet its header's button opens. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
+  useMenuClosesOnNavigation();
   return (
-    <aside className="text-sidebar-foreground sticky top-0 flex h-svh w-60 shrink-0 max-md:hidden">
-      <Navigation viewer={viewer} />
-    </aside>
-  );
-}
-
-/** The button that opens the app's menu on a phone. */
-export function MobileNavigation({ viewer }: { viewer: Viewer }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Drawer side="left" open={open} onOpenChange={setOpen}>
-      <DrawerTrigger
-        aria-label="Abrir menú"
-        className={`${buttonClass("ghost", "icon")} md:hidden`}
-      >
-        <MenuIcon aria-hidden />
-      </DrawerTrigger>
-      <DrawerContent title="Menú">
-        <Navigation viewer={viewer} onNavigate={() => setOpen(false)} />
-      </DrawerContent>
-    </Drawer>
+    <Sidebar variant="inset" role="complementary" className="fixed h-svh">
+      <SidebarHeader>
+        <AccountMenu viewer={viewer} />
+      </SidebarHeader>
+      <SidebarContent>
+        <nav>
+          <SidebarGroup>
+            <SidebarMenu className="gap-1">
+              <NavLink to="/conversaciones">
+                <MessagesSquareIcon aria-hidden />
+                <span>Conversaciones</span>
+              </NavLink>
+              <NavLink to="/whatsapp">
+                <MessageCircleIcon aria-hidden />
+                <span>WhatsApp</span>
+              </NavLink>
+            </SidebarMenu>
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <OfficeComputerLink />
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
