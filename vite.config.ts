@@ -377,6 +377,26 @@ export default defineConfig({
     },
     overrides: [
       {
+        // shadcn.io's components, copied in and kept close to its own code, so that a new
+        // version can be read against ours (docs/adr/0001-mirana-stack-with-ui-sdk.md). They
+        // hand plain elements to UI SDK's parts, and hold their own effects and assertions.
+        files: ["src/components/ui/**"],
+        rules: {
+          "react/forbid-elements": "off",
+          "no-restricted-imports": ["error", { patterns: [objectStorageImports] }],
+          "typescript/consistent-type-assertions": "off",
+          "typescript/unbound-method": "off",
+          "quality/no-unknown-returns": "off",
+          "quality/no-unsafe-dictionary-type": "off",
+          "quality/no-known-value-widening": "off",
+          "react/set-state-in-effect": "off",
+          "react/refs": "off",
+          "react/immutability": "off",
+          "quality/no-array-filter-map": "off",
+          "react-hooks/exhaustive-deps": "off",
+        },
+      },
+      {
         // The files a type assertion is allowed in, each for a type a library leaves
         // open (docs/agents/coding-standards.md#type-assertions).
         files: ["src/server/with-organization.ts", "scripts/dev-stop.ts"],

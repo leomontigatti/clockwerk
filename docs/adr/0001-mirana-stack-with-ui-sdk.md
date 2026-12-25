@@ -27,8 +27,14 @@ no assistant inside the app; clockwerk does.
 
 - UI SDK is a beta (`0.1.0-beta.26`), and its drag and drop between lists is
   marked experimental. Pin it exactly and upgrade on purpose.
-- We style every component ourselves. Its kanban and data grid are examples to
-  start from, not packages.
+- UI SDK's parts have no style. We first styled each one ourselves; since
+  2026-12-25 they come from [shadcn.io](https://www.shadcn.io)'s UI SDK
+  components, copied into `src/components/ui/`, with mirana's tokens
+  ([the owner's pick](https://github.com/leomontigatti/clockwerk/issues/3#issuecomment-8070870314)).
+  They are UI SDK's parts underneath, so the assistant sees them, and they
+  spare us the chat, the sidebar and the rest of the kit. The price is code we
+  did not write in the repository, under a few relaxed lint rules
+  (`vite.config.ts`), updated by hand.
 - The bridge works only in an open browser tab. Whatever must happen with no tab
   open (reading messages, proposals, lead moves) runs on the server.
 - Customers' messages reach the model that operates the screen, so sending,

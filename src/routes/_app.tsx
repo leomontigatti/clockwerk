@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
 import { getViewer } from "#/server/account.functions.ts";
@@ -41,12 +42,13 @@ function AppShell() {
 
   return (
     <GrimstrokeContext value={grimstroke}>
-      <div className="md:bg-sidebar flex min-h-svh">
+      {/* It stays open beside the page, so no key closes it. */}
+      <SidebarProvider shortcut={false}>
         <AppSidebar viewer={viewer} />
-        <main className="bg-background flex min-w-0 flex-1 flex-col md:m-2 md:ml-0 md:rounded-xl md:shadow-sm">
+        <SidebarInset className="min-w-0">
           <Outlet />
-        </main>
-      </div>
+        </SidebarInset>
+      </SidebarProvider>
     </GrimstrokeContext>
   );
 }
