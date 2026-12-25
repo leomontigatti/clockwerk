@@ -19,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { visibilityNames } from "#/lib/conversations.ts";
-import { contactLabel, phoneLabel } from "#/lib/inbox-copy.ts";
+import { contactLabel } from "#/lib/inbox-copy.ts";
 import { inboxKey } from "#/lib/inbox-queries.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 import { errorClass, log } from "#/lib/log.ts";
@@ -29,7 +29,7 @@ type Summary = Pick<ConversationSummary, "id" | "name" | "phone" | "visibility">
 type Visibility = (typeof visibilityNames)[number];
 
 export function ConversationHeader({ conversation }: { conversation: Summary }) {
-  const { name, phone, visibility } = conversation;
+  const { name, visibility } = conversation;
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3">
       <Button
@@ -42,17 +42,12 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
         <ArrowLeftIcon aria-hidden />
       </Button>
       <ContactAvatar name={name} />
-      <div className="min-w-0 flex-1">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
-          <span className="truncate">{contactLabel(conversation)}</span>
-          {visibility !== "active" && (
-            <Badge variant="secondary">{visibility === "ignored" ? "Ignorada" : "Oculta"}</Badge>
-          )}
-        </h2>
-        {name !== null && phone !== null && (
-          <p className="text-muted-foreground truncate text-xs">{phoneLabel(phone)}</p>
+      <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+        <span className="truncate">{contactLabel(conversation)}</span>
+        {visibility !== "active" && (
+          <Badge variant="secondary">{visibility === "ignored" ? "Ignorada" : "Oculta"}</Badge>
         )}
-      </div>
+      </h2>
       <VisibilityMenu id={conversation.id} visibility={visibility} />
     </header>
   );

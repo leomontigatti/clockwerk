@@ -37,7 +37,7 @@ export function previewOf(message: Summarized) {
 }
 
 /** A phone as it is written in Argentina, or with only its `+` when it is from elsewhere. */
-export function phoneLabel(phone: string) {
+function phoneLabel(phone: string) {
   const buenosAires = /^549(11)(\d{4})(\d{4})$/.exec(phone);
   return buenosAires ? `+54 9 ${buenosAires.slice(1, 3).join(" ")}-${buenosAires[3]}` : `+${phone}`;
 }
