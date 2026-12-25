@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ConversationThread } from "#/components/inbox/conversation-thread.tsx";
+import { OpenConversation } from "#/components/inbox/open-conversation.tsx";
 import { conversationQuery } from "#/lib/inbox-queries.ts";
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
@@ -16,5 +16,5 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
 function Conversation() {
   const { conversationId } = Route.useParams();
   // Another conversation starts anew: its own reply box, and its own place in the messages.
-  return <ConversationThread key={conversationId} conversationId={conversationId} />;
+  return <OpenConversation key={conversationId} conversationId={conversationId} />;
 }

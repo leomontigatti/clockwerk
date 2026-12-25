@@ -6,13 +6,22 @@ import { daysOf } from "#/lib/message-runs.ts";
 const at = (iso: string) => Date.parse(`${iso}-03:00`);
 const message = (
   time: string,
-  rest: { fromMe?: boolean; history?: boolean; sender?: string; status?: "read" | "sent" } = {},
+  rest: {
+    id?: number;
+    fromMe?: boolean;
+    history?: boolean;
+    sender?: string;
+    status?: "read" | "sent";
+    edited?: boolean;
+  } = {},
 ) => ({
+  id: 0,
   at: at(`2026-12-24T${time}`),
   fromMe: false,
   history: false,
   sender: null,
   status: null,
+  edited: false,
   ...rest,
 });
 const shape = (messages: ReturnType<typeof message>[]) =>
@@ -35,6 +44,20 @@ describe("a conversation's messages", () => {
         message("10:02", { ...ours, sender: "Bruno", status: "sent" }),
       ]),
     ).toEqual([[1, 1, 1, 1]]);
+  });
+
+  it("part at an edited one, whose mark would be taken for its neighbour's", () => {
+    expect(shape([message("10:00"), message("10:01", { edited: true }), message("10:02")])).toEqual(
+      [[1, 1, 1]],
+    );
+  });
+
+  it("part where asked, so what was shown stays apart from what comes above it", () => {
+    const messages = [message("10:00", { id: 1 }), message("10:01", { id: 2 })];
+    expect(daysOf(messages, [2])[0]?.runs.map((run) => run.map(({ id }) => id))).toEqual([
+      [1],
+      [2],
+    ]);
   });
 
   it("part at midnight in Argentina, and where the phone's past ends", () => {

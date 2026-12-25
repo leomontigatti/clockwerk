@@ -22,6 +22,7 @@ import {
 } from "#/components/ui/item.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
+import { useHasUnsentReply } from "#/hooks/use-reply-draft.ts";
 import { dayLabel, timeOf } from "#/lib/dates.ts";
 import { contactLabel, previewOf } from "#/lib/inbox-copy.ts";
 import { conversationsQuery, pageSize } from "#/lib/inbox-queries.ts";
@@ -50,7 +51,7 @@ export function ConversationList() {
   const [typed, setTyped] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const search = useDebounced(typed.trim(), 250);
-  const { data, isError, dataUpdatedAt } = useQuery(conversationsQuery({ filter, search, limit }));
+  const { data, isError } = useQuery(conversationsQuery({ filter, search, limit }));
 
   return (
     <>
@@ -117,11 +118,7 @@ export function ConversationList() {
       ) : (
         <ItemGroup className="min-h-0 flex-1 gap-0.5! overflow-y-auto p-2 pt-0">
           {data?.conversations.map((conversation) => (
-            <ConversationItem
-              key={conversation.id}
-              conversation={conversation}
-              now={dataUpdatedAt}
-            />
+            <ConversationItem key={conversation.id} conversation={conversation} now={data.readAt} />
           ))}
           {data?.hasMore && (
             <Button variant="ghost" onClick={() => setLimit(limit + pageSize)}>
@@ -137,6 +134,7 @@ export function ConversationList() {
 function ConversationItem(props: { conversation: ConversationSummary; now: number }) {
   const { conversation } = props;
   const { last, unread } = conversation;
+  const hasUnsent = useHasUnsentReply(conversation.id);
   const day = dayLabel(last.at, props.now);
   return (
     <Item
@@ -170,6 +168,7 @@ function ConversationItem(props: { conversation: ConversationSummary; now: numbe
           {day === "Hoy" ? timeOf(last.at) : day}
         </span>
         <span className="flex h-5 items-center gap-1">
+          {hasUnsent && <Badge variant="destructive">Sin enviar</Badge>}
           {conversation.visibility === "ignored" && <Badge variant="secondary">Ignorada</Badge>}
           {unread > 0 && (
             <Badge size="sm" aria-label={`${unread} sin leer`}>

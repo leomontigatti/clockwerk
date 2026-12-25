@@ -35,7 +35,6 @@ const message = vi.hoisted(() => (id: number, rest: Partial<ShownMessage> = {}):
   fromMe: false,
   at: 1000 * id,
   history: false,
-  unread: false,
   kind: "text",
   text: `mensaje ${id}`,
   truncated: false,
@@ -103,13 +102,88 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
 vi.mock("#/server/media-store.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));
+vi.mock("#/lib/voice-note.ts", () => ({
+  toVoiceNote: () => Promise.resolve(new File(["voz"], "voz.ogg", { type: "audio/ogg" })),
+}));
 vi.mock("#/styles.css?url", () => ({ default: undefined }));
 
-function conversation(id: keyof typeof names, messages = [message(1)]) {
-  return { ok: true, conversation: summary(id, names[id]), hasEarlier: false, messages };
+function conversation(id: keyof typeof names, messages = [message(1)], unreadIds: number[] = []) {
+  return {
+    ok: true,
+    conversation: summary(id, names[id]),
+    hasEarlier: false,
+    unreadIds,
+    messages,
+  };
+}
+
+interface Settle<T> {
+  resolve?: (value: T) => void;
+  reject?: (error: Error) => void;
+}
+
+/** An answer the test gives when it wants to. */
+function pending<T>() {
+  const settle: Settle<T> = {};
+  const promise = new Promise<T>((resolve, reject) => {
+    Object.assign(settle, { resolve, reject });
+  });
+  return {
+    promise,
+    resolve: (value: T) => settle.resolve?.(value),
+    reject: (error: Error) => settle.reject?.(error),
+  };
+}
+
+/** The live channel, whose signals the tests give. */
+class FakeSocket extends EventTarget {
+  static last: FakeSocket;
+  constructor() {
+    super();
+    FakeSocket.last = this;
+  }
+  close() {}
+}
+const signal = () => act(() => FakeSocket.last.dispatchEvent(new Event("message")));
+
+/** A microphone: how many times it was opened, and whether it is still held. */
+const microphone = { opened: 0, held: 0 };
+
+class FakeRecorder extends EventTarget {
+  static last: FakeRecorder;
+  state = "inactive";
+  stream: MediaStream;
+  constructor(stream: MediaStream) {
+    super();
+    this.stream = stream;
+    FakeRecorder.last = this;
+  }
+  start() {
+    this.state = "recording";
+  }
+  /** What a browser does when asked to stop, and when the microphone is unplugged. */
+  stop() {
+    this.state = "inactive";
+    this.dispatchEvent(Object.assign(new Event("dataavailable"), { data: new Blob(["voz"]) }));
+  }
 }
 
 beforeEach(() => {
+  // jsdom has none, and UI SDK takes no other event for a paste.
+  vi.stubGlobal("ClipboardEvent", class extends Event {});
+  vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  Object.assign(microphone, { opened: 0, held: 0 });
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: () => {
+        microphone.opened += 1;
+        microphone.held += 1;
+        return Promise.resolve({ getTracks: () => [{ stop: () => (microphone.held -= 1) }] });
+      },
+    },
+  });
   server.connection = "connected";
   server.getConversation.mockReset();
   server.getConversation.mockImplementation(
@@ -129,6 +203,10 @@ async function open(id: string) {
   return screen.findByRole("textbox", { name: "Respuesta" });
 }
 
+const paste = (field: HTMLElement, file: File) =>
+  fireEvent.paste(field, {
+    clipboardData: { files: [file], items: [], types: ["Files"], getData: () => "" },
+  });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("answering", () => {
@@ -160,12 +238,83 @@ describe("answering", () => {
     expect(server.sendReply.mock.calls[2]?.[0].data.replyId).not.toBe(first?.replyId);
   });
 
-  it("queues nothing when the reply's file is refused, and says why", async () => {
+  it("marks the conversation whose reply did not go, and keeps the reply for when it opens", async () => {
+    const field = await open("ana");
+    const down = pending<{ ok: boolean }>();
+    server.sendReply.mockReturnValueOnce(down.promise);
+    fireEvent.input(field, { target: { value: "Sí, hay" } });
+    press("Enviar");
+    await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("link", { name: /Bruno Ejemplo/ }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Respuesta" })).not.toBe(field));
+    await act(async () => down.reject(new Error("down")));
+
+    expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "");
+    expect(screen.queryByRole("link", { name: /Bruno Ejemplo.*Sin enviar/ })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /Ana Ejemplo.*Sin enviar/ }));
+    await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
+    expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "Sí, hay");
+  });
+
+  it("sends a voice note apart from what is written, and again as the same one", async () => {
+    const field = await open("ana");
+    server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });
+    server.sendReply.mockRejectedValueOnce(new Error("down"));
+    server.sendReply.mockRejectedValueOnce(new Error("down"));
+    fireEvent.input(field, { target: { value: "Sí, hay" } });
+    press("Enviar");
+    await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
+
+    press("Grabar un mensaje de voz");
+    await screen.findByText(/Grabando/);
+    press("Enviar el mensaje de voz");
+    await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
+    press("Enviar el mensaje de voz");
+    const back = await screen.findByRole("textbox", { name: "Respuesta" });
+    expect(back).toHaveProperty("value", "Sí, hay");
+    press("Enviar");
+    await waitFor(() => expect(back).toHaveProperty("value", ""));
+
+    const sent = server.sendReply.mock.calls.map(([call]) => call.data);
+    expect(sent).toMatchObject([
+      { text: "Sí, hay", media: null },
+      { text: "", media: { id: "voz" } },
+      { text: "", media: { id: "voz" } },
+      { text: "Sí, hay", media: null },
+    ]);
+    expect(sent[2]?.replyId).toBe(sent[1]?.replyId);
+    expect(sent[3]?.replyId).toBe(sent[0]?.replyId);
+    expect(sent[1]?.replyId).not.toBe(sent[0]?.replyId);
+  });
+
+  it("opens the microphone once however often it is pressed, and lets go of it", async () => {
     await open("ana");
+    press("Grabar un mensaje de voz");
+    press("Grabar un mensaje de voz");
+    await screen.findByText(/Grabando/);
+    expect(microphone).toEqual({ opened: 1, held: 1 });
+    press("Descartar el mensaje de voz");
+    await screen.findByRole("textbox", { name: "Respuesta" });
+
+    expect(microphone).toEqual({ opened: 1, held: 0 });
+    expect(server.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("sends what was recorded before the microphone went away", async () => {
+    await open("ana");
+    server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });
+    press("Grabar un mensaje de voz");
+    await screen.findByText(/Grabando/);
+    FakeRecorder.last.stop();
+    press("Enviar el mensaje de voz");
+
+    await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
+  });
+
+  it("queues nothing when the reply's file is refused, and says why", async () => {
+    const field = await open("ana");
     server.uploadFile.mockResolvedValue({ ok: false, reason: "tooLarge" });
-    const input = document.querySelector("input[type=file]");
-    const file = new File(["%PDF-"], "lista.pdf", { type: "application/pdf" });
-    await act(async () => fireEvent.change(input!, { target: { files: [file] } }));
+    paste(field, new File(["%PDF-"], "lista.pdf", { type: "application/pdf" }));
     await screen.findByText("lista.pdf");
     press("Enviar");
 
@@ -186,24 +335,56 @@ describe("answering", () => {
 });
 
 describe("an open conversation", () => {
-  it("marks as read what is unread in it, and only that", async () => {
-    server.getConversation.mockResolvedValue(
-      conversation("ana", [message(1), message(2, { unread: true })]),
-    );
+  it("marks as read all that is unread in it, and again if that failed", async () => {
+    server.getConversation.mockResolvedValue(conversation("ana", [message(3)], [2, 3]));
+    server.markMessagesRead.mockRejectedValueOnce(new Error("down"));
     await open("ana");
+    await waitFor(() => expect(server.markMessagesRead).toHaveBeenCalledTimes(1));
+    await signal();
+    await waitFor(() => expect(server.markMessagesRead).toHaveBeenCalledTimes(2));
 
-    await waitFor(() =>
-      expect(server.markMessagesRead.mock.calls).toEqual([
-        [{ data: { conversationId: "ana", messageIds: [2] } }],
-      ]),
+    const asked = { data: { conversationId: "ana", messageIds: [2, 3] } };
+    expect(server.markMessagesRead.mock.calls).toEqual([[asked], [asked]]);
+  });
+
+  it("is read again when something changed while it was first being read", async () => {
+    await open("ana");
+    const first = pending<ReturnType<typeof conversation>>();
+    server.getConversation.mockReturnValueOnce(first.promise);
+    server.getConversation.mockResolvedValue(
+      conversation("bruno", [message(1), message(2, { text: "lo último" })]),
     );
+    const before = server.getConversation.mock.calls.length;
+    fireEvent.click(screen.getByRole("link", { name: /Bruno Ejemplo/ }));
+    await waitFor(() => expect(server.getConversation).toHaveBeenCalledTimes(before + 1));
+    await signal();
+    await act(async () => first.resolve(conversation("bruno")));
+
+    await screen.findByText("lo último");
+  });
+
+  it("keeps what is written when its earlier messages cannot be read, and says so", async () => {
+    server.getConversation.mockResolvedValue({ ...conversation("ana"), hasEarlier: true });
+    const field = await open("ana");
+    fireEvent.input(field, { target: { value: "Sí, hay" } });
+    server.getConversation.mockRejectedValueOnce(new Error("down"));
+    press("Ver mensajes anteriores");
+    await screen.findByText("No pudimos traerlos. Probá de nuevo.");
+    expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "Sí, hay");
+
+    server.getConversation.mockResolvedValue(
+      conversation("ana", [message(1, { text: "lo de antes" }), message(2)]),
+    );
+    press("Ver mensajes anteriores");
+    await screen.findByText("lo de antes");
+    expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "Sí, hay");
   });
 
   it("shows nothing of a deleted message, and names every control of the rest", async () => {
     const stored = { id: "f", mime: "x", size: 1, state: "stored" as const, reason: null };
     server.getConversation.mockResolvedValue(
       conversation("ana", [
-        message(1, { deleted: true, kind: "image", text: null }),
+        message(1, { deleted: true, kind: "image", text: "el precio viejo", media: stored }),
         message(2, { kind: "document", media: stored, fileName: "lista.pdf" }),
         message(3, { kind: "voice", media: stored }),
         message(4, { kind: "image", media: { ...stored, state: "unavailable" } }),
@@ -213,6 +394,8 @@ describe("an open conversation", () => {
 
     const region = within(screen.getByRole("region", { name: "Conversación" }));
     region.getByText("Mensaje eliminado");
+    expect(region.queryByText("el precio viejo")).toBeNull();
+    expect(region.queryByRole("img")).toBeNull();
     region.getByText("Foto: miralo en el teléfono");
     expect(region.getByRole("link", { name: "Abrir lista.pdf" }).getAttribute("href")).toBe(
       "/api/mensajes/2/archivo",

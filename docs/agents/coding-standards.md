@@ -52,7 +52,8 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 
 - **A control is a UI SDK component** from `src/components/ui/`: the assistant sees no
   other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
-  `Button` with the `Link` in `render`.
+  `Button` with the `Link` in `render`; where another part gives the look (`Item`,
+  `SidebarMenuButton`, `AttachmentTrigger`), it is UI SDK's bare `Button` inside that part's `render`.
 - **`src/components/ui/` holds shadcn.io's components**, copied in (ADR-0001). Look there first,
   then on [shadcn.io](https://www.shadcn.io/llms.txt), before styling a part yourself. Compose
   them in `src/components/`; edit a copy only for its Spanish labels, its tones or a fix.

@@ -2,25 +2,31 @@ import { useEffect, useRef, useState } from "react";
 
 import { toVoiceNote } from "#/lib/voice-note.ts";
 
+interface Recording {
+  recorder: MediaRecorder;
+  /** What was recorded, once it ends: by `finish`, or by itself when the microphone goes away. */
+  recorded: Promise<Blob>;
+}
+
+function letGo(recording: Recording | null) {
+  for (const track of recording?.recorder.stream.getTracks() ?? []) {
+    track.stop();
+  }
+}
+
 /** Records a voice note from the microphone, which is let go of when it ends or its screen closes. */
 export function useVoiceRecorder() {
   const [seconds, setSeconds] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
+  const current = useRef<Recording | null>(null);
+  const starting = useRef(false);
   const closed = useRef(false);
-
-  function release() {
-    for (const track of recorder.current?.stream.getTracks() ?? []) {
-      track.stop();
-    }
-    recorder.current = null;
-  }
 
   useEffect(() => {
     closed.current = false;
     return () => {
       closed.current = true;
-      release();
+      letGo(current.current);
     };
   }, []);
 
@@ -39,35 +45,50 @@ export function useVoiceRecorder() {
     finishing,
     /** Asks for the microphone and starts; throws when the browser or the person says no. */
     async start() {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
-      recorder.current = new MediaRecorder(stream);
-      if (closed.current) {
-        release();
+      // A second press while the browser asks would open the microphone twice.
+      if (starting.current || current.current) {
         return;
       }
-      recorder.current.start();
-      setSeconds(0);
+      starting.current = true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+        const recorder = new MediaRecorder(stream);
+        const recorded = new Promise<Blob>((resolve) => {
+          recorder.addEventListener("dataavailable", ({ data }) => resolve(data), { once: true });
+        });
+        const recording = { recorder, recorded };
+        if (closed.current) {
+          letGo(recording);
+          return;
+        }
+        current.current = recording;
+        recorder.start();
+        setSeconds(0);
+      } finally {
+        starting.current = false;
+      }
     },
     cancel() {
-      release();
+      letGo(current.current);
+      current.current = null;
       setSeconds(null);
     },
     /** Ends the recording and gives it as a voice note. */
     async finish() {
-      const ending = recorder.current;
-      if (!ending) {
+      const recording = current.current;
+      if (!recording) {
         throw new Error("nothing is being recorded");
       }
-      const recorded = new Promise<Blob>((resolve) => {
-        ending.addEventListener("dataavailable", ({ data }) => resolve(data), { once: true });
-      });
       setFinishing(true);
       try {
-        ending.stop();
-        const blob = await recorded;
-        release();
+        if (recording.recorder.state !== "inactive") {
+          recording.recorder.stop();
+        }
+        const blob = await recording.recorded;
+        letGo(recording);
         return await toVoiceNote(blob);
       } finally {
+        current.current = null;
         setFinishing(false);
         setSeconds(null);
       }

@@ -136,7 +136,6 @@ function shownMessage(row: {
     fromMe: one.fromMe,
     at: one.at,
     history: one.history,
-    unread: !one.fromMe && !one.history && one.seenAt === null,
     kind: one.kind ?? "unsupported",
     text: deleted ? null : (one.editedText ?? one.text),
     truncated: one.editedAt === null ? one.truncated : one.editedTruncated,
@@ -193,6 +192,13 @@ export function readConversation(database: Database, input: ConversationInput) {
     ok: true,
     conversation: summaryOf(found),
     hasEarlier: rows.length > limit,
+    /** Every message not read yet, those before the ones shown included. */
+    unreadIds: database
+      .select({ id: message.id })
+      .from(message)
+      .where(and(eq(message.conversationId, conversationId), isUnread))
+      .all()
+      .map(({ id }) => id),
     messages: rows.slice(0, limit).reverse().map(shownMessage),
   } as const;
 }

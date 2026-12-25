@@ -733,6 +733,26 @@ describe("reading", () => {
 
     expect(await list(at)).toMatchObject([{ unread: 1 }]);
   });
+
+  it("names every unread message of a conversation, though it shows only the last ones", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      says("M0", 500, "del pasado", { history: true }),
+      says("M1", 1000, "una"),
+      says("M2", 2000, "dos"),
+      says("M3", 3000, "tres"),
+    );
+    const { id: conversationId } = await only(at);
+    const read = await at.organization.conversation(staffCaller, { conversationId, limit: 1 });
+    expect(read).toMatchObject({ messages: [{ text: "tres" }] });
+    const messageIds = read.ok ? read.unreadIds : [];
+    expect(messageIds).toHaveLength(3);
+
+    await at.organization.markRead(staffCaller, { conversationId, messageIds });
+    expect(await only(at)).toMatchObject({ unread: 0 });
+  });
 });
 
 describe("the list", () => {
@@ -794,7 +814,6 @@ describe("the list", () => {
       counts: { unread: 1, hidden: 1 },
       conversations: [{ name: "Ana Ejemplo", unread: 2 }],
     });
-    expect((await thread(at)).messages.map(({ unread }) => unread)).toEqual([false]);
   });
 
   it("refuses whoever is not a member", async () => {

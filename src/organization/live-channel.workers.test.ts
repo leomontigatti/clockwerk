@@ -78,7 +78,7 @@ describe("the live channel", () => {
       expect(one.heard.length).toBeGreaterThan(0);
       expect(other.heard.length).toBeGreaterThan(0);
     });
-    expect([...one.heard, ...other.heard].join(" ")).not.toMatch(/Ana|Hola|lid/);
+    expect(new Set([...one.heard, ...other.heard])).toEqual(new Set(["changed"]));
   });
 
   it("tells of a reply, of what became of it, of a read and of a hidden conversation", async () => {

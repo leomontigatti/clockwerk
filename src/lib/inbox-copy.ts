@@ -67,3 +67,9 @@ export function statusLabel(status: MessageStatus, error: string | null) {
       return "Puede haber salido: fijate en el teléfono";
   }
 }
+
+/** Why a file cannot be sent, whether the browser or the server says so. */
+export const refusedFile = {
+  tooLarge: "El archivo pesa más de 16 MB.",
+  unsupportedFile: "Solo se pueden mandar fotos JPG o PNG y archivos PDF.",
+};

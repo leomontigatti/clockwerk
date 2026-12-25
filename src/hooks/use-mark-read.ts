@@ -1,12 +1,14 @@
 import { useEffect } from "react";
 
 import { errorClass, log } from "#/lib/log.ts";
-import type { ShownMessage } from "#/lib/inbox-queries.ts";
 import { markMessagesRead } from "#/server/inbox.functions.ts";
 
-/** Marks as read the messages of an open conversation, once the page is in view. */
-export function useMarkRead(conversationId: string, messages: ShownMessage[]) {
-  const unread = messages.flatMap(({ id, unread: isUnread }) => (isUnread ? [id] : [])).join(",");
+/**
+ * Marks as read what is unread in an open conversation, once the page is in view. A try
+ * that fails is made again with the next reading (`readAt`), if they are still unread.
+ */
+export function useMarkRead(conversationId: string, unreadIds: number[], readAt: number) {
+  const unread = unreadIds.join(",");
 
   useEffect(() => {
     function mark() {
@@ -22,5 +24,5 @@ export function useMarkRead(conversationId: string, messages: ShownMessage[]) {
     mark();
     document.addEventListener("visibilitychange", mark);
     return () => document.removeEventListener("visibilitychange", mark);
-  }, [conversationId, unread]);
+  }, [conversationId, unread, readAt]);
 }

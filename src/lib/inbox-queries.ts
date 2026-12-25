@@ -29,7 +29,8 @@ export function conversationsQuery(asked: { filter: InboxFilter; search: string;
       if (!read.ok) {
         throw new Error(`the conversations were refused: ${read.reason}`);
       }
-      return read;
+      // Its days are named as of then, so the server and the browser agree.
+      return { ...read, readAt: Date.now() };
     },
     // The list stays while another is on its way.
     placeholderData: keepPreviousData,
@@ -52,10 +53,8 @@ export function conversationQuery(conversationId: string, limit = pageSize) {
         }
         throw new Error(`the conversation was refused: ${read.reason}`);
       }
-      return read;
+      return { ...read, readAt: Date.now() };
     },
-    // What was on screen stays while earlier messages come, but not another conversation's.
-    placeholderData: (last) => (last?.conversation.id === conversationId ? last : undefined),
   });
 }
 

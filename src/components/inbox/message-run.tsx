@@ -183,7 +183,7 @@ export function MessageRun({ messages }: { messages: readonly [ShownMessage, ...
               <DotIcon aria-hidden className="size-4 shrink-0" />
             </>
           )}
-          {messages.some(({ edited }) => edited) && "Editado "}
+          {last.edited && "Editado "}
           {timeOf(last.at)}
           {last.status && <MessageStatusIcon status={last.status} error={last.error} explained />}
         </MessageFooter>
