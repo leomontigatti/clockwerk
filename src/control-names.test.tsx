@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import "#/test-support/jsdom.ts";
 
-import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import { Button } from "@ui-sdk/react/button";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@ui-sdk/react/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { routeTree } from "#/routeTree.gen.ts";
+import { getRouter } from "#/router.tsx";
 import { componentsSeen, unnamedControls } from "#/test-support/unnamed-controls.ts";
 
 // Every control has a name, or neither a screen reader nor the assistant can find it.
@@ -25,6 +25,22 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
       connection: "unpaired",
       pairedAt: null,
       address: "https://clockwerk.test/grimstroke/an-id",
+    }),
+}));
+vi.mock("#/server/inbox.functions.ts", () => ({
+  getConversations: () =>
+    Promise.resolve({
+      ok: true,
+      counts: { unread: 0, hidden: 0 },
+      hasMore: false,
+      conversations: [],
+    }),
+  getConversation: () =>
+    Promise.resolve({
+      ok: true,
+      conversation: { id: "one", name: "Ana Ejemplo", phone: null, visibility: "active" },
+      hasEarlier: false,
+      messages: [],
     }),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({
@@ -74,7 +90,15 @@ const screens = [
     path: "/conversaciones",
     viewer: signedIn,
     signIn: devSignIn,
-    shows: ["Repuestos Prueba", "Conversaciones", "Abrir menú"],
+    shows: ["Repuestos Prueba", "Conversaciones", "Abrir menú", "Buscar conversación"],
+  },
+  {
+    screen: "one conversation",
+    path: "/conversaciones/one",
+    route: "/conversaciones/$conversationId",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Respuesta", "Enviar", "Grabar un mensaje de voz", "Opciones de la conversación"],
   },
   {
     screen: "the WhatsApp page",
@@ -98,15 +122,12 @@ const fallbacks = [
 ];
 
 /** Paths with no screen of their own. */
-const noScreen = new Set(["/", "/api/auth/$", "/api/mensajes/$messageId/archivo"]);
+const noScreen = new Set(["/", "/api/auth/$", "/api/en-vivo", "/api/mensajes/$messageId/archivo"]);
 
 describe("every control has a name", () => {
   it.each([...screens, ...fallbacks])("on $screen", async ({ path, shows, ...answers }) => {
     Object.assign(server, { fails: false }, answers);
-    const router = createRouter({
-      routeTree,
-      history: createMemoryHistory({ initialEntries: [path] }),
-    });
+    const router = getRouter(createMemoryHistory({ initialEntries: [path] }));
     render(<RouterProvider router={router} />, { container: document });
     await screen.findByRole("heading", { level: 1 });
 
@@ -118,10 +139,10 @@ describe("every control has a name", () => {
   });
 
   it("covers every screen the app has", () => {
-    const router = createRouter({ routeTree });
+    const router = getRouter();
     const paths = Object.keys(router.routesByPath).filter((path) => !noScreen.has(path));
 
-    expect(new Set(screens.map(({ path }) => path))).toEqual(new Set(paths));
+    expect(new Set(screens.map(({ path, route }) => route ?? path))).toEqual(new Set(paths));
   });
 });
 

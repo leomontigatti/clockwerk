@@ -12,6 +12,7 @@ import type {
   MarkReadInput,
   VisibilityInput,
 } from "#/organization/conversations.ts";
+import { livePath } from "#/lib/live-updates.ts";
 import { migrateDatabase, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import {
@@ -20,6 +21,7 @@ import {
   isPairedToken,
   pairGrimstroke,
 } from "#/organization/grimstroke.ts";
+import { LiveChannel } from "#/organization/live-channel.ts";
 import { addMedia, expectedMedia, markStored, messageMedia } from "#/organization/media.ts";
 import type { MediaInput } from "#/organization/media.ts";
 import {
@@ -54,11 +56,13 @@ import type { ReplyInput } from "#/organization/outbox.ts";
 export class Organization extends DurableObject {
   readonly #database: Database;
   readonly #grimstroke: GrimstrokeConnection;
+  readonly #live: LiveChannel;
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.#database = openDatabase(ctx.storage);
     this.#grimstroke = new GrimstrokeConnection(ctx, this.#database);
+    this.#live = new LiveChannel(ctx, this.#database);
     void ctx.blockConcurrencyWhile(() => migrateDatabase(this.#database));
   }
 
@@ -105,15 +109,22 @@ export class Organization extends DurableObject {
   /** The Worker has stored a file grimstroke brought. */
   mediaStored(mediaId: string) {
     markStored(this.#database, mediaId);
+    this.#live.signal();
   }
 
-  /** grimstroke's WebSocket: the one request forwarded to the object. */
+  /** The two WebSockets the Worker forwards: a member's browser's, and grimstroke's. */
   override fetch(request: Request) {
-    return this.#grimstroke.accept(request);
+    return new URL(request.url).pathname === livePath
+      ? this.#live.accept(request)
+      : this.#grimstroke.accept(request);
   }
 
+  /** Only grimstroke is heard: a browser has nothing to say on its socket. */
   override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
-    this.#grimstroke.receive(socket, data);
+    if (this.#grimstroke.owns(socket)) {
+      this.#grimstroke.receive(socket, data);
+      this.#live.signal();
+    }
   }
 
   // The WhatsApp link
@@ -140,7 +151,11 @@ export class Organization extends DurableObject {
   }
 
   setVisibility(caller: Caller, input: VisibilityInput) {
-    return this.as(caller, "any", () => setVisibility(this.#database, input));
+    return this.as(caller, "any", () => {
+      const set = setVisibility(this.#database, input);
+      this.#live.signal();
+      return set;
+    });
   }
 
   /** Queues a reply, which goes out at once when it can. */
@@ -148,6 +163,7 @@ export class Organization extends DurableObject {
     return this.as(caller, "any", (acting) => {
       const queued = queueReply(this.#database, acting, input);
       this.#grimstroke.sendNext();
+      this.#live.signal();
       return queued;
     });
   }
@@ -167,6 +183,7 @@ export class Organization extends DurableObject {
       const marked = markRead(this.#database, input);
       if (marked.ok) {
         this.#grimstroke.sendReads(input.conversationId);
+        this.#live.signal();
       }
       return marked;
     });

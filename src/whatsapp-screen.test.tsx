@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import "#/test-support/jsdom.ts";
 
-import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Mock } from "vite-plus/test";
 
-import { routeTree } from "#/routeTree.gen.ts";
+import { getRouter } from "#/router.tsx";
 import { unnamedControls } from "#/test-support/unnamed-controls.ts";
 
 // The WhatsApp screen, cut from the server: the tests say what each call answers.
@@ -80,10 +80,7 @@ afterEach(() => {
 });
 
 async function open() {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ["/whatsapp"] }),
-  });
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/whatsapp"] }));
   render(<RouterProvider router={router} />, { container: document });
   await screen.findByRole("heading", { level: 1 });
 }

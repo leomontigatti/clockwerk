@@ -217,6 +217,11 @@ export class GrimstrokeConnection {
     });
   }
 
+  /** Whether `socket` is grimstroke's, and not a browser's (`LiveChannel`). */
+  owns(socket: WebSocket) {
+    return this.#ctx.getTags(socket).includes(socketTag);
+  }
+
   /** Ends the connection of a computer whose token no longer works. */
   revoke() {
     this.#close(revokedCode, "token revoked");

@@ -5,11 +5,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { WebSocket } from "ws";
 import * as z from "zod";
 
-import { connect, pair } from "../src/dev/fake-grimstroke.ts";
+import { connect, pair, putMedia } from "../src/dev/fake-grimstroke.ts";
 import type { Network, Pairing } from "../src/dev/fake-grimstroke.ts";
+import { sampleChats } from "../src/dev/sample-chats.ts";
 
 // The office computer's grimstroke, faked: pairs with the app and stays connected
-// until Ctrl+C, so the app can be worked on with no WhatsApp and no number.
+// until Ctrl+C, so the app can be worked on with no WhatsApp and no number. It brings
+// made-up chats, and each contact reads and answers what it is sent.
 //
 // Usage: pnpm grimstroke:fake <address> <code> pairs, then connects. With no
 // arguments it connects with the last pairing, kept in `.cloudflare/`.
@@ -55,6 +57,55 @@ async function newPairing(address: string, code: string) {
   return pairing;
 }
 
+type Connected = Extract<Awaited<ReturnType<typeof connect>>, { ok: true }>;
+
+const startedAt = Date.now();
+const answerMs = 700;
+
+/** Brings the made-up chats, then their files. */
+async function bringChats(connected: Connected, pairing: Pairing) {
+  const { items, files } = sampleChats(startedAt);
+  const isTaken = connected.handOver(items);
+  while (!isTaken()) {
+    await delay(50);
+  }
+  for (const { id, bytes } of files) {
+    await putMedia(network, pairing, id, bytes);
+  }
+}
+
+/** Sends each reply, which its contact then receives, reads and answers. */
+function answerReplies(connected: Connected) {
+  connected.listen((asked) => {
+    void (async () => {
+      if (asked.type === "read") {
+        connected.readDone(asked);
+        return;
+      }
+      const { chat_id, message_id } = asked;
+      const receipt = { type: "receipt", chat_id, message_ids: [message_id], at: Date.now() };
+      await delay(answerMs);
+      connected.answer(message_id);
+      await delay(answerMs);
+      connected.handOver([{ ...receipt, status: "delivered" }]);
+      await delay(answerMs);
+      connected.handOver([
+        { ...receipt, status: "read" },
+        {
+          type: "message",
+          chat_id,
+          message_id: `A${message_id}`,
+          from_me: false,
+          at: Date.now(),
+          history: false,
+          kind: "text",
+          text: asked.kind === "text" ? `Recibí: ${asked.text ?? ""}` : "Recibí el archivo",
+        },
+      ]);
+    })();
+  });
+}
+
 /** Holds one connection until it ends; false once the pairing no longer works. */
 async function hold(pairing: Pairing): Promise<boolean> {
   const connected = await connect(network, pairing);
@@ -63,6 +114,8 @@ async function hold(pairing: Pairing): Promise<boolean> {
     return connected.status !== 401;
   }
   console.log("connected; Ctrl+C disconnects");
+  answerReplies(connected);
+  void bringChats(connected, pairing);
   const pings = setInterval(() => connected.socket.send("ping"), pingMs);
   const code = await connected.closed;
   clearInterval(pings);

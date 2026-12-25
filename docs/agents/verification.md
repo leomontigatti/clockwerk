@@ -44,6 +44,13 @@ still run.
 - **Sign-in and app shell** (`src/routes/ingresar.tsx`, `src/routes/_app.tsx`,
   `src/components/`): open `/conversaciones` signed out, sign in and land back on it, sign out, and
   find `/conversaciones` closed again.
+- **The inbox** (`src/routes/_app/conversaciones/`, `src/components/inbox/`,
+  `src/hooks/use-live-updates.ts`): with the fake grimstroke connected, open a conversation and see
+  it stop being unread; look at the photo in full and play the voice note; send text, a photo or a
+  PDF, and a recorded voice note, and see each go from sent to read and the contact's answer arrive
+  without a reload; hide it, find it under "Ocultas" and restore it. Stop the fake, see the notice,
+  and send a reply that waits; start it again and see the reply go. Recording in a script needs
+  Chrome's `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
 - **The office computer** (`src/routes/_app/whatsapp/`, `src/components/pair-grimstroke.tsx`,
   `src/hooks/use-grimstroke.ts`): as an admin, create a code on `/whatsapp`, pair the fake
   grimstroke with it, and see the page and the sidebar turn to connected without a reload; stop the

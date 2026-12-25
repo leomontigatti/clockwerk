@@ -11,8 +11,8 @@
     ".claude/skills"
   ],
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [
       "node",
       "vite-plus/client",

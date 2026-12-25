@@ -15,6 +15,7 @@ export const getGrimstroke = createServerFn({ method: "GET" }).handler(() =>
       ok: true as const,
       connection: read.connection,
       pairedAt: read.pairedAt,
+      whatsapp: read.whatsapp,
       address: grimstrokeAddress(new URL(getRequest().url).origin, organizationId),
     };
   }),

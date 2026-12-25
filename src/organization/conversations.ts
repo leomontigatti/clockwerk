@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import * as z from "zod";
 
@@ -17,6 +17,7 @@ const listSchema = z.object({
   visibility: z.array(z.enum(visibilityNames)).min(1),
   /** Part of a name or a phone. */
   search: z.string().max(200).default(""),
+  onlyUnread: z.boolean().default(false),
   limit: z.number().int().min(1).default(pageSize),
 });
 
@@ -51,13 +52,16 @@ const isUnread = and(
   isNull(message.seenAt),
 );
 
-/** The conversations staff ask for, the one with the latest message first, with that message. */
+/**
+ * The conversations staff ask for, the one with the latest message first, with that message;
+ * and, whatever they ask for, how many outside the hidden ones are unread and how many are hidden.
+ */
 export function listConversations(database: Database, input: ConversationListInput) {
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { visibility, search, limit } = parsed.data;
+  const { visibility, search, onlyUnread, limit } = parsed.data;
   const newest = alias(message, "newest");
   const newestId = database
     .select({ id: newest.id })
@@ -65,21 +69,23 @@ export function listConversations(database: Database, input: ConversationListInp
     .where(and(eq(newest.conversationId, conversation.id), isNotNull(newest.kind)))
     .orderBy(desc(newest.sortAt), desc(newest.id))
     .limit(1);
+  const unread = database.$count(
+    message,
+    and(sql`${message.conversationId} = ${conversation.id}`, isUnread),
+  );
   const found = search.trim() === "" ? null : JSON.stringify(matching(database, search));
   const rows = database
     .select({
       conversation,
       message,
-      unread: database.$count(
-        message,
-        and(sql`${message.conversationId} = ${conversation.id}`, isUnread),
-      ),
+      unread,
     })
     .from(conversation)
     .innerJoin(message, sql`${message.id} = (${newestId})`)
     .where(
       and(
         inArray(conversation.visibility, visibility),
+        onlyUnread ? gt(unread, 0) : undefined,
         found === null
           ? undefined
           : sql`${conversation.id} in (select value from json_each(${found}))`,
@@ -90,6 +96,7 @@ export function listConversations(database: Database, input: ConversationListInp
     .all();
   return {
     ok: true,
+    counts: countConversations(database),
     hasMore: rows.length > limit,
     conversations: rows.slice(0, limit).map((row) => ({
       ...summaryOf(row.conversation),
@@ -97,6 +104,18 @@ export function listConversations(database: Database, input: ConversationListInp
       last: shownMessage({ message: row.message, media: null, sender: null }),
     })),
   } as const;
+}
+
+function countConversations(database: Database) {
+  const counts = database
+    .select({
+      unread: sql<number>`count(distinct case when ${conversation.visibility} <> 'hidden' and ${isUnread} then ${conversation.id} end)`,
+      hidden: sql<number>`count(distinct case when ${conversation.visibility} = 'hidden' then ${conversation.id} end)`,
+    })
+    .from(conversation)
+    .innerJoin(message, and(eq(message.conversationId, conversation.id), isNotNull(message.kind)))
+    .get();
+  return counts ?? { unread: 0, hidden: 0 };
 }
 
 function summaryOf(row: typeof conversation.$inferSelect) {
@@ -117,6 +136,7 @@ function shownMessage(row: {
     fromMe: one.fromMe,
     at: one.at,
     history: one.history,
+    unread: !one.fromMe && !one.history && one.seenAt === null,
     kind: one.kind ?? "unsupported",
     text: deleted ? null : (one.editedText ?? one.text),
     truncated: one.editedAt === null ? one.truncated : one.editedTruncated,

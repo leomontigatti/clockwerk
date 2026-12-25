@@ -24,7 +24,9 @@ function watchErrors(page: Page) {
 
 // A click before React has taken a loaded page over does nothing, so each loaded page
 // starts with one that is safe to repeat: opening a list or a menu.
-test("an admin signs in and pairs the office computer", async ({ page }, testInfo) => {
+test("an admin signs in, pairs the office computer and answers a message", async ({
+  page,
+}, testInfo) => {
   const errors = watchErrors(page);
 
   await page.goto("/ingresar");
@@ -67,6 +69,15 @@ test("an admin signs in and pairs the office computer", async ({ page }, testInf
       page.getByRole("heading", { name: "La computadora está conectada" }),
     ).toBeVisible();
     await expect(computer.getByText("Conectada", { exact: true })).toBeVisible();
+
+    await sidebar.getByRole("link", { name: "Conversaciones" }).click();
+    await page.getByRole("link", { name: /^Taller Prueba/ }).click();
+    await page.getByRole("textbox", { name: "Respuesta" }).fill("¿Pasás a buscarlo?");
+    await page.getByRole("button", { name: "Enviar", exact: true }).click();
+    // The contact's own answer, which only the live channel can bring to an open page.
+    const conversation = page.getByRole("region", { name: "Conversación", exact: true });
+    await expect(conversation.getByText("Recibí: ¿Pasás a buscarlo?")).toBeVisible();
+    await expect(conversation.getByText("Leído", { exact: true })).toBeAttached();
   } finally {
     fake.kill();
   }

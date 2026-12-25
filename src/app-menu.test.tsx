@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import "#/test-support/jsdom.ts";
 
-import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vite-plus/test";
 
-import { routeTree } from "#/routeTree.gen.ts";
+import { getRouter } from "#/router.tsx";
 
 vi.mock("#/server/account.functions.ts", () => ({
   getViewer: () =>
@@ -29,6 +29,15 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
       address: "https://clockwerk.test/grimstroke/an-id",
     }),
 }));
+vi.mock("#/server/inbox.functions.ts", () => ({
+  getConversations: () =>
+    Promise.resolve({
+      ok: true,
+      counts: { unread: 0, hidden: 0 },
+      hasMore: false,
+      conversations: [],
+    }),
+}));
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
 vi.mock("#/server/media-store.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));
@@ -42,10 +51,9 @@ vi.stubGlobal("matchMedia", (query: string) =>
 
 /** The app on a phone, on the WhatsApp page after the conversations, with its menu open. */
 async function openMenuOnPhone() {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ["/conversaciones", "/whatsapp"] }),
-  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: ["/conversaciones", "/whatsapp"] }),
+  );
   render(<RouterProvider router={router} />, { container: document });
   fireEvent.click(await screen.findByRole("button", { name: "Abrir menú" }));
   await screen.findByRole("dialog", { name: "Menú" });
