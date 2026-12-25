@@ -2,7 +2,8 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 
-import type { Network } from "#/dev/fake-grimstroke.ts";
+import { connect, pair } from "#/dev/fake-grimstroke.ts";
+import type { FakeStatus, Network } from "#/dev/fake-grimstroke.ts";
 import type { Organization } from "#/organization/organization.ts";
 import { member } from "#/organization/schema.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
@@ -58,6 +59,16 @@ export function deactivate(organization: OrganizationStub, userId: string) {
   });
 }
 
+/** Makes the object's storage refuse one message, by WhatsApp's id. */
+export function refuseMessage(organization: OrganizationStub, messageId: string) {
+  return runInDurableObject(organization, (_instance, state) => {
+    state.storage.sql.exec(
+      `create trigger refused before insert on message when new.message_id = '${messageId}'
+       begin select raise(abort, 'refused'); end`,
+    );
+  });
+}
+
 const origin = "https://clockwerk.test";
 
 /** The fake grimstroke's network, straight into the Worker's route to `organization`. */
@@ -67,6 +78,7 @@ export function networkTo(organization: OrganizationStub) {
     return response ?? new Response(null, { status: 404 });
   };
   const network: Network = {
+    media: (url, init) => send(new Request(url, init)),
     post: (url, body) => send(new Request(url, { method: "POST", body })),
     async open(url, token, protocols) {
       const response = await send(
@@ -87,4 +99,27 @@ export function networkTo(organization: OrganizationStub) {
     },
   };
   return { network, address: `${origin}/grimstroke/an-organization` };
+}
+
+/** A fresh organization whose office computer is paired; `connect` opens its connection. */
+export async function setUpPairedOrganization() {
+  const organization = await setUpTestOrganization();
+  const { network, address } = networkTo(organization);
+  const created = await organization.createPairingCode(adminCaller);
+  const pairing = created.ok ? await pair(network, address, created.code) : null;
+  if (!pairing) {
+    throw new Error("the test organization was not paired");
+  }
+  return {
+    organization,
+    network,
+    pairing,
+    async connect(status?: FakeStatus) {
+      const connection = await connect(network, pairing, undefined, status);
+      if (!connection.ok) {
+        throw new Error(`the connection was refused: ${connection.status}`);
+      }
+      return connection;
+    },
+  };
 }

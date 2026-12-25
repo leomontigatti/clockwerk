@@ -435,7 +435,8 @@ export default defineConfig({
         // `this.as` cannot authorize them: the setup and the dev sign-in's member list,
         // which the Worker calls before anyone signs in (src/dev/seed.ts,
         // src/server/sign-in.functions.ts); and grimstroke's, whose code or token the
-        // object checks itself (src/server/grimstroke-route.ts).
+        // object checks itself (src/server/grimstroke-route.ts), with the note that a file
+        // it brought is stored, which the Worker leaves after that check.
         files: ["src/organization/organization*.ts"],
         rules: {
           "object/authorized-methods": [
@@ -445,6 +446,8 @@ export default defineConfig({
                 "setUp",
                 "activeMembers",
                 "pairGrimstroke",
+                "expectedMedia",
+                "mediaStored",
                 "fetch",
                 "webSocketMessage",
               ],

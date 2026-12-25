@@ -1,21 +1,22 @@
 import * as z from "zod";
 
 import type { Organization } from "#/organization/organization.ts";
+import { grimstrokeAddress } from "#/server/grimstroke-address.ts";
+import { exchangeMedia } from "#/server/media-store.ts";
 
-// What grimstroke calls: `POST <address>/pair` and `GET <address>/connect`
+// What grimstroke calls: `POST <address>/pair`, `GET <address>/connect` and
+// `<address>/media/<media_id>`
 // (https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md). It has no
 // session: the address names the organization, and its object checks the code or the token.
 
 const paths = new URLPattern({
   pathname: "/grimstroke/:organizationId([\\w\\-]+)/:action(pair|connect)",
 });
+const mediaPaths = new URLPattern({
+  pathname: "/grimstroke/:organizationId([\\w\\-]+)/media/:mediaId([0-9a-f]{64})",
+});
 
 const pairSchema = z.object({ contract: z.literal(1), code: z.string() });
-
-/** The address staff type into grimstroke, which is also its inbox's URL. */
-export function grimstrokeAddress(origin: string, organizationId: string) {
-  return `${origin}/grimstroke/${organizationId}`;
-}
 
 /**
  * Serves a request of grimstroke's; null when the path is not one. `find` gives
@@ -27,6 +28,14 @@ export async function serveGrimstroke(
   request: Request,
   find: (organizationId: string) => Promise<DurableObjectStub<Organization> | null>,
 ): Promise<Response | null> {
+  const media = mediaPaths.exec(request.url)?.pathname.groups;
+  if (media?.organizationId && media.mediaId) {
+    const { organizationId, mediaId } = media;
+    const organization = await find(organizationId);
+    return organization
+      ? await exchangeMedia(request, { organizationId, organization }, mediaId)
+      : new Response(null, { status: 401 });
+  }
   const groups = paths.exec(request.url)?.pathname.groups;
   if (!groups?.organizationId) {
     return null;

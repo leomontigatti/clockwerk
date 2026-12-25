@@ -16,6 +16,8 @@ export interface WorkerEnv {
   ORGANIZATION: DurableObjectNamespace<Organization>;
   /** Better Auth's users, accounts and sessions (`src/server/auth.ts`). */
   AUTH_DB: D1Database;
+  /** The conversations' photos, files and voice notes (`src/server/media-store.ts`). */
+  MEDIA: R2Bucket;
   /** A secret: signs Better Auth's cookies; its presence picks the Better Auth sign-in (`authMode`). */
   BETTER_AUTH_SECRET?: string;
   /**
@@ -37,7 +39,7 @@ export type AuthMode = "betterAuth" | "dev";
  * dev server; anywhere else, a deployed Worker among them, it throws, so
  * production refuses to run in dev mode.
  */
-export function authMode(env: WorkerEnv, devServer: boolean): AuthMode {
+export function authMode(env: Omit<WorkerEnv, "MEDIA">, devServer: boolean): AuthMode {
   if (env.BETTER_AUTH_SECRET) {
     return "betterAuth";
   }

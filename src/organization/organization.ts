@@ -1,12 +1,27 @@
 import { DurableObject } from "cloudflare:workers";
 
+import {
+  listConversations,
+  markRead,
+  readConversation,
+  setVisibility,
+} from "#/organization/conversations.ts";
+import type {
+  ConversationInput,
+  ConversationListInput,
+  MarkReadInput,
+  VisibilityInput,
+} from "#/organization/conversations.ts";
 import { migrateDatabase, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import {
   GrimstrokeConnection,
   createPairingCode,
+  isPairedToken,
   pairGrimstroke,
 } from "#/organization/grimstroke.ts";
+import { addMedia, expectedMedia, markStored, messageMedia } from "#/organization/media.ts";
+import type { MediaInput } from "#/organization/media.ts";
 import {
   authorize,
   insertMember,
@@ -22,6 +37,8 @@ import type {
   Refusal,
   Requirement,
 } from "#/organization/members.ts";
+import { queueReply } from "#/organization/outbox.ts";
+import type { ReplyInput } from "#/organization/outbox.ts";
 
 /**
  * One organization's data, in its own SQLite-backed Durable Object (ADR-0001):
@@ -78,13 +95,26 @@ export class Organization extends DurableObject {
     return paired;
   }
 
+  /** A file grimstroke brings: whether its token is good, and a message carries that file. */
+  expectedMedia(token: string, mediaId: string) {
+    return isPairedToken(this.#database, token)
+      ? expectedMedia(this.#database, mediaId)
+      : ({ ok: false, reason: "unauthenticated" } as const);
+  }
+
+  /** The Worker has stored a file grimstroke brought. */
+  mediaStored(mediaId: string) {
+    markStored(this.#database, mediaId);
+  }
+
   /** grimstroke's WebSocket: the one request forwarded to the object. */
   override fetch(request: Request) {
     return this.#grimstroke.accept(request);
   }
 
-  /** Nothing reads a frame yet. A handover goes unacknowledged, so grimstroke keeps its messages. */
-  override webSocketMessage() {}
+  override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    this.#grimstroke.receive(socket, data);
+  }
 
   // The WhatsApp link
 
@@ -97,6 +127,49 @@ export class Organization extends DurableObject {
       ok: true as const,
       ...this.#grimstroke.state(),
     }));
+  }
+
+  // The inbox
+
+  conversations(caller: Caller, input: ConversationListInput) {
+    return this.as(caller, "any", () => listConversations(this.#database, input));
+  }
+
+  conversation(caller: Caller, input: ConversationInput) {
+    return this.as(caller, "any", () => readConversation(this.#database, input));
+  }
+
+  setVisibility(caller: Caller, input: VisibilityInput) {
+    return this.as(caller, "any", () => setVisibility(this.#database, input));
+  }
+
+  /** Queues a reply, which goes out at once when it can. */
+  reply(caller: Caller, input: ReplyInput) {
+    return this.as(caller, "any", (acting) => {
+      const queued = queueReply(this.#database, acting, input);
+      this.#grimstroke.sendNext();
+      return queued;
+    });
+  }
+
+  /** Records a file the Worker stored, for a reply to carry. */
+  addMedia(caller: Caller, file: MediaInput) {
+    return this.as(caller, "any", () => addMedia(this.#database, file));
+  }
+
+  /** The file a message shows, by the message's id. */
+  messageMedia(caller: Caller, messageId: number) {
+    return this.as(caller, "any", () => messageMedia(this.#database, messageId));
+  }
+
+  markRead(caller: Caller, input: MarkReadInput) {
+    return this.as(caller, "any", () => {
+      const marked = markRead(this.#database, input);
+      if (marked.ok) {
+        this.#grimstroke.sendReads(input.conversationId);
+      }
+      return marked;
+    });
   }
 
   // Members

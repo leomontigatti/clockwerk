@@ -62,6 +62,7 @@ vi.mock(import("#/lib/session-change.ts"), async (original) => ({
   reloadForNewSession: server.reload,
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
+vi.mock("#/server/media-store.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));
 vi.mock("#/styles.css?url", () => ({ default: undefined }));
 
