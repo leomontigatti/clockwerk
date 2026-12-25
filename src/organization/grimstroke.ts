@@ -126,17 +126,14 @@ const attachmentSchema = z.object({
 function takeInHandover(database: Database, items: unknown[]) {
   database.transaction((tx) => {
     const last = tx.select().from(lastHandover).get();
-    let awaited = last ? last.hashes.slice(last.hashes.length - last.awaited) : [];
-    const hashes: string[] = [];
-    for (const raw of items) {
-      const json = JSON.stringify(raw);
-      const hash = hashOf(json);
-      hashes.push(hash);
-      if (awaited[0] === hash) {
-        awaited = awaited.slice(1);
-        continue;
-      }
-      awaited = [];
+    const read = items.map((raw) => ({ raw, json: JSON.stringify(raw) }));
+    const hashes = read.map(({ json }) => hashOf(json));
+    const expected = last ? last.hashes.slice(last.hashes.length - last.awaited) : [];
+    const overlap = Math.min(hashes.length, expected.length);
+    // A new `chat` can equal an old one, so one equal item does not make a repeat: all must be.
+    const repeats = hashes.slice(0, overlap).every((hash, index) => hash === expected[index]);
+    const awaited = repeats ? expected.slice(overlap) : [];
+    for (const { raw, json } of repeats ? read.slice(overlap) : read) {
       const item = readItem(raw);
       if (item !== "unknown" && !tryTakeIn(tx, item)) {
         tx.insert(setAsideItem).values({ item: json }).run();

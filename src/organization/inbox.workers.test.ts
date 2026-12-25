@@ -404,6 +404,24 @@ describe("a contact whose id changes", () => {
     ]);
   });
 
+  it("takes in news that only starts as the last batch did", async () => {
+    const at = await setUpPairedOrganization();
+    const phone = "pn:5491100000001";
+    await handOver(
+      await at.connect(),
+      chat(phone),
+      says("M1", 1000, "la primera", { chat_id: phone }),
+      chat(ana, { replaces: [phone] }),
+    );
+    await handOver(
+      await at.connect(),
+      chat(phone),
+      says("M2", 2000, "la segunda", { chat_id: phone }),
+    );
+
+    expect((await list(at)).map(({ last }) => last.text)).toEqual(["la segunda", "la primera"]);
+  });
+
   it("never mixes two people who had the same phone, one after the other", async () => {
     const at = await setUpPairedOrganization();
     const phone = "pn:5491100000001";
