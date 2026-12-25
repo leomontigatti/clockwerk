@@ -3,6 +3,7 @@
 // A: two panes, as WhatsApp Web. B: a full-width list, each conversation its own page.
 // C: three panes, the third with the contact and what to do with the conversation.
 import { useNavigate } from "@tanstack/react-router";
+import { Button as ButtonPart } from "@ui-sdk/react/button";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -41,6 +42,20 @@ import * as z from "zod";
 import { EmptyState } from "#/components/empty-state.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { PrototypeComposer, PrototypeThread } from "#/components/prototype-chat.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/sio/alert.tsx";
+import { Avatar as SioAvatar, AvatarFallback } from "#/components/sio/avatar.tsx";
+import { Badge } from "#/components/sio/badge.tsx";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/sio/input-group.tsx";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "#/components/sio/item.tsx";
+import { ToggleGroup, ToggleGroupItem } from "#/components/sio/toggle-group.tsx";
 import { Button, buttonClass } from "#/components/ui/button.tsx";
 import { Drawer, DrawerContent, DrawerTrigger } from "#/components/ui/drawer.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -393,14 +408,71 @@ function DayMark({ day, history }: { day: string; history: boolean }) {
 
 // A: two panes
 
-export function VariantA(inbox: Inbox) {
-  const [showing, setShowing] = useState<"all" | "unread" | "hidden">("all");
-  const shown = inbox.chats.filter((chat) =>
-    showing === "hidden"
-      ? chat.visibility === "hidden"
-      : chat.visibility !== "hidden" && (showing === "all" || chat.unread > 0),
+function initialsOf(name: string) {
+  if (!/^[A-Za-zÁ-ú]/.test(name)) return "#";
+  const words = name.split(" ").slice(0, 2);
+  return words.map((word) => word.charAt(0)).join("");
+}
+
+function ConversationItem({ chat, inbox }: { chat: Chat; inbox: Inbox }) {
+  const last = chat.messages.at(-1);
+  return (
+    <Item
+      size="xs"
+      className="aria-pressed:bg-muted hover:bg-muted flex-nowrap text-start"
+      render={
+        <ButtonPart
+          aria-pressed={inbox.open?.id === chat.id}
+          onClick={() => inbox.select(chat.id)}
+        />
+      }
+    >
+      <ItemMedia>
+        <SioAvatar aria-hidden>
+          <AvatarFallback className="text-xs">{initialsOf(chat.name)}</AvatarFallback>
+        </SioAvatar>
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle className={`block w-full truncate ${chat.unread ? "font-semibold" : ""}`}>
+          {chat.name}
+        </ItemTitle>
+        <ItemDescription className="flex items-center gap-1.5">
+          {last?.fromMe && <StatusIcon status={last.status} />}
+          <span className="truncate">{preview(last)}</span>
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions className="shrink-0 flex-col items-end gap-1">
+        <span className="text-muted-foreground text-xs">
+          {last?.day === "Hoy" ? last.time : last?.day}
+        </span>
+        <span className="flex h-5 items-center gap-1">
+          {chat.visibility === "ignored" && <Badge variant="secondary">Ignorada</Badge>}
+          {chat.unread > 0 && (
+            <Badge size="sm" aria-label={`${chat.unread} sin leer`}>
+              {chat.unread}
+            </Badge>
+          )}
+        </span>
+      </ItemActions>
+    </Item>
   );
-  const hidden = inbox.chats.filter((chat) => chat.visibility === "hidden").length;
+}
+
+const filters = [
+  { value: "all", label: "Todas" },
+  { value: "unread", label: "Sin leer" },
+  { value: "hidden", label: "Ocultas" },
+] as const;
+type Filter = (typeof filters)[number]["value"];
+
+export function VariantA(inbox: Inbox) {
+  const [showing, setShowing] = useState<Filter>("all");
+  const matches = (chat: Chat, filter: Filter) =>
+    filter === "hidden"
+      ? chat.visibility === "hidden"
+      : chat.visibility !== "hidden" && (filter === "all" || chat.unread > 0);
+  const shown = inbox.chats.filter((chat) => matches(chat, showing));
+  const count = (filter: Filter) => inbox.chats.filter((chat) => matches(chat, filter)).length;
   return (
     <div className={`flex min-h-0 ${height}`}>
       <section
@@ -409,19 +481,44 @@ export function VariantA(inbox: Inbox) {
       >
         <PageHeader title="Conversaciones" />
         <div className="flex flex-col gap-2 p-3">
-          <Search />
-          <Segments
-            label="Qué conversaciones ver"
-            options={{ all: "Todas", unread: "Sin leer", hidden: `Ocultas (${hidden})` }}
-            value={showing}
-            onChange={setShowing}
-          />
+          <InputGroup>
+            <InputGroupInput
+              aria-label="Buscar conversación"
+              placeholder="Buscar por nombre o teléfono"
+            />
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
+            </InputGroupAddon>
+          </InputGroup>
+          <ToggleGroup
+            aria-label="Qué conversaciones ver"
+            variant="outline"
+            size="sm"
+            spacing={1}
+            deselectable={false}
+            value={[showing]}
+            onValueChange={(value) => {
+              const next = filters.find((filter) => value.includes(filter.value));
+              if (next) setShowing(next.value);
+            }}
+          >
+            {filters.map(({ value, label }) => (
+              <ToggleGroupItem key={value} value={value}>
+                {label}
+                {value !== "all" && count(value) > 0 && (
+                  <Badge size="sm" variant={value === "unread" ? "default" : "secondary"}>
+                    {count(value)}
+                  </Badge>
+                )}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2 pt-0">
+        <ItemGroup className="min-h-0 flex-1 gap-0.5! overflow-y-auto p-2 pt-0">
           {shown.map((chat) => (
-            <ChatRow key={chat.id} chat={chat} inbox={inbox} />
+            <ConversationItem key={chat.id} chat={chat} inbox={inbox} />
           ))}
-        </div>
+        </ItemGroup>
       </section>
       {inbox.open ? (
         <section aria-label="Conversación" className="flex min-w-0 flex-1 flex-col">
@@ -434,10 +531,11 @@ export function VariantA(inbox: Inbox) {
           />
           <div className="flex flex-col gap-2 p-3 pt-0">
             {inbox.away && (
-              <p className="bg-warning/15 text-warning-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
-                <MonitorOffIcon aria-hidden className="size-4 shrink-0" />
-                La computadora de la oficina está apagada. Tus respuestas salen cuando vuelva.
-              </p>
+              <Alert variant="warning" role="status">
+                <MonitorOffIcon aria-hidden />
+                <AlertTitle>La computadora de la oficina está apagada</AlertTitle>
+                <AlertDescription>Tus respuestas salen cuando vuelva.</AlertDescription>
+              </Alert>
             )}
             <PrototypeComposer key={inbox.open.id} onSend={inbox.send} />
           </div>

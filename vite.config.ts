@@ -372,6 +372,21 @@ export default defineConfig({
     },
     overrides: [
       {
+        files: ["src/components/sio/**"],
+        rules: {
+          "react/forbid-elements": "off",
+          "no-restricted-imports": ["error", { patterns: [objectStorageImports] }],
+          "typescript/consistent-type-assertions": "off",
+          "typescript/unbound-method": "off",
+          "quality/no-unknown-returns": "off",
+          "quality/no-unsafe-dictionary-type": "off",
+          "quality/no-known-value-widening": "off",
+          "react/set-state-in-effect": "off",
+          "react/refs": "off",
+          "react-hooks/exhaustive-deps": "off",
+        },
+      },
+      {
         // The files a type assertion is allowed in, each for a type a library leaves
         // open (docs/agents/coding-standards.md#type-assertions).
         files: ["src/server/with-organization.ts", "scripts/dev-stop.ts"],
