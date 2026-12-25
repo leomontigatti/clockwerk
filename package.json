@@ -2,9 +2,9 @@
   "name": "clockwerk",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
-    "node": "^26.15.0"
+    "node": "^26.15.1"
   },
   "imports": {
     "#/*": "./src/*"
@@ -47,37 +47,37 @@
     "@tanstack/react-start": "^1.170.1",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.31",
     "drizzle-orm": "0.45.4",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.1.0",
-    "@cloudflare/vitest-plugin": "1.12.0",
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@nkzw/oxlint-config": "^4.2.1",
-    "@playwright/cli": "0.1.26",
+    "@playwright/cli": "0.1.27",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-cli": "^1.168.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-react": "^6.3.1",
-    "cf": "1.1.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "cf": "1.3.0",
     "drizzle-kit": "^0.31.11",
-    "fallow": "^3.57.0",
+    "fallow": "^3.59.1",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.3.4",
-    "vite-plus": "^1.10.0",
+    "vite-plus": "^1.11.1",
     "ws": "^8.23.4"
   }
 }
