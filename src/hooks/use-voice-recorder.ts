@@ -16,6 +16,7 @@ function letGo(recording: Recording | null) {
 export function useVoiceRecorder() {
   const [seconds, setSeconds] = useState<number | null>(null);
   const [cutShort, setCutShort] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const current = useRef<Recording | null>(null);
   const starting = useRef(false);
   const closed = useRef(false);
@@ -42,6 +43,8 @@ export function useVoiceRecorder() {
     seconds,
     /** The microphone went away: what came before is there, and nothing more is recorded. */
     cutShort,
+    /** It was asked for, and the browser has not given it yet: too late to cancel. */
+    finishing,
     /** Asks for the microphone and starts; throws when the browser or the person says no. */
     async start() {
       // A second press while the browser asks would open the microphone twice.
@@ -83,11 +86,13 @@ export function useVoiceRecorder() {
         return null;
       }
       current.current = null;
+      setFinishing(true);
       if (recording.recorder.state !== "inactive") {
         recording.recorder.stop();
       }
       const blob = await recording.recorded;
       letGo(recording);
+      setFinishing(false);
       setSeconds(null);
       return new File([blob], "voz", { type: blob.type });
     },

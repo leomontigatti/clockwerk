@@ -330,6 +330,23 @@ describe("answering", () => {
     expect(server.toVoiceNote.mock.calls[1]).toEqual(server.toVoiceNote.mock.calls[0]);
   });
 
+  it("lets nobody discard a voice note once it was sent, while the browser hands it over", async () => {
+    await open("ana");
+    server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });
+    press("Grabar un mensaje de voz");
+    await screen.findByText(/Grabando/);
+    const { last } = FakeRecorder;
+    const stop = vi.spyOn(last, "stop").mockImplementation(() => {});
+    press("Enviar el mensaje de voz");
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+    const discard = screen.getByRole("button", { name: "Descartar el mensaje de voz" });
+    expect(discard).toHaveProperty("disabled", true);
+    stop.mockRestore();
+    act(() => last.stop());
+
+    await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
+  });
+
   it("says when the microphone went away, and sends what was recorded before", async () => {
     await open("ana");
     server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });

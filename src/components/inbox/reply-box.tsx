@@ -104,7 +104,7 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
         <VoiceReply
           seconds={recorder.seconds}
           cutShort={recorder.cutShort}
-          isBusy={draft.sending}
+          isBusy={recorder.finishing || draft.sending}
           onDiscard={() => {
             recorder.cancel();
             change(() => ({ voice: null, error: null }));
