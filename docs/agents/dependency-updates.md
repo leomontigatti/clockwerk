@@ -27,7 +27,7 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 - **Validate the whole tree**, since a bump reaches every suite, one command at a time (the build and
   the worker-types check write the same generated file): `pnpm check`,
   `pnpm check:worker-types`, `pnpm test:unit` and `pnpm test:workers` with no paths, `pnpm build`,
-  `pnpm check:dependency-audit`, `pnpm check:fallow` and `pnpm check:dupes`.
+  `pnpm test:smoke`, `pnpm check:dependency-audit`, `pnpm check:fallow` and `pnpm check:dupes`.
 - **A fix is code like any other**, held to [coding-standards.md](coding-standards.md). One that
   edits or deletes a test on `main` needs the owner's label, so in the week's PR it is a reason to
   hold the package back.
