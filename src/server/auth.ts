@@ -91,18 +91,19 @@ export function handleAuthRequest(request: Request, env: WorkerEnv): Promise<Res
 /**
  * Verifies the Better Auth session of a request, from its cookies. A session
  * read past its cookie cache, or renewed, sets new cookies: `forwardCookies`
- * puts them on the response, or the browser keeps the old ones.
+ * puts them on the response, or the browser keeps the old ones. Without it nothing is renewed.
  */
 export function betterAuthSession(
   env: WorkerEnv,
-  forwardCookies: (cookies: string[]) => void = () => {},
+  forwardCookies?: (cookies: string[]) => void,
 ): VerifySession {
   return async (request) => {
     const { headers, response } = await authFor(env).api.getSession({
       headers: request.headers,
+      query: { disableRefresh: forwardCookies === undefined },
       returnHeaders: true,
     });
-    forwardCookies(headers.getSetCookie());
+    forwardCookies?.(headers.getSetCookie());
     return response
       ? { userId: response.user.id, organizationClaim: response.user.organizationId }
       : null;

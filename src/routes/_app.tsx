@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
+import { ReplyDraftsContext, useKeptReplyDrafts } from "#/hooks/use-reply-draft.ts";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
 import { getViewer } from "#/server/account.functions.ts";
 import { getGrimstroke } from "#/server/grimstroke.functions.ts";
@@ -39,6 +40,7 @@ function AppShell() {
   const { viewer } = Route.useRouteContext();
   useSessionGuard(viewer.userId);
   const grimstroke = useLiveGrimstroke(Route.useLoaderData().grimstroke);
+  const replyDrafts = useKeptReplyDrafts();
 
   return (
     <GrimstrokeContext value={grimstroke}>
@@ -46,7 +48,9 @@ function AppShell() {
       <SidebarProvider shortcut={false}>
         <AppSidebar viewer={viewer} />
         <SidebarInset className="min-w-0">
-          <Outlet />
+          <ReplyDraftsContext value={replyDrafts}>
+            <Outlet />
+          </ReplyDraftsContext>
         </SidebarInset>
       </SidebarProvider>
     </GrimstrokeContext>

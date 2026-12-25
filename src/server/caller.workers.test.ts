@@ -107,6 +107,32 @@ describe("the request-to-caller step, with Better Auth", () => {
     });
   });
 
+  it("renews a session only for whoever takes its new cookies to the browser", async () => {
+    const user = await addUser("org-a");
+    const signedIn = appRequest(await signIn(user));
+    const expiry = async () => {
+      const row = await env.AUTH_DB.prepare(
+        "select expires_at as at from session where user_id = ?",
+      )
+        .bind(user.userId)
+        .first<{ at: number }>();
+      return row?.at;
+    };
+    const first = await expiry();
+    vi.useFakeTimers({ now: Date.now() + 2 * 24 * 60 * 60 * 1000, toFake: ["Date"] });
+    try {
+      expect(await verify(signedIn)).toMatchObject({ userId: user.userId });
+      expect(await expiry()).toBe(first);
+
+      const cookies: string[] = [];
+      await betterAuthSession(authEnv, (set) => cookies.push(...set))(signedIn);
+      expect(await expiry()).toBeGreaterThan(first ?? Infinity);
+      expect(cookies.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("refuses a signed-out session once its cookie cache has expired", async () => {
     const user = await addUser("org-a");
     const cookie = await signIn(user);

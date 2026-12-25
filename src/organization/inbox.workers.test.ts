@@ -733,6 +733,26 @@ describe("reading", () => {
 
     expect(await list(at)).toMatchObject([{ unread: 1 }]);
   });
+
+  it("names every unread message of a conversation, though it shows only the last ones", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      says("M0", 500, "del pasado", { history: true }),
+      says("M1", 1000, "una"),
+      says("M2", 2000, "dos"),
+      says("M3", 3000, "tres"),
+    );
+    const { id: conversationId } = await only(at);
+    const read = await at.organization.conversation(staffCaller, { conversationId, limit: 1 });
+    expect(read).toMatchObject({ messages: [{ text: "tres" }] });
+    const messageIds = read.ok ? read.unreadIds : [];
+    expect(messageIds).toHaveLength(3);
+
+    await at.organization.markRead(staffCaller, { conversationId, messageIds });
+    expect(await only(at)).toMatchObject({ unread: 0 });
+  });
 });
 
 describe("the list", () => {
@@ -768,6 +788,32 @@ describe("the list", () => {
     expect(await names("tomas nun")).toEqual(["Tomás Núñez"]);
     expect(await names("0000-56")).toEqual(["Otra Persona"]);
     expect(await names("nadie")).toEqual([]);
+  });
+
+  it("counts the unread and the hidden conversations, and shows only the unread when asked", async () => {
+    const at = await setUpPairedOrganization();
+    await handOver(
+      await at.connect(),
+      chat(),
+      says("M1", 1000, "una"),
+      says("M2", 2000, "dos"),
+      chat("lid:2", { name: "Bruno Ejemplo" }),
+      says("M3", 3000, "del pasado", { chat_id: "lid:2", history: true }),
+      chat("lid:3", { name: "Carla Ejemplo" }),
+      says("M4", 4000, "oculta", { chat_id: "lid:3" }),
+    );
+    const { id: conversationId } = (await list(at))[0]!;
+    await at.organization.setVisibility(staffCaller, { conversationId, visibility: "hidden" });
+
+    const all = await at.organization.conversations(staffCaller, {
+      visibility: ["active", "ignored"],
+      onlyUnread: true,
+      search: "ejemplo",
+    });
+    expect(all).toMatchObject({
+      counts: { unread: 1, hidden: 1 },
+      conversations: [{ name: "Ana Ejemplo", unread: 2 }],
+    });
   });
 
   it("refuses whoever is not a member", async () => {
