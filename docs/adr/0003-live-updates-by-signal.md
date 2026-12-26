@@ -22,6 +22,10 @@ hands the upgrade to the object, which authorizes the member. The object also
 holds grimstroke's WebSocket (ADR-0002): sockets are told apart by tag, and what a
 browser says on its own is ignored.
 
+A connection can die with neither side told. The browser sends grimstroke's `ping` when its
+connection was quiet for 30 seconds, and replaces it when 10 more bring nothing. The object's
+automatic answer covers every socket it holds, and does not wake it.
+
 ## Considered options
 
 - **Sending the messages themselves**: less to read again, but a second place that
