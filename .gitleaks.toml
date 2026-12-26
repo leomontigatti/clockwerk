@@ -66,3 +66,15 @@ regexes = [
   # `postgres://admin:pw@db/app`.
   '''^(?i:postgres|password|pass|passwd|secret|changeme|your[-_]?password|xxx+|\*+|\.\.\.+)$''',
 ]
+
+# --- Allowlists on default rules ----------------------------------------------------
+
+# `generic-api-key` reads `auth` in the name as a secret's. The sign-in database's D1 id
+# names a database in the account, which only the account's own token can reach. Only that
+# id, in that one file, is exempt: a new database id is a one-line change here.
+[[allowlists]]
+description = "The sign-in database's D1 id is not a secret"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^cloudflare\.config\.ts$''']
+regexes = ['''^d96db937-84fb-4ff9-a9c8-a8700e53c03c$''']

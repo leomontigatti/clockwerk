@@ -1,11 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
-/**
- * `AUTH_DB`'s database: `cf d1` names one by its id alone (`pnpm auth:migrate`).
- * A made-up id, which only names the local database: nothing is deployed yet, and
- * the first deploy replaces it with the real one's.
- */
-export const authDatabaseId = "00000000-0000-4000-8000-000000000000";
+/** `AUTH_DB`'s database: `cf d1` names one by its id alone (`pnpm auth:migrate`). */
+export const authDatabaseId = "d96db937-84fb-4ff9-a9c8-a8700e53c03c";
 
 /**
  * The secrets a deployed Worker cannot run without: Better Auth's, which signs its

@@ -39,7 +39,7 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
 ## The first deploy
 
 1. Create the two stores, and put the id the first command prints in `authDatabaseId`
-   (`cloudflare.config.ts`), through a PR. Local databases are named by that id, so afterwards each
+   (`cloudflare.config.ts`) and in `.gitleaks.toml`, which takes it for a key, through a PR. Local databases are named by that id, so afterwards each
    checkout runs `pnpm auth:migrate` again.
 
    ```sh
