@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 const testFilePatterns = [
   /^src\/.*\.test\.tsx?$/,
   /^scripts\/.*\.test\.ts$/,
-  /^tests\/lint\/.*\.test\.ts$/,
+  /^tests\/(lint|evals)\/.*\.test\.ts$/,
   /^tests\/e2e\/.*\.spec\.ts$/,
   /^tests\/e2e\/.*auth\.setup\.ts$/,
 ];

@@ -1,8 +1,8 @@
 # Dependency updates
 
-A weekly T3 Labs workflow moves the npm packages and the tools pinned by hand. Dependabot moves only
+A weekly T3 Labs workflow moves the npm packages. Dependabot moves only
 the action pins (`.github/dependabot.yml`): any other bump can need an edit beside it (an override,
-a checksum, a code fix), which Dependabot cannot write. This file is the run's procedure; the
+a code fix), which Dependabot cannot write. This file is the run's procedure; the
 workflow only orders it, and its agents' briefs point here.
 
 Three kinds of PR come out of a run:
@@ -15,8 +15,16 @@ Three kinds of PR come out of a run:
 
 A **major** here is a higher first number, or, on `0.x`, a higher second one. **Old enough** is
 published at least three days ago, the window `minimumReleaseAge` (`pnpm-workspace.yaml`) sets for
-npm; the run applies it to the hand pins too, and never adds a `minimumReleaseAgeExclude` entry. A
-version too new waits for next week.
+npm; the run never adds a `minimumReleaseAgeExclude` entry. A version too new waits for next week.
+
+## Shared versions
+
+The packages `versions.json` of [leomontigatti/stack](https://github.com/leomontigatti/stack) lists
+are shared with the sibling projects, and so are Node, pnpm, the Vite+ overrides, and the gitleaks,
+actionlint and zizmor CI runs. They move only by a release of stack, never here: `pnpm check:stack`
+fails on a version that differs. The run moves this project to the newest release, and leaves
+releasing stack to its own repository. A shared package that breaks here stays at its old version
+as an exception in `stack.json`, with what breaks and the issue opened for the fix.
 
 ## Every PR of a run
 
@@ -25,9 +33,9 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 - **Start from `origin/main`**: `git fetch origin && git merge --ff-only origin/main`, then
   `pnpm install --frozen-lockfile`. The worktree T3 makes can start a commit behind.
 - **Validate the whole tree**, since a bump reaches every suite, one command at a time (the build and
-  the worker-types check write the same generated file): `pnpm check`,
+  the worker-types check write the same generated file): `pnpm check:stack`, `pnpm check`,
   `pnpm check:worker-types`, `pnpm test:unit` and `pnpm test:workers` with no paths, `pnpm build`,
-  `pnpm test:smoke`, `pnpm check:dependency-audit`, `pnpm check:fallow` and `pnpm check:dupes`.
+  `pnpm test:e2e`, `pnpm check:dependency-audit`, `pnpm check:fallow` and `pnpm check:dupes`.
 - **A fix is code like any other**, held to [coding-standards.md](coding-standards.md). One that
   edits or deletes a test on `main` needs the owner's label, so in the week's PR it is a reason to
   hold the package back.
@@ -36,26 +44,28 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 ## The week's PR
 
-1. **Update within each range**: `pnpm update`. It moves the caret ranges and the transitive
-   dependencies, and never crosses a major.
-2. **Move the exact pins**, which `pnpm update` leaves alone: each dependency `package.json` pins to
-   an exact version, except UI SDK and any package in `update.ignoreDeps`. Name the range that stays
+1. **Move to the newest release of stack**, when it is newer than the one the workflows pin:
+   `gh release list -R leomontigatti/stack` lists them, then `pnpm stack:sync --to <release>` and
+   `pnpm install`.
+2. **Retry each exception** in `stack.json`: remove it, sync, and run what its reason says broke.
+   One that still breaks goes back.
+3. **Update the rest within each range**: `pnpm update`. It moves this project's own caret ranges and
+   the transitive dependencies, and never crosses a major. The shared packages are exact, so it
+   leaves them.
+4. **Move this project's own exact pins**: each dependency `package.json` pins to an exact version,
+   except the shared ones, UI SDK and any package in `update.ignoreDeps`. Name the range that stays
    inside the major, `<package>@<major>`, or `<package>@0.<minor>` on `0.x`:
    `pnpm update <package>@<range>` resolves the newest version old enough,
    `pnpm list --depth 0 --json` prints it, and `pnpm add -E <package>@<version>` (`-D` for a dev
    dependency) writes it back exact.
-3. **Move the Vite+ overrides with `vite-plus`.** When step 1 moved it, set `vite@*` in `overrides`
-   (`pnpm-workspace.yaml`) to the alias `pnpm view vite-plus@<version> dependencies.vite` prints and
-   `vitest@*` to the version `pnpm exec vp toolchain vitest` prints, then `pnpm install`.
-4. **Regenerate the runtime types** with `pnpm types:generate` when `cf` or a `@cloudflare/*`
+5. **Regenerate the runtime types** with `pnpm types:generate` when `cf` or a `@cloudflare/*`
    package moved: they follow the workerd those bring.
-5. **Leave new skill grants denied.** When `pnpm permissions list` shows a package asking to provide
+6. **Leave new skill grants denied.** When `pnpm permissions list` shows a package asking to provide
    skills that `permissions` in `pnpm-workspace.yaml` does not name, add a `skills: false` entry for
    it and name it in the PR.
-6. **Move the hand pins** (§ Hand pins) to the newest release of the same major that is old enough.
 7. **Validate. Fix what breaks, or hold the package back**: return it to its old version and add it
    to `update.ignoreDeps`, which `pnpm update` skips, under a comment naming what breaks and the
-   issue opened for the fix. A hand pin that breaks stays at its old version, named in the PR.
+   issue opened for the fix.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
    package already on `main`. For each one still open, name the package, its path
@@ -64,21 +74,21 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
    for it is the owner's.
 9. **List what waits outside this PR.**
    - **Majors**: in `pnpm outdated --format json`, each package whose `latest` is a major above
-     `current`, and each hand pin with a newer major. One that no open issue tracks gets an issue
+     `current`. A shared one is stack's to move: leave it out. Any other that no open issue tracks gets an issue
      ([issue-tracker.md](issue-tracker.md)) titled `Update <package> to <version>`, linking its
      release notes. Leave out UI SDK, and a package in `update.ignoreDeps`, which has its own issue.
    - **UI SDK**: the newest version old enough that both packages have, by
      `pnpm view @ui-sdk/react time --json` and the same for `@ui-sdk/core`. It waits when it is
      newer than the pinned one and no open PR moves UI SDK; name an open one in the result.
 10. **Open the PR** titled `build(deps): update the dependencies for the week of <date>`, or none
-    when nothing moved. Above `## Review`, list the packages and hand pins that moved (from, to),
+    when nothing moved. Above `## Review`, list the packages that moved (from, to), the release of stack,
     what was held back, the skill grants denied, the audit's findings, and the majors waiting with
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
 11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of the
     exception in the root `AGENTS.md`. `main` has no branch protection, so GitHub refuses nothing:
-    before merging, read on the PR's head commit that `checks`, `actions-gate`, `pr-title`,
-    `test-edits` and `review-record`, and any other job a workflow in `.github/workflows/` runs on
+    before merging, read on the PR's head commit that `ci / checks`, `ci / e2e`,
+    `ci / actions-gate`, `pr-title / pr-title`, `test-edits / test-edits` and `review-record`, and any other job a workflow in `.github/workflows/` runs on
     pull requests, each reported and passed. One not reported yet is still pending. In the workflow
     this step is `babysit`'s, not `update`'s.
 
@@ -110,7 +120,7 @@ links an open PR is skipped.
 
 1. Branch from `origin/main`, and `pnpm add` the newest version of the new major old enough, with
    `-D` for a dev dependency and `-E` for an exact pin. When none is old enough, skip it until next
-   week. Steps 3 to 5 of the week's PR apply here too.
+   week. Steps 5 and 6 of the week's PR apply here too.
 2. Read every release's notes between the two versions against this repository. For each breaking
    change, find where the repository uses what changed, and fix it.
 3. Validate. When the package reaches the screen, drive the flows in
@@ -120,22 +130,6 @@ links an open PR is skipped.
    (`file:line`, and the fix) or that it does not. The body ends with `Closes #N`. When the tree
    cannot pass, open no PR: comment on the issue with what breaks and where.
 5. Babysit it to ready, and leave the merge to the owner.
-
-## Hand pins
-
-No package manager moves these. A new major of one gets an issue and no PR: a person bumps it.
-
-- **gitleaks, actionlint**: the version and its checksum in `.github/workflows/ci.yml`, together.
-  `gh release list -R gitleaks/gitleaks --exclude-drafts --exclude-pre-releases` gives the releases
-  and their dates, and the same for `rhysd/actionlint`. The checksum is the line for the asset
-  `ci.yml` downloads (`linux_x64` for gitleaks, `linux_amd64` for actionlint) in the release's
-  `*_checksums.txt`.
-- **zizmor**: `zizmor==<version>` in `ci.yml`. `https://pypi.org/pypi/zizmor/json` gives each
-  release's `upload_time`; its keys are not in version order.
-- **Node**: `.nvmrc`, and the same version in `engines.node` (`package.json`), which keeps its
-  caret. `https://nodejs.org/dist/index.json` gives the releases and their dates.
-- **pnpm**: `packageManager` in `package.json`, then `pnpm install`. `pnpm view pnpm time --json`
-  gives the releases and their dates.
 
 ## The workflow
 

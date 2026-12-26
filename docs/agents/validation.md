@@ -24,17 +24,17 @@ Run Vitest through the `pnpm test:*` scripts, never `vp test`: they queue on one
 ```sh
 pnpm typecheck
 pnpm test:unit <path>       # or `pnpm test:workers <path>`
-pnpm test:smoke             # after a change to sign-in, the app shell or `/whatsapp`; CI always runs it
+pnpm test:e2e               # after a change to sign-in, the app shell or `/whatsapp`; CI always runs it
 ```
 
 - `*.workers.test.ts` runs in workerd, each file on SQLite storage of its own.
 - Every other test runs in Node; one that renders a screen opens with `// @vitest-environment jsdom`
   and imports `src/test-support/jsdom.ts` first. `tests/lint/` tests the repository's own lint rules
   (`scripts/oxlint-object-plugin.mjs`) through `vp lint`.
-- `pnpm test:smoke` (`tests/smoke/`, `playwright.config.ts`) is the one test in a browser: it signs in
-  and pairs the fake grimstroke, on a dev server and local data of its own, in the installed Google
-  Chrome. Any uncaught or console error fails it. It stays one path: a screen's states and copy have
-  cheaper tests. A failure leaves a trace in `.cloudflare/smoke-results/`.
+- `pnpm test:e2e` (`tests/e2e/`, `playwright.config.ts`) is the one test in a browser: it signs in
+  and pairs the fake grimstroke, on a dev server and local data of its own, in the
+  headless Chromium this version of Playwright pins, which it installs when missing. Any uncaught or console error fails it. It stays one path: a screen's states and copy have
+  cheaper tests. A failure leaves a trace in `test-results/e2e/`.
 
 ## Hooks inside the session
 
