@@ -82,7 +82,13 @@ export const partsOf = (quote: Quote) =>
     .join(", ") || "Sin repuestos";
 
 /** A button that shows only an icon: its tooltip says what it does. */
-export const IconButton = (props: { icon: LucideIcon; label: string; onClick: () => void }) => (
+export const IconButton = (props: {
+  icon: LucideIcon;
+  label: string;
+  /** When the label, for a screen reader, says more than the eye needs. */
+  tooltip?: string;
+  onClick: () => void;
+}) => (
   <Tooltip>
     <TooltipTrigger
       render={
@@ -91,7 +97,7 @@ export const IconButton = (props: { icon: LucideIcon; label: string; onClick: ()
     >
       <props.icon aria-hidden />
     </TooltipTrigger>
-    <TooltipContent>{props.label}</TooltipContent>
+    <TooltipContent>{props.tooltip ?? props.label}</TooltipContent>
   </Tooltip>
 );
 
@@ -152,7 +158,7 @@ const Warning = ({ children }: { children: ReactNode }) => (
 
 const ivaConditions = ["Responsable inscripto", "Monotributista", "Exento", "Consumidor final"];
 
-/** A customer's fields, new or not. The invoicing ones wait behind a button until there are any. */
+/** A customer's fields, new or not.  */
 export function CustomerForm(props: {
   start?: Partial<Customer>;
   columns?: boolean;
@@ -163,7 +169,6 @@ export function CustomerForm(props: {
 }) {
   const { customers } = useWorld();
   const [customer, setCustomer] = useState({ ...noCustomer, ...props.start });
-  const [invoicing, setInvoicing] = useState(customer.taxId !== "" || customer.legalName !== "");
   const set = (key: keyof Customer) => (value: string) =>
     setCustomer({ ...customer, [key]: value });
   const same = (key: "phone" | "taxId", keyOf: (text: string) => string) =>
@@ -181,7 +186,6 @@ export function CustomerForm(props: {
       <div className={grid}>
         <TextField required label="Nombre" value={customer.name} onChange={set("name")} />
         <TextField
-          required
           label="Teléfono"
           value={customer.phone}
           onChange={set("phone")}
@@ -189,54 +193,46 @@ export function CustomerForm(props: {
         />
         <TextField label="Email" value={customer.email} onChange={set("email")} />
         <TextField
-          label="Dirección de entrega"
+          label="Domicilio de entrega"
           value={customer.deliveryAddress}
           onChange={set("deliveryAddress")}
         />
+        <TextField label="Razón social" value={customer.legalName} onChange={set("legalName")} />
+        <TextField
+          label="CUIT o DNI"
+          value={customer.taxId}
+          onChange={set("taxId")}
+          hint={sameTaxId && <Warning>{sameTaxId.name} tiene el mismo número.</Warning>}
+        />
+        <Field>
+          <FieldLabel>
+            Condición de IVA
+            <span className="text-muted-foreground font-normal">(opcional)</span>
+          </FieldLabel>
+          <Select
+            value={customer.ivaCondition}
+            onValueChange={(value) => set("ivaCondition")(value ?? "")}
+            items={ivaConditions.map((value) => ({ value, label: value }))}
+          >
+            <SelectTrigger className="w-full" />
+            <SelectContent>
+              {ivaConditions.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <TextField
+          label="Domicilio fiscal"
+          value={customer.fiscalAddress}
+          onChange={set("fiscalAddress")}
+        />
       </div>
-      {invoicing ? (
-        <div className={grid}>
-          <TextField label="Razón social" value={customer.legalName} onChange={set("legalName")} />
-          <TextField
-            label="CUIT o DNI"
-            value={customer.taxId}
-            onChange={set("taxId")}
-            hint={sameTaxId && <Warning>{sameTaxId.name} tiene el mismo número.</Warning>}
-          />
-          <Field>
-            <FieldLabel>
-              Condición de IVA
-              <span className="text-muted-foreground font-normal">(opcional)</span>
-            </FieldLabel>
-            <Select
-              value={customer.ivaCondition}
-              onValueChange={(value) => set("ivaCondition")(value ?? "")}
-              items={ivaConditions.map((value) => ({ value, label: value }))}
-            >
-              <SelectTrigger className="w-full" />
-              <SelectContent>
-                {ivaConditions.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <TextField
-            label="Domicilio fiscal"
-            value={customer.fiscalAddress}
-            onChange={set("fiscalAddress")}
-          />
-        </div>
-      ) : (
-        <Button variant="outline" className="self-start" onClick={() => setInvoicing(true)}>
-          <PlusIcon aria-hidden /> Datos para facturar
-        </Button>
-      )}
       <FormEnd
         dialog={props.dialog}
-        canSave={customer.name.trim() !== "" && customer.phone.trim() !== ""}
+        canSave={customer.name.trim() !== ""}
         onCancel={props.onCancel}
         onSave={() => props.onSaved(saveCustomer(customer))}
       />

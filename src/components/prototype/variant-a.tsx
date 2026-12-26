@@ -5,6 +5,7 @@ import {
   CalendarClockIcon,
   CalendarIcon,
   CarIcon,
+  CircleAlertIcon,
   EllipsisIcon,
   FingerprintIcon,
   GaugeIcon,
@@ -39,12 +40,14 @@ import { PageHeader } from "#/components/page-header.tsx";
 import {
   chatOf,
   chatOwner,
+  customerLacks,
   customerOf,
   linkChat,
   linkVehicle,
   newQuote,
   saveQuote,
   useWorld,
+  vehicleLacks,
   whyNotSent,
 } from "#/components/prototype/data.ts";
 import type { Customer, Quote, Vehicle } from "#/components/prototype/data.ts";
@@ -67,6 +70,9 @@ import {
   totalOf,
   useWhom,
 } from "#/components/prototype/parts.tsx";
+import { QuoteWizard } from "#/components/prototype/quote-wizard.tsx";
+import type { QuoteStart } from "#/components/prototype/quote-wizard.tsx";
+import { RecordCombobox } from "#/components/prototype/record-combobox.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import {
   AlertDialog,
@@ -77,25 +83,16 @@ import {
   AlertDialogHeader,
   AlertDialogTrigger,
 } from "#/components/ui/alert-dialog.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardAction, CardContent, CardHeader } from "#/components/ui/card.tsx";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-} from "#/components/ui/command.tsx";
 import {
   DataList,
   DataListItem,
   DataListItemLabel,
   DataListItemValue,
 } from "#/components/ui/data-list.tsx";
-import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -114,7 +111,6 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { quoteTotal } from "#/lib/quotes.ts";
-import { searcher } from "#/lib/search-text.ts";
 
 // PROTOTYPE, variant A: every record has a page of its own, reached from the menu, with mirana's
 // lists and record pages. Forms open in a dialog; a quote's lines, which are a list, do not.
@@ -129,13 +125,11 @@ const words = {
     create: "Nuevo cliente",
     edit: "Editar cliente",
     link: "Vincular un cliente",
-    search: "Buscar por nombre o teléfono",
   },
   vehicle: {
     create: "Nuevo vehículo",
     edit: "Editar vehículo",
     link: "Vincular un vehículo",
-    search: "Buscar por marca, modelo o patente",
   },
 };
 
@@ -176,86 +170,68 @@ function RecordDialog(
   );
 }
 
-/** Finds a record, or creates it in the same dialog. */
-function PickDialog(
-  props: Shown & {
-    kind: Kind;
-    title?: string;
-    except?: string[];
-    /** What a new customer starts with. */
-    start?: Partial<Customer>;
-    onPick: (id: string) => void;
-  },
-) {
-  const { kind, open, onOpenChange } = props;
-  const { customers, vehicles } = useWorld();
-  const [query, setQuery] = useState("");
+interface Picking {
+  kind: Kind;
+  except?: string[];
+  /** What a new customer starts with. */
+  start?: Partial<Customer>;
+  onPick: (id: string) => void;
+}
+
+/** Links a record: finds it, or creates it in the same dialog. */
+const PickDialog = ({ open, onOpenChange, ...picking }: Shown & Picking) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent size="xl">
+      <Pick {...picking} onClose={() => onOpenChange(false)} />
+    </DialogContent>
+  </Dialog>
+);
+
+function Pick(props: Picking & { onClose: () => void }) {
+  const { kind } = props;
+  const [picked, setPicked] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const change = (next: boolean) => {
-    onOpenChange(next);
-    if (next) {
-      setQuery("");
-      setCreating(false);
-    }
-  };
   const pick = (id: string) => {
-    change(false);
+    props.onClose();
     props.onPick(id);
   };
-  const holds = searcher(query);
-  const options =
-    kind === "customer"
-      ? customers.map(({ id, name, phone }) => ({ id, name, note: phone }))
-      : vehicles.map((one) => ({ id: one.id, name: nameOf(one), note: one.licencePlate }));
-  const form = {
-    columns: true,
-    dialog: true,
-    onSaved: pick,
-    onCancel: () => setCreating(false),
-  };
-  const Icon = kind === "customer" ? UsersIcon : CarIcon;
-  return (
-    <Dialog open={open} onOpenChange={change}>
-      <DialogContent size={creating ? "xl" : "md"}>
-        <DialogHeader title={creating ? words[kind].create : (props.title ?? words[kind].link)} />
-        {creating && kind === "customer" && <CustomerForm start={props.start} {...form} />}
-        {creating && kind === "vehicle" && <VehicleForm {...form} />}
-        {!creating && (
-          <Command
-            label={words[kind].search}
-            shouldFilter={false}
-            query={query}
-            onQueryChange={(next) => setQuery(next)}
-            className="p-0"
-          >
-            <CommandInput placeholder={words[kind].search} />
-            <CommandList>
-              <CommandEmpty>Sin resultados.</CommandEmpty>
-              <CommandGroup>
-                {options
-                  .filter(
-                    ({ id, name, note }) =>
-                      !props.except?.includes(id) &&
-                      holds({ texts: [name, note], numbers: [note] }),
-                  )
-                  .map(({ id, name, note }) => (
-                    <CommandItem key={id} value={id} onSelect={() => pick(id)}>
-                      <Icon aria-hidden /> {name}
-                      <CommandShortcut className="tracking-normal">{note}</CommandShortcut>
-                    </CommandItem>
-                  ))}
-              </CommandGroup>
-              <CommandSeparator />
-              <CommandGroup>
-                <CommandItem value="nuevo" onSelect={() => setCreating(true)}>
-                  <PlusIcon aria-hidden /> {words[kind].create}
-                </CommandItem>
-              </CommandGroup>
-            </CommandList>
-          </Command>
+  if (creating) {
+    const form = {
+      columns: true,
+      dialog: true,
+      onSaved: pick,
+      onCancel: () => setCreating(false),
+    };
+    return (
+      <>
+        <DialogHeader title={words[kind].create} />
+        {kind === "customer" ? (
+          <CustomerForm start={props.start} {...form} />
+        ) : (
+          <VehicleForm {...form} />
         )}
-      </DialogContent>
-    </Dialog>
+      </>
+    );
+  }
+  return (
+    <>
+      <DialogHeader title={words[kind].link} />
+      <RecordCombobox
+        kind={kind}
+        value={picked}
+        except={props.except}
+        onPick={setPicked}
+        onCreate={() => setCreating(true)}
+      />
+      <DialogFooter>
+        <Button variant="outline" onClick={props.onClose}>
+          Cancelar
+        </Button>
+        <Button disabled={picked === null} onClick={() => picked !== null && pick(picked)}>
+          Vincular
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -319,6 +295,12 @@ const yesNo = [
 const withOrWithout = (what: string) =>
   yesNo.map(({ value, label }) => ({ value, label: `${label} ${what}` }));
 
+/** Its options in the list, by whether something is missing. */
+const completeness = [
+  { value: "incomplete", label: "Incompleto" },
+  { value: "complete", label: "Completo" },
+];
+
 type CustomerRow = Customer & { vehicles: string; hasChat: boolean };
 
 const customerColumns: Column<CustomerRow>[] = [
@@ -332,18 +314,31 @@ const customerColumns: Column<CustomerRow>[] = [
       </RowLink>
     ),
   },
-  { id: "phone", header: "Teléfono", cell: ({ phone }) => phone },
+  { id: "phone", header: "Teléfono", cell: ({ phone }) => orMissing(phone, "Sin teléfono") },
   { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orMissing(taxId, "Sin CUIT o DNI") },
   {
     id: "vehicles",
     header: "Vehículos",
     cell: ({ vehicles }) => orMissing(vehicles, "Sin vehículos"),
   },
+  {
+    id: "status",
+    header: "Estado",
+    sortBy: (customer) => (customerLacks(customer) ? 0 : 1),
+    cell: (customer) => <CompletenessBadge lacks={customerLacks(customer)} />,
+  },
 ];
 
 const ivaOptions = ["Responsable inscripto", "Monotributista", "Exento", "Consumidor final"];
 
 const customerFilters: Filter<CustomerRow>[] = [
+  {
+    id: "status",
+    label: "Estado",
+    icon: CircleAlertIcon,
+    options: completeness,
+    holds: (customer, value) => (customerLacks(customer) !== "") === (value === "incomplete"),
+  },
   {
     id: "vehicle",
     label: "Vehículo",
@@ -423,6 +418,12 @@ const vehicleColumns: Column<VehicleRow>[] = [
     cell: ({ licencePlate }) => orMissing(licencePlate, "Sin patente"),
   },
   { id: "owners", header: "Clientes", cell: ({ owners }) => orMissing(owners, "Sin clientes") },
+  {
+    id: "status",
+    header: "Estado",
+    sortBy: (one) => (vehicleLacks(one) ? 0 : 1),
+    cell: (one) => <CompletenessBadge lacks={vehicleLacks(one)} />,
+  },
 ];
 
 export function VehiclesA() {
@@ -454,6 +455,13 @@ export function VehiclesA() {
           }),
         }}
         filters={[
+          {
+            id: "status",
+            label: "Estado",
+            icon: CircleAlertIcon,
+            options: completeness,
+            holds: (one, value) => (vehicleLacks(one) !== "") === (value === "incomplete"),
+          },
           {
             id: "brand",
             label: "Marca",
@@ -575,7 +583,7 @@ export function QuotesA() {
   const rows = from.quotes.map((quote) => quoteRow(from, quote));
   const customers = [...new Set(rows.map(({ customer }) => customer))].toSorted();
   return (
-    <ListPage title="Presupuestos" action={<NewQuoteFor />}>
+    <ListPage title="Presupuestos" action={<NewQuoteButton />}>
       <DataTable
         icon={FileTextIcon}
         rows={rows}
@@ -623,22 +631,32 @@ function useNewQuote() {
     void navigate({ to: "/presupuestos/$id", params: { id: newQuote(from) } });
 }
 
-/** From the list a quote starts by whom it is for; its lines are written on its page. */
-function NewQuoteFor() {
-  const start = useNewQuote();
-  const picking = useDialog();
+/** Asks whom it is for and which vehicle, but for what `from` already says. */
+function NewQuoteButton({ from = {} }: { from?: QuoteStart }) {
+  const asking = useDialog();
   return (
     <>
-      <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={picking.show} />
-      <PickDialog
-        kind="customer"
-        title="¿Para quién es el presupuesto?"
-        {...picking.shown}
-        onPick={(customerId) => start({ customerId })}
-      />
+      <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={asking.show} />
+      <QuoteWizard from={from} {...asking.shown} />
     </>
   );
 }
+
+const CompletenessBadge = ({ lacks }: { lacks: string }) => (
+  <Badge variant={lacks ? "warning" : "secondary"}>{lacks ? "Incompleto" : "Completo"}</Badge>
+);
+
+/** Says what an incomplete record needs, above its page. */
+const IncompleteAlert = ({ what, lacks }: { what: string; lacks: string }) =>
+  lacks && (
+    <Alert variant="warning">
+      <TriangleAlertIcon aria-hidden />
+      <AlertTitle>{what} incompleto</AlertTitle>
+      <AlertDescription>
+        {lacks.includes(" y ") ? "Faltan" : "Falta"} {lacks}.
+      </AlertDescription>
+    </Alert>
+  );
 
 // The record pages
 
@@ -747,7 +765,7 @@ const LinkedItem = (props: {
     </ItemContent>
     {props.unlink && (
       <ItemActions>
-        <IconButton icon={UnlinkIcon} {...props.unlink} />
+        <IconButton icon={UnlinkIcon} tooltip="Desvincular" {...props.unlink} />
       </ItemActions>
     )}
   </Item>
@@ -783,7 +801,6 @@ function QuoteItems({ quotes }: { quotes: Quote[] }) {
 
 export function CustomerA({ id }: { id: string }) {
   const from = useWorld();
-  const startQuote = useNewQuote();
   const editing = useDialog();
   const linking = useDialog();
   const customer = from.customers.find((one) => one.id === id);
@@ -796,6 +813,8 @@ export function CustomerA({ id }: { id: string }) {
     <RecordPage
       title={customer.name}
       parent={{ label: "Clientes", to: "/clientes" }}
+      status={customerLacks(customer) && <CompletenessBadge lacks={customerLacks(customer)} />}
+      alert={<IncompleteAlert what="Cliente" lacks={customerLacks(customer)} />}
       actions={
         <>
           {chats.length > 0 && (
@@ -808,11 +827,7 @@ export function CustomerA({ id }: { id: string }) {
               ))}
             </ActionsMenu>
           )}
-          <HeaderButton
-            icon={PlusIcon}
-            label="Nuevo presupuesto"
-            onClick={() => startQuote({ customerId: id })}
-          />
+          <NewQuoteButton from={{ customerId: id }} />
         </>
       }
       side={
@@ -820,12 +835,17 @@ export function CustomerA({ id }: { id: string }) {
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Data
               facts={[
-                { icon: PhoneIcon, label: "Teléfono", value: customer.phone },
+                {
+                  icon: PhoneIcon,
+                  label: "Teléfono",
+                  missing: "Sin teléfono",
+                  value: customer.phone,
+                },
                 { icon: MailIcon, label: "Email", missing: "Sin email", value: customer.email },
                 {
                   icon: TruckIcon,
-                  label: "Dirección de entrega",
-                  missing: "Sin dirección de entrega",
+                  label: "Domicilio de entrega",
+                  missing: "Sin domicilio de entrega",
                   value: customer.deliveryAddress,
                 },
                 {
@@ -904,10 +924,8 @@ export function CustomerA({ id }: { id: string }) {
 
 export function VehicleA({ id }: { id: string }) {
   const { vehicles, customers, quotes } = useWorld();
-  const startQuote = useNewQuote();
   const editing = useDialog();
   const linking = useDialog();
-  const quoting = useDialog();
   const vehicle = vehicles.find((one) => one.id === id);
   if (!vehicle) {
     return <Missing title="Vehículos">No encontramos este vehículo.</Missing>;
@@ -918,15 +936,11 @@ export function VehicleA({ id }: { id: string }) {
     <RecordPage
       title={nameOf(vehicle)}
       parent={{ label: "Vehículos", to: "/vehiculos" }}
+      status={vehicleLacks(vehicle) && <CompletenessBadge lacks={vehicleLacks(vehicle)} />}
+      alert={<IncompleteAlert what="Vehículo" lacks={vehicleLacks(vehicle)} />}
       actions={
-        <HeaderButton
-          icon={PlusIcon}
-          label="Nuevo presupuesto"
-          onClick={() =>
-            owners.length === 1 && onlyOwner
-              ? startQuote({ vehicleId: id, customerId: onlyOwner.id })
-              : quoting.show()
-          }
+        <NewQuoteButton
+          from={{ vehicleId: id, customerId: owners.length === 1 ? onlyOwner?.id : null }}
         />
       }
       side={
@@ -934,6 +948,9 @@ export function VehicleA({ id }: { id: string }) {
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Data
               facts={[
+                { icon: TagIcon, label: "Marca", value: vehicle.brand },
+                { icon: CarIcon, label: "Modelo", value: vehicle.model },
+                { icon: CalendarIcon, label: "Año", missing: "Sin año", value: vehicle.year },
                 {
                   icon: GaugeIcon,
                   label: "Motor o versión",
@@ -990,12 +1007,6 @@ export function VehicleA({ id }: { id: string }) {
             except={vehicle.customers}
             {...linking.shown}
             onPick={(customerId) => linkVehicle(id, customerId, true)}
-          />
-          <PickDialog
-            kind="customer"
-            title="¿Para quién es el presupuesto?"
-            {...quoting.shown}
-            onPick={(customerId) => startQuote({ vehicleId: id, customerId })}
           />
         </>
       }
@@ -1169,7 +1180,7 @@ function Answer({ quote }: { quote: Quote }) {
 /** Who it is with, in short, and the way to each page. */
 function Summary({ chat }: { chat: string }) {
   const from = useWorld();
-  const startQuote = useNewQuote();
+  const quoting = useDialog();
   const linking = useDialog();
   const customer = from.customers.find(({ id }) => id === chatOwner(from, chat));
   const vehicles = from.vehicles.filter((one) => customer && one.customers.includes(customer.id));
@@ -1216,15 +1227,11 @@ function Summary({ chat }: { chat: string }) {
       )}
       <SummaryPart title="Presupuestos">
         {quotes.length > 0 && <QuoteItems quotes={quotes} />}
-        <Button
-          size="sm"
-          variant="outline"
-          className="self-start"
-          onClick={() => startQuote({ chat })}
-        >
+        <Button size="sm" variant="outline" className="self-start" onClick={quoting.show}>
           <PlusIcon aria-hidden /> Nuevo presupuesto
         </Button>
       </SummaryPart>
+      <QuoteWizard from={{ chat }} {...quoting.shown} />
       <PickDialog
         kind="customer"
         start={{ name: chat, phone: "+54 9 11 0000-0101" }}

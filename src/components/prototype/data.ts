@@ -107,6 +107,7 @@ const seed: World = {
       taxId: "20-00000003-9",
       ivaCondition: "Monotributista",
     },
+    { ...noCustomer, id: "nora", name: "Nora Ejemplo", deliveryAddress: "Avenida Inventada 456" },
   ],
   vehicles: [
     {
@@ -315,3 +316,15 @@ export function whyNotSent(from: World, quote: Quote) {
   }
   return quoteTotal(quote.lines) === null ? "Falta un precio." : null;
 }
+
+const listed = new Intl.ListFormat("es");
+
+/** What a customer still needs, in words; empty once complete. */
+export const customerLacks = ({ phone, deliveryAddress }: Customer) =>
+  listed.format([
+    ...(phone.trim() === "" ? ["el teléfono"] : []),
+    ...(deliveryAddress.trim() === "" ? ["el domicilio de entrega"] : []),
+  ]);
+
+/** What a vehicle still needs, in words; empty once complete. */
+export const vehicleLacks = ({ vin }: Vehicle) => (vin.trim() === "" ? "el VIN o chasis" : "");
