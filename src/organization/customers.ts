@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { ivaConditions } from "#/lib/customers.ts";
-import { phoneKey } from "#/lib/phones.ts";
+import { digitsOf, phoneKey } from "#/lib/phones.ts";
 import { searcher } from "#/lib/search-text.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
@@ -152,8 +152,6 @@ const similarSchema = z.object({
 });
 
 export type SimilarCustomersInput = z.input<typeof similarSchema>;
-
-const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
 
 /** The customers who already have this phone or tax id, however each was written. */
 export function similarCustomers(database: Database, input: SimilarCustomersInput) {

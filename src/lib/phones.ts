@@ -1,12 +1,14 @@
 // The ways one phone is written in Argentina: with or without the country's 54 and its
 // mobile 9, the area code's 0 and the local 15.
 
+export const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
+
 /**
  * What two spellings of a phone share: an Argentine one's area code and number, 10 digits,
  * or all the digits of any other.
  */
 export function phoneKey(phone: string) {
-  const digits = phone.replaceAll(/\D/g, "").replace(/^00/, "");
+  const digits = digitsOf(phone).replace(/^00/, "");
   const national = digits
     .replace(/^549?(?=0?\d{10,12}$)/, "")
     .replace(/^0/, "")

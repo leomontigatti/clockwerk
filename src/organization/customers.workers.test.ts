@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  addCustomer,
   bringChat,
   setUpPairedOrganization,
   setUpTestOrganization,
@@ -11,17 +12,6 @@ type Organization = Awaited<ReturnType<typeof setUpTestOrganization>>;
 
 const ana = { name: "Ana Ejemplo", phone: "11 0000-0101" };
 const corsa = { brand: "Chevrolet", model: "Corsa" };
-
-async function addCustomer(
-  organization: Organization,
-  input: Parameters<Organization["createCustomer"]>[1] = ana,
-) {
-  const created = await organization.createCustomer(staffCaller, input);
-  if (!created.ok) {
-    throw new Error(created.reason);
-  }
-  return created.customerId;
-}
 
 async function addVehicle(
   organization: Organization,
@@ -71,6 +61,7 @@ describe("customers", () => {
     };
     expect(await found("prueba RAMON")).toEqual(["Ramón Prueba"]);
     expect(await found("00000101")).toEqual(["Ramón Prueba"]);
+    expect(await found("011 15 0000-0202")).toEqual(["Zoe Ejemplo"]);
     expect(await found("20000000019")).toEqual(["Ramón Prueba"]);
     expect(await found("ramon ejemplo")).toEqual([]);
     expect(await found("")).toEqual(["Ramón Prueba", "Zoe Ejemplo"]);
@@ -100,7 +91,7 @@ describe("customers", () => {
 describe("a customer's vehicles", () => {
   it("links from either side, and unlinking deletes neither", async () => {
     const organization = await setUpTestOrganization();
-    const customerId = await addCustomer(organization);
+    const customerId = await addCustomer(organization, ana);
     const vehicleId = await addVehicle(organization, { ...corsa, customerId });
     const otherId = await addCustomer(organization, { ...ana, name: "Beto Ejemplo", vehicleId });
 
@@ -146,8 +137,8 @@ describe("a customer's vehicles", () => {
 
   it("finds a vehicle by its plate, its year or its customer", async () => {
     const organization = await setUpTestOrganization();
-    const customerId = await addCustomer(organization);
-    await addVehicle(organization, { ...corsa, year: 2008, licencePlate: "aaa000", customerId });
+    const customerId = await addCustomer(organization, ana);
+    await addVehicle(organization, { ...corsa, year: 2008, licencePlate: "aaa 000", customerId });
     await addVehicle(organization, { brand: "Ford", model: "Ka" });
 
     for (const search of ["AAA000", "corsa 2008", "ana corsa"]) {

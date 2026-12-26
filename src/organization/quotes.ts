@@ -156,6 +156,8 @@ const sendSchema = z.object({
   quoteId: z.string(),
   /** Where it goes: one of the conversations `readQuote` offers. */
   conversationId: z.string().nullable(),
+  /** The `updatedAt` of the draft the member read: one changed since is not what they mean to send. */
+  updatedAt: z.number(),
 });
 
 export type SendQuoteInput = z.input<typeof sendSchema>;
@@ -175,6 +177,9 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
     if (found.quote.status !== "draft") {
       return { ok: false, reason: "alreadySent" } as const;
     }
+    if (found.quote.updatedAt !== parsed.data.updatedAt) {
+      return { ok: false, reason: "changed" } as const;
+    }
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
     const destinations = destinationsOf(tx, found.quote);
     const unready = unreadyReason(destinations, lines);
@@ -189,7 +194,6 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
     const sentAt = Date.now();
     const messageId = addToQueue(tx, acting, {
       conversationId: to.id,
-      replyId: quoteId,
       kind: "text",
       text: quoteText({ number, validDays, vehicle: found.vehicle, lines, sentAt }),
     });
@@ -197,7 +201,7 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
       .set({ conversationId: to.id, messageId, sentAt })
       .where(eq(quote.id, quoteId))
       .run();
-    move(tx, quoteId, "sent");
+    setStatus(tx, quoteId, "sent");
     return { ok: true } as const;
   });
 }
@@ -221,13 +225,13 @@ export function answerQuote(database: Database, input: QuoteAnswerInput) {
     if (now === undefined || now === "draft") {
       return { ok: false, reason: now === undefined ? "notFound" : "notSent" } as const;
     }
-    move(tx, quoteId, status);
+    setStatus(tx, quoteId, status);
     return { ok: true } as const;
   });
 }
 
 /** The one place a quote's status changes, where its lead moves with it once there are leads (#5). */
-function move(writer: Writer, quoteId: string, status: QuoteStatus) {
+function setStatus(writer: Writer, quoteId: string, status: QuoteStatus) {
   writer.update(quote).set({ status }).where(eq(quote.id, quoteId)).run();
 }
 
@@ -322,7 +326,14 @@ export function readQuote(database: Database, quoteId: string) {
   const destinations = found.quote.status === "draft" ? destinationsOf(database, found.quote) : [];
   return {
     ok: true,
-    quote: { ...summaryOf(found, lines), validDays: found.quote.validDays, lines },
+    quote: {
+      ...summaryOf(found, lines),
+      /** Its own, for an edit to keep; null while it is for its conversation's customer. */
+      customerId: found.quote.customerId,
+      validDays: found.quote.validDays,
+      updatedAt: found.quote.updatedAt,
+      lines,
+    },
     destinations,
     unready: found.quote.status === "draft" ? unreadyReason(destinations, lines) : null,
   } as const;

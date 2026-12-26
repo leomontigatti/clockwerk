@@ -19,7 +19,7 @@ describe("phoneKey", () => {
     ["0351 15 500-0101", "3515000101"],
     ["02966 15 40-0101", "2966400101"],
     ["+54 9 2966 40-0101", "2966400101"],
-  ])("finds the 15 after a longer area code: %s", (phone, key) => {
+  ])("reads one with a longer area code: %s", (phone, key) => {
     expect(phoneKey(phone)).toBe(key);
   });
 

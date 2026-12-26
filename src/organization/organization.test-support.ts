@@ -125,6 +125,18 @@ export async function setUpPairedOrganization() {
   };
 }
 
+/** Adds a customer, and returns their id. */
+export async function addCustomer(
+  organization: OrganizationStub,
+  input: Parameters<OrganizationStub["createCustomer"]>[1],
+) {
+  const created = await organization.createCustomer(staffCaller, input);
+  if (!created.ok) {
+    throw new Error(created.reason);
+  }
+  return created.customerId;
+}
+
 /** Has the contact `lid:<name>` write "Hola", and returns the conversation's id. */
 export async function bringChat(
   at: Awaited<ReturnType<typeof setUpPairedOrganization>>,

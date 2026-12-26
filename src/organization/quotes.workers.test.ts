@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  addCustomer,
   bringChat,
   setUpPairedOrganization,
   setUpTestOrganization,
@@ -25,17 +26,9 @@ async function addQuote(organization: Organization, input: NewQuote) {
   return created.quoteId;
 }
 
-async function addCustomer(organization: Organization, conversationId: string | null = null) {
-  const created = await organization.createCustomer(staffCaller, {
-    name: "Ana Ejemplo",
-    phone: "11 0000-0101",
-    conversationId,
-  });
-  if (!created.ok) {
-    throw new Error(created.reason);
-  }
-  return created.customerId;
-}
+/** Ana, whose the conversation is, when there is one. */
+const addAna = (organization: Organization, conversationId: string | null = null) =>
+  addCustomer(organization, { name: "Ana Ejemplo", phone: "11 0000-0101", conversationId });
 
 async function read(organization: Organization, quoteId: string) {
   const found = await organization.quote(staffCaller, quoteId);
@@ -43,6 +36,12 @@ async function read(organization: Organization, quoteId: string) {
     throw new Error(found.reason);
   }
   return found;
+}
+
+/** Sends it as a member does, having just read it. */
+async function send(organization: Organization, quoteId: string, conversationId: string | null) {
+  const { updatedAt } = (await read(organization, quoteId)).quote;
+  return organization.sendQuote(staffCaller, { quoteId, conversationId, updatedAt });
 }
 
 const numbers = async (organization: Organization, of: Parameters<Organization["quotes"]>[1]) => {
@@ -60,13 +59,13 @@ async function setUpDraft() {
   const at = await setUpPairedOrganization();
   const conversationId = await bringChat(at, "Ana WhatsApp");
   const quoteId = await addQuote(at.organization, { conversationId, lines: [pads, disc] });
-  return { ...at, conversationId, quoteId, sending: { quoteId, conversationId } };
+  return { ...at, conversationId, quoteId };
 }
 
 describe("a draft quote", () => {
-  it("is numbered from 1, adds up its lines, and holds 7 days unless told otherwise", async () => {
+  it("is numbered from 1, adds up its lines, and holds 7 days by default", async () => {
     const organization = await setUpTestOrganization();
-    const customerId = await addCustomer(organization);
+    const customerId = await addAna(organization);
     const quoteId = await addQuote(organization, { customerId, lines: [pads, disc] });
     await addQuote(organization, { customerId, lines: [{ ...pads, unitPrice: null }, disc] });
 
@@ -87,7 +86,7 @@ describe("a draft quote", () => {
 
   it("needs a customer or a conversation, when created and when changed", async () => {
     const organization = await setUpTestOrganization();
-    const customerId = await addCustomer(organization);
+    const customerId = await addAna(organization);
     const noRecipient = { ok: false, reason: "noRecipient" };
     expect(await organization.createQuote(staffCaller, { lines: [pads] })).toEqual(noRecipient);
     const quoteId = await addQuote(organization, { customerId, lines: [pads] });
@@ -105,8 +104,8 @@ describe("a draft quote", () => {
   it("is refused for one customer in another's conversation", async () => {
     const at = await setUpPairedOrganization();
     const conversationId = await bringChat(at, "Ana WhatsApp");
-    await addCustomer(at.organization, conversationId);
-    const customerId = await addCustomer(at.organization);
+    await addAna(at.organization, conversationId);
+    const customerId = await addAna(at.organization);
 
     expect(
       await at.organization.createQuote(staffCaller, { customerId, conversationId, lines: [pads] }),
@@ -119,7 +118,7 @@ describe("a draft quote", () => {
     const { organization } = at;
     const conversationId = await bringChat(at, "Ana WhatsApp");
     const otherId = await bringChat(at, "Otro");
-    const customerId = await addCustomer(organization, conversationId);
+    const customerId = await addAna(organization, conversationId);
     const vehicle = await organization.createVehicle(staffCaller, { brand: "Ford", model: "Ka" });
     const vehicleId = vehicle.ok ? vehicle.vehicleId : null;
     await addQuote(organization, { conversationId, vehicleId });
@@ -136,19 +135,19 @@ describe("a draft quote", () => {
 describe("sending a quote", () => {
   it("goes out as one WhatsApp message, with its lines, its total and its last day", async () => {
     const at = await setUpDraft();
-    const { organization, conversationId, sending, quoteId } = at;
+    const { organization, conversationId, quoteId } = at;
     const computer = await at.connect();
     vi.useFakeTimers({ now: Date.parse("2027-01-28T15:00:00Z"), toFake: ["Date"] });
-    expect(await organization.sendQuote(staffCaller, sending)).toEqual({ ok: true });
-    expect(await organization.sendQuote(staffCaller, sending)).toEqual({
+    expect(await send(organization, quoteId, conversationId)).toEqual({ ok: true });
+    expect(await send(organization, quoteId, conversationId)).toEqual({
       ok: false,
       reason: "alreadySent",
     });
 
     await vi.waitFor(() => expect(computer.asked).toMatchObject([{ type: "send" }]));
-    const [, message, ...rest] = await messagesOf(organization, conversationId);
-    expect(rest).toEqual([]);
-    expect(message?.text?.replaceAll("\u00A0", " ")).toBe(
+    expect(await messagesOf(organization, conversationId)).toHaveLength(2);
+    expect(computer.asked[0]).toMatchObject({ chat_id: "lid:Ana WhatsApp" });
+    expect(computer.asked[0]?.text?.replaceAll("\u00A0", " ")).toBe(
       [
         "*Presupuesto N° 1*",
         "",
@@ -170,11 +169,11 @@ describe("sending a quote", () => {
   });
 
   it("works with no customer, who is linked after", async () => {
-    const { organization, conversationId, sending, quoteId } = await setUpDraft();
-    expect(await organization.sendQuote(staffCaller, sending)).toEqual({ ok: true });
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    expect(await send(organization, quoteId, conversationId)).toEqual({ ok: true });
     expect((await read(organization, quoteId)).quote.customer).toBeNull();
 
-    const customerId = await addCustomer(organization, conversationId);
+    const customerId = await addAna(organization, conversationId);
     expect((await read(organization, quoteId)).quote.customer).toEqual({
       id: customerId,
       name: "Ana Ejemplo",
@@ -186,8 +185,8 @@ describe("sending a quote", () => {
   });
 
   it("cannot be edited once sent, only copied into a new draft", async () => {
-    const { organization, conversationId, sending, quoteId } = await setUpDraft();
-    await organization.sendQuote(staffCaller, sending);
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    await send(organization, quoteId, conversationId);
     const before = await read(organization, quoteId);
     expect(
       await organization.updateQuote(staffCaller, { quoteId, conversationId, lines: [disc] }),
@@ -213,7 +212,7 @@ describe("sending a quote", () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
     const conversationId = await bringChat(at, "Ana WhatsApp");
-    const customerId = await addCustomer(organization);
+    const customerId = await addAna(organization);
     const unpriced = { ...disc, unitPrice: null };
     const cases = [
       { quote: { customerId, lines: [pads] }, to: null, reason: "noConversation" },
@@ -226,15 +225,13 @@ describe("sending a quote", () => {
     ];
     for (const { quote, to, reason } of cases) {
       const quoteId = await addQuote(organization, quote);
-      expect(await read(organization, quoteId)).toMatchObject({ unready: reason });
-      expect(await organization.sendQuote(staffCaller, { quoteId, conversationId: to })).toEqual({
+      const before = await read(organization, quoteId);
+      expect(before.unready).toBe(reason);
+      expect(await send(organization, quoteId, to)).toEqual({
         ok: false,
         reason,
       });
-      expect((await read(organization, quoteId)).quote).toMatchObject({
-        status: "draft",
-        sentAt: null,
-      });
+      expect(await read(organization, quoteId)).toEqual(before);
     }
     expect(await messagesOf(organization, conversationId)).toHaveLength(1);
   });
@@ -244,15 +241,15 @@ describe("sending a quote", () => {
     const { organization } = at;
     const theirs = await bringChat(at, "Ana WhatsApp");
     const another = await bringChat(at, "Otro");
-    const customerId = await addCustomer(organization, theirs);
+    const customerId = await addAna(organization, theirs);
     const quoteId = await addQuote(organization, { customerId, lines: [pads] });
 
-    expect((await read(organization, quoteId)).destinations).toMatchObject([{ id: theirs }]);
-    expect(await organization.sendQuote(staffCaller, { quoteId, conversationId: another })).toEqual(
-      { ok: false, reason: "notFound" },
-    );
+    const before = await read(organization, quoteId);
+    expect(before.destinations).toMatchObject([{ id: theirs }]);
+    expect(await send(organization, quoteId, another)).toEqual({ ok: false, reason: "notFound" });
     expect(await messagesOf(organization, another)).toHaveLength(1);
-    expect(await organization.sendQuote(staffCaller, { quoteId, conversationId: theirs })).toEqual({
+    expect(await read(organization, quoteId)).toEqual(before);
+    expect(await send(organization, quoteId, theirs)).toEqual({
       ok: true,
     });
     expect(await numbers(organization, { conversationId: theirs })).toEqual([1]);
@@ -262,27 +259,44 @@ describe("sending a quote", () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
     const conversationId = await bringChat(at, "Ana WhatsApp");
-    const customerId = await addCustomer(organization, conversationId);
+    const customerId = await addAna(organization, conversationId);
     const quoteId = await addQuote(organization, { customerId, conversationId, lines: [pads] });
-    await addCustomer(organization, conversationId);
+    await addAna(organization, conversationId);
+    const before = await read(organization, quoteId);
 
-    expect(await organization.sendQuote(staffCaller, { quoteId, conversationId })).toEqual({
+    expect(await send(organization, quoteId, conversationId)).toEqual({
       ok: false,
       reason: "noConversation",
     });
+    expect(await messagesOf(organization, conversationId)).toHaveLength(1);
+    expect(await read(organization, quoteId)).toEqual(before);
+  });
+
+  it("does not go when it changed after the member read it", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    const { updatedAt } = (await read(organization, quoteId)).quote;
+    vi.setSystemTime(2000);
+    await organization.updateQuote(staffCaller, { quoteId, conversationId, lines: [disc] });
+    const before = await read(organization, quoteId);
+
+    expect(
+      await organization.sendQuote(staffCaller, { quoteId, conversationId, updatedAt }),
+    ).toEqual({ ok: false, reason: "changed" });
+    expect(await read(organization, quoteId)).toEqual(before);
     expect(await messagesOf(organization, conversationId)).toHaveLength(1);
   });
 });
 
 describe("a customer's answer", () => {
   it("is marked only on a sent quote, and can be taken back", async () => {
-    const { organization, sending, quoteId } = await setUpDraft();
+    const { organization, conversationId, quoteId } = await setUpDraft();
     const answer = (status: "sent" | "accepted" | "rejected") =>
       organization.answerQuote(staffCaller, { quoteId, status });
     expect(await answer("accepted")).toEqual({ ok: false, reason: "notSent" });
     expect((await read(organization, quoteId)).quote.status).toBe("draft");
 
-    await organization.sendQuote(staffCaller, sending);
+    await send(organization, quoteId, conversationId);
     for (const status of ["accepted", "sent", "rejected"] as const) {
       expect(await answer(status)).toEqual({ ok: true });
       expect(await organization.quotes(staffCaller, { status: [status] })).toMatchObject({
@@ -292,27 +306,48 @@ describe("a customer's answer", () => {
   });
 });
 
+/** WhatsApp says the contacts "Ana vieja" and "Ana nueva" are one. */
+async function merge(at: Awaited<ReturnType<typeof setUpPairedOrganization>>) {
+  const computer = await at.connect();
+  const merged = computer.handOver([
+    {
+      type: "chat",
+      chat_id: "lid:Ana nueva",
+      phone: null,
+      name: "Ana",
+      replaces: ["lid:Ana vieja"],
+    },
+  ]);
+  await vi.waitFor(() => expect(merged()).toBe(true));
+}
+
 describe("a contact whose WhatsApp id changes", () => {
+  it("leaves each quote with the customer it was for when the two were linked to different ones", async () => {
+    const at = await setUpPairedOrganization();
+    const { organization } = at;
+    const oldId = await bringChat(at, "Ana vieja");
+    const newId = await bringChat(at, "Ana nueva");
+    const first = await addAna(organization, oldId);
+    const second = await addAna(organization, newId);
+    await addQuote(organization, { conversationId: oldId, lines: [pads] });
+    await addQuote(organization, { conversationId: newId, lines: [pads] });
+    await merge(at);
+
+    expect(await numbers(organization, { customerId: first })).toEqual([1]);
+    expect(await numbers(organization, { customerId: second })).toEqual([2]);
+    expect(await numbers(organization, { conversationId: newId })).toEqual([2, 1]);
+  });
+
   it("keeps its customer and its quotes when two conversations turn out to be one", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
     const oldId = await bringChat(at, "Ana vieja");
     const newId = await bringChat(at, "Ana nueva");
-    const customerId = await addCustomer(organization, oldId);
+    const customerId = await addAna(organization, oldId);
     const quoteId = await addQuote(organization, { conversationId: oldId, lines: [pads] });
-    await organization.sendQuote(staffCaller, { quoteId, conversationId: oldId });
+    await send(organization, quoteId, oldId);
 
-    const computer = await at.connect();
-    const merged = computer.handOver([
-      {
-        type: "chat",
-        chat_id: "lid:Ana nueva",
-        phone: null,
-        name: "Ana",
-        replaces: ["lid:Ana vieja"],
-      },
-    ]);
-    await vi.waitFor(() => expect(merged()).toBe(true));
+    await merge(at);
 
     expect((await read(organization, quoteId)).quote).toMatchObject({
       conversation: { id: newId },

@@ -61,14 +61,21 @@ export function queueReply(
     if (!content) {
       return { ok: false, reason: "invalidInput" } as const;
     }
-    addToQueue(tx, acting, { conversationId, replyId, ...content });
+    const isQueued = tx
+      .select({ id: message.id })
+      .from(message)
+      .where(eq(message.replyId, replyId))
+      .get();
+    if (!isQueued) {
+      addToQueue(tx, acting, { conversationId, replyId, ...content });
+    }
     return { ok: true } as const;
   });
 }
 
 type Outgoing = Pick<typeof message.$inferInsert, "conversationId" | "replyId"> & Content;
 
-/** Writes a message at the end of the queue, and returns its id; undefined when its `replyId` is there. */
+/** Writes a message at the end of the queue, and returns its id. */
 export function addToQueue(writer: Writer, acting: Acting, outgoing: Outgoing) {
   return writer
     .insert(message)
@@ -81,9 +88,8 @@ export function addToQueue(writer: Writer, acting: Acting, outgoing: Outgoing) {
       status: "waiting",
       sentBy: acting.userId,
     })
-    .onConflictDoNothing({ target: message.replyId })
     .returning({ id: message.id })
-    .get()?.id;
+    .get().id;
 }
 
 type Content = Pick<

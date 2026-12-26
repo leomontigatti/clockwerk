@@ -11,8 +11,8 @@ import { customer, customerVehicle, vehicle } from "#/organization/schema.ts";
 
 // The cars and trucks parts are bought for.
 
-/** What is written on a plate or a chassis, whose letters are always capitals. */
-const code = optionalText.transform((text) => text?.toUpperCase() ?? null);
+/** What is written on a plate or a chassis, however it was spaced. */
+const code = optionalText.transform((text) => text?.replaceAll(/[\s-]/g, "").toUpperCase() || null);
 
 const fields = z.object({
   brand: requiredText,
