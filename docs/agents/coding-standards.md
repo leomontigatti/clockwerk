@@ -25,6 +25,12 @@ What a screen looks like is checked in a browser, not asserted ([verification.md
 A PR never deletes or weakens a test that is on `main`: `pnpm check:test-edits`. The override is the
 `allow-test-edits` label, which only the owner adds.
 
+### Shared files
+
+The files under `files/` in [stack](https://github.com/leomontigatti/stack), most of `scripts/` and
+its tests among them, are copies, and `pnpm check:stack` fails on one edited here. Change it, or
+delete a low-signal test of it, in stack. A test audit leaves them out.
+
 ## Type assertions
 
 `value as T` is banned: narrow, or parse with Zod where data comes in. The files allowed one are listed
