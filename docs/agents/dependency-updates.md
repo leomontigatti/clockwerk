@@ -7,8 +7,8 @@ workflow only orders it, and its agents' briefs point here.
 
 Four kinds of PR come out of a run:
 
-- **The week's PR**: every minor and patch update. The agent merges it, by the exception in the root
-  `AGENTS.md`.
+- **The week's PR**: every minor and patch update. The agent merges it, by the shared merge
+  grant the root `AGENTS.md` names, within the limits of step 11.
 - **UI SDK's PR**: `@ui-sdk/core` and `@ui-sdk/react`, a beta where any version can break. The owner
   merges it.
 - **stack's PR**: a release of stack that brings more than minor and patch versions. The owner merges
@@ -99,8 +99,10 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
     what was held back, the skill grants denied, the audit's findings, and the majors waiting with
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
-11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of the
-    exception in the root `AGENTS.md`. Read `git diff origin/main...HEAD` on the head you merge: a
+11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of
+    the shared merge grant the root `AGENTS.md` names, and these limits: it holds only minor and patch
+    updates (on `0.x`, only patch) and no UI SDK, the review left no open finding or **ask**, and it
+    merges clean. Read `git diff origin/main...HEAD` on the head you merge: a
     change to a check, outside the three exceptions of § What a check is, leaves the merge to the
     owner. `main`'s ruleset requires the checks by name, and a job it does not name can still fail:
     before merging, read on the PR's head commit that `ci / checks`, `ci / e2e`,
