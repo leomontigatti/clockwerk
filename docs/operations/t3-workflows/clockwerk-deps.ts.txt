@@ -145,7 +145,7 @@ workflow(
       [...update.value.heldBack, ...forOwner.map(({ what, note }) => `${what}: ${note}`)].join("; ") ||
       "nothing";
 
-    // 3. See the week's PR to its merge, the one merge AGENTS.md grants the agent.
+    // 3. See the week's PR to its merge, the one merge of the run that is the agent's.
     if (update.value.prUrl !== null) {
       const pr = { project: PROJECT, url: update.value.prUrl };
       yield* subject(update.value.prUrl);
@@ -157,9 +157,9 @@ workflow(
         returns: Babysat,
         brief:
           `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
-          `it once it meets every condition AGENTS.md puts on merging the week's dependency ` +
-          `PR. The required checks are not all of them: before ` +
-          `merging, read the diff for a change to a check, and read every check ${DOC} § The week's PR, step 11, names on the head you ` +
+          `it once it meets every condition of the shared merge grant AGENTS.md names and every ` +
+          `limit ${DOC} § The week's PR, step 11, puts on it. The required checks are not all of them: before ` +
+          `merging, read the diff for a change to a check, and read every check that step names on the head you ` +
           `merge, and wait for one not reported yet. While you wait on checks or review, end ` +
           `your turn without submitting a result. ` +
           `Submit { merged, note } when it is merged, or when it is blocked on something only ` +
