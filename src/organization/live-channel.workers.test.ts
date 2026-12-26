@@ -1,8 +1,8 @@
-import { env } from "cloudflare:test";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { env, evictDurableObject, runInDurableObject } from "cloudflare:test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import type { JsonObject } from "#/dev/fake-grimstroke.ts";
-import { livePath } from "#/lib/live-updates.ts";
+import { livePath, livePing, livePong } from "#/lib/live-updates.ts";
 import {
   adminCaller,
   deactivate,
@@ -128,6 +128,24 @@ describe("the live channel", () => {
       whatsapp: { state: "connected" },
     });
     expect(heard).toEqual([]);
+  });
+
+  it("answers a browser's ping without the object hearing it, asleep or not", async () => {
+    const organization = await setUpTestOrganization();
+    const { heard, socket } = await watch(organization);
+    const woken = await runInDurableObject(organization, (instance) =>
+      vi.spyOn(Object.getPrototypeOf(instance), "webSocketMessage"),
+    );
+    onTestFinished(() => woken.mockRestore());
+    socket.send(livePing);
+    await vi.waitFor(() => expect(heard).toEqual([livePong]));
+    await evictDurableObject(organization);
+    socket.send(livePing);
+    await vi.waitFor(() => expect(heard).toEqual([livePong, livePong]));
+
+    expect(woken).not.toHaveBeenCalled();
+    socket.send("anything else");
+    await vi.waitFor(() => expect(woken).toHaveBeenCalledTimes(1));
   });
 
   it("is refused to another site's page, to whoever is signed out and to a member no longer active", async () => {

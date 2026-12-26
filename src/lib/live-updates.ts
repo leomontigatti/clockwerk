@@ -1,6 +1,21 @@
 /** The Worker's path for the live channel's WebSocket (docs/adr/0003-live-updates-by-signal.md). */
 export const livePath = "/api/en-vivo";
 
+/**
+ * What a browser says to learn whether its connection is alive. It is grimstroke's ping: the
+ * object's one automatic answer (`src/organization/grimstroke.ts`) serves every socket, asleep.
+ */
+export const livePing = "ping";
+export const livePong = "pong";
+
+/**
+ * A connection quiet for `quietMs` is asked whether it is alive, and one that says nothing for
+ * `answerMs` more is lost: a member misses a customer for 40 seconds at most before the browser
+ * connects again. Asking every 30 seconds, as grimstroke does, also keeps proxies from closing it.
+ */
+export const quietMs = 30_000;
+export const answerMs = 10_000;
+
 const firstRetryMs = 1000;
 const longestRetryMs = 30_000;
 
