@@ -156,8 +156,8 @@ const sendSchema = z.object({
   quoteId: z.string(),
   /** Where it goes: one of the conversations `readQuote` offers. */
   conversationId: z.string().nullable(),
-  /** The `updatedAt` of the draft the member read: one changed since is not what they mean to send. */
-  updatedAt: z.number(),
+  /** The `revision` the member read: a draft changed since is not what they mean to send. */
+  revision: z.string(),
 });
 
 export type SendQuoteInput = z.input<typeof sendSchema>;
@@ -177,7 +177,7 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
     if (found.quote.status !== "draft") {
       return { ok: false, reason: "alreadySent" } as const;
     }
-    if (found.quote.updatedAt !== parsed.data.updatedAt) {
+    if (revisionOf(found) !== parsed.data.revision) {
       return { ok: false, reason: "changed" } as const;
     }
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
@@ -331,7 +331,7 @@ export function readQuote(database: Database, quoteId: string) {
       /** Its own, for an edit to keep; null while it is for its conversation's customer. */
       customerId: found.quote.customerId,
       validDays: found.quote.validDays,
-      updatedAt: found.quote.updatedAt,
+      revision: revisionOf(found),
       lines,
     },
     destinations,
@@ -376,6 +376,9 @@ function quoteRows(
     .orderBy(desc(quote.number))
     .all();
 }
+
+/** Changes with whatever its message is written from. */
+const revisionOf = (row: QuoteRow) => `${row.quote.updatedAt}-${row.vehicle?.updatedAt ?? 0}`;
 
 function summaryOf(row: QuoteRow, lines: Content["lines"]) {
   const { id, number, status, createdAt, sentAt, validDays } = row.quote;

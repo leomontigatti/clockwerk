@@ -64,7 +64,9 @@ describe("customers", () => {
     expect(await found("011 15 0000-0202")).toEqual(["Zoe Ejemplo"]);
     expect(await found("20000000019")).toEqual(["Ramón Prueba"]);
     expect(await found("ramon ejemplo")).toEqual([]);
-    expect(await found("")).toEqual(["Ramón Prueba", "Zoe Ejemplo"]);
+    await addCustomer(organization, { name: "Sin ceros", phone: "2211 123456" });
+    expect(await found("00")).not.toContain("Sin ceros");
+    expect(await found("")).toEqual(["Ramón Prueba", "Sin ceros", "Zoe Ejemplo"]);
   });
 
   it("tells who has the same phone or tax id written another way, except the one being edited", async () => {
@@ -141,7 +143,7 @@ describe("a customer's vehicles", () => {
     await addVehicle(organization, { ...corsa, year: 2008, licencePlate: "aaa 000", customerId });
     await addVehicle(organization, { brand: "Ford", model: "Ka" });
 
-    for (const search of ["AAA000", "corsa 2008", "ana corsa"]) {
+    for (const search of ["AAA000", "AAA-000", "corsa 2008", "ana corsa"]) {
       expect(await organization.vehicles(staffCaller, { search })).toMatchObject({
         vehicles: [{ model: "Corsa", licencePlate: "AAA000", customers: [{ id: customerId }] }],
       });

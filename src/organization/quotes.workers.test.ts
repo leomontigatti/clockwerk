@@ -40,8 +40,8 @@ async function read(organization: Organization, quoteId: string) {
 
 /** Sends it as a member does, having just read it. */
 async function send(organization: Organization, quoteId: string, conversationId: string | null) {
-  const { updatedAt } = (await read(organization, quoteId)).quote;
-  return organization.sendQuote(staffCaller, { quoteId, conversationId, updatedAt });
+  const { revision } = (await read(organization, quoteId)).quote;
+  return organization.sendQuote(staffCaller, { quoteId, conversationId, revision });
 }
 
 const numbers = async (organization: Organization, of: Parameters<Organization["quotes"]>[1]) => {
@@ -272,16 +272,42 @@ describe("sending a quote", () => {
     expect(await read(organization, quoteId)).toEqual(before);
   });
 
+  it("does not go when its vehicle changed after the member read it", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    const ka = { brand: "Ford", model: "Ka" };
+    const created = await organization.createVehicle(staffCaller, ka);
+    const vehicleId = created.ok ? created.vehicleId : "";
+    await organization.updateQuote(staffCaller, {
+      quoteId,
+      conversationId,
+      vehicleId,
+      lines: [pads],
+    });
+    const { revision } = (await read(organization, quoteId)).quote;
+    vi.setSystemTime(2000);
+    await organization.updateVehicle(staffCaller, { ...ka, vehicleId, year: 2009 });
+
+    expect(
+      await organization.sendQuote(staffCaller, { quoteId, conversationId, revision }),
+    ).toEqual({ ok: false, reason: "changed" });
+    expect((await read(organization, quoteId)).quote).toMatchObject({
+      status: "draft",
+      message: null,
+    });
+    expect(await messagesOf(organization, conversationId)).toHaveLength(1);
+  });
+
   it("does not go when it changed after the member read it", async () => {
     vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
     const { organization, conversationId, quoteId } = await setUpDraft();
-    const { updatedAt } = (await read(organization, quoteId)).quote;
+    const { revision } = (await read(organization, quoteId)).quote;
     vi.setSystemTime(2000);
     await organization.updateQuote(staffCaller, { quoteId, conversationId, lines: [disc] });
     const before = await read(organization, quoteId);
 
     expect(
-      await organization.sendQuote(staffCaller, { quoteId, conversationId, updatedAt }),
+      await organization.sendQuote(staffCaller, { quoteId, conversationId, revision }),
     ).toEqual({ ok: false, reason: "changed" });
     expect(await read(organization, quoteId)).toEqual(before);
     expect(await messagesOf(organization, conversationId)).toHaveLength(1);
@@ -354,5 +380,9 @@ describe("a contact whose WhatsApp id changes", () => {
       customer: { id: customerId },
       message: { status: expect.any(String) },
     });
+
+    // Its customer is still its conversation's: correcting that corrects it.
+    const right = await addAna(organization, newId);
+    expect(await numbers(organization, { customerId: right })).toEqual([1]);
   });
 });

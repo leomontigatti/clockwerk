@@ -213,8 +213,13 @@ function mergeConversation(
     .set({ conversationId: targetId })
     .where(eq(contactAlias.conversationId, old.id))
     .run();
-  if (old.customerId !== null) {
-    // The other conversation may be somebody else's: its quotes stay with whom they were for.
+  const target = writer
+    .select({ customerId: conversation.customerId })
+    .from(conversation)
+    .where(eq(conversation.id, targetId))
+    .get();
+  if (old.customerId !== null && (target?.customerId ?? old.customerId) !== old.customerId) {
+    // The other conversation is somebody else's: these quotes stay with whom they were for.
     writer
       .update(quote)
       .set({ customerId: old.customerId })

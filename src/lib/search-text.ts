@@ -12,11 +12,14 @@ const plain = (text: string) =>
  * digits in one of `numbers`, however either was written. An empty search is in every record.
  */
 export function searcher(search: string) {
-  const words = plain(search).split(/\s+/).filter(Boolean);
+  const words = plain(search)
+    .split(/[\s-]+/)
+    .filter(Boolean);
   // A search with letters in it is not a number, whatever digits it has.
   const isNumber = /\d/.test(search) && !/\p{L}/u.test(search);
+  const key = phoneKey(search);
   const holdsNumber = (number: string) =>
-    digitsOf(number).includes(digitsOf(search)) || phoneKey(number).includes(phoneKey(search));
+    digitsOf(number).includes(digitsOf(search)) || (key !== "" && phoneKey(number).includes(key));
   return (record: { texts: (string | null)[]; numbers: (string | null)[] }) => {
     const text = plain(record.texts.filter((one) => one !== null).join(" "));
     return (
