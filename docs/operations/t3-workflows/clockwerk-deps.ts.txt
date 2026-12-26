@@ -125,7 +125,7 @@ workflow(
         `moved), moved (each package and hand pin that moved, "<name> <from> → <to>"), heldBack ` +
         `(each package and pin held back, with why and its issue, and stack or UI SDK when an ` +
         `open PR already moves it, with that PR's URL), auditFindings, stackRelease (the ` +
-        `release step 1 left waiting for its own PR, or null), uiSdkVersion ` +
+        `release step 1 left waiting for its own PR, or null, also when an open PR moves to it), uiSdkVersion ` +
         `(the version step 9 found, or null), and majors: every npm package major step 9 found, ` +
         `with its issue URL and whether that issue already links an open PR. ${UNATTENDED}`,
     });

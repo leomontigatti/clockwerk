@@ -15,7 +15,7 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
   decision follows or departs from.
 - **Merging is the owner's**, every PR, with one exception: you may merge the week's PR of
   [dependency-updates.md](docs/agents/dependency-updates.md) without asking, while it holds only
-  minor and patch updates (on `0.x`, only patch), no UI SDK and no change to a check (its § What a check is), once every check its step 11 names
+  minor and patch updates (on `0.x`, only patch), no UI SDK and no change to a check beyond the three its § What a check is allows, once every check its step 11 names
   passed, the review left no open finding or **ask**, and it merges clean
   (`gh pr merge <n> --squash --match-head-commit <head sha>`). A major's PR, UI SDK's and stack's
   wait for the owner.
