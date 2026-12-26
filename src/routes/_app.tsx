@@ -1,6 +1,8 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect, retainSearchParams } from "@tanstack/react-router";
+import * as z from "zod";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { PrototypeSwitcher } from "#/components/prototype/switcher.tsx";
 import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { ReplyDraftsContext, useKeptReplyDrafts } from "#/hooks/use-reply-draft.ts";
@@ -10,6 +12,9 @@ import { getGrimstroke } from "#/server/grimstroke.functions.ts";
 
 // Every signed-in screen sits under this layout.
 export const Route = createFileRoute("/_app")({
+  // PROTOTYPE: which variant shows, kept by every link.
+  validateSearch: z.object({ variant: z.enum(["A", "B", "C"]).optional().catch(undefined) }),
+  search: { middlewares: [retainSearchParams(["variant"])] },
   beforeLoad: async ({ location }) => {
     const result = await getViewer();
     if (!result.ok) {
@@ -52,6 +57,7 @@ function AppShell() {
             <Outlet />
           </ReplyDraftsContext>
         </SidebarInset>
+        <PrototypeSwitcher />
       </SidebarProvider>
     </GrimstrokeContext>
   );

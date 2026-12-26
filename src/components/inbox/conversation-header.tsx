@@ -10,6 +10,9 @@ import {
 import { useState } from "react";
 
 import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
+import { useVariant } from "#/components/prototype/switcher.tsx";
+import { HeaderA } from "#/components/prototype/variant-a.tsx";
+import { HeaderB } from "#/components/prototype/variant-b.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -30,6 +33,7 @@ type Visibility = (typeof visibilityNames)[number];
 
 export function ConversationHeader({ conversation }: { conversation: Summary }) {
   const { name, visibility } = conversation;
+  const variant = useVariant();
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3">
       <Button
@@ -48,6 +52,8 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
           <Badge variant="secondary">{visibility === "ignored" ? "Ignorada" : "Oculta"}</Badge>
         )}
       </h2>
+      {variant === "A" && <HeaderA chat={contactLabel(conversation)} />}
+      {variant === "B" && <HeaderB key={conversation.id} chat={contactLabel(conversation)} />}
       <VisibilityMenu id={conversation.id} visibility={visibility} />
     </header>
   );

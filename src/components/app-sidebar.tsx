@@ -2,17 +2,21 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
 import {
+  CarIcon,
   ChevronsUpDownIcon,
+  FileTextIcon,
   LogOutIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
   StoreIcon,
+  UsersIcon,
 } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
+import { useVariant } from "#/components/prototype/switcher.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -131,6 +135,7 @@ function OfficeComputerLink() {
 /** The app's menu: beside every screen or, on a phone, a sheet its header's button opens. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
   useMenuClosesOnNavigation();
+  const variant = useVariant();
   return (
     <Sidebar variant="inset" role="complementary" className="fixed h-svh">
       <SidebarHeader>
@@ -143,6 +148,20 @@ export function AppSidebar({ viewer }: { viewer: Viewer }) {
               <NavLink to="/conversaciones">
                 <MessagesSquareIcon aria-hidden />
                 <span>Conversaciones</span>
+              </NavLink>
+              <NavLink to="/clientes">
+                <UsersIcon aria-hidden />
+                <span>{variant === "C" ? "Clientes y vehículos" : "Clientes"}</span>
+              </NavLink>
+              {variant === "A" && (
+                <NavLink to="/vehiculos">
+                  <CarIcon aria-hidden />
+                  <span>Vehículos</span>
+                </NavLink>
+              )}
+              <NavLink to="/presupuestos">
+                <FileTextIcon aria-hidden />
+                <span>Presupuestos</span>
               </NavLink>
               <NavLink to="/whatsapp">
                 <MessageCircleIcon aria-hidden />
