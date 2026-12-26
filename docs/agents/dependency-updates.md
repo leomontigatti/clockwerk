@@ -5,12 +5,14 @@ the action pins (`.github/dependabot.yml`): any other bump can need an edit besi
 a code fix), which Dependabot cannot write. This file is the run's procedure; the
 workflow only orders it, and its agents' briefs point here.
 
-Three kinds of PR come out of a run:
+Four kinds of PR come out of a run:
 
 - **The week's PR**: every minor and patch update. The agent merges it, by the exception in the root
   `AGENTS.md`.
 - **UI SDK's PR**: `@ui-sdk/core` and `@ui-sdk/react`, a beta where any version can break. The owner
   merges it.
+- **stack's PR**: a release of stack that brings more than minor and patch versions. The owner merges
+  it.
 - **A major's PR**, one per npm package. The owner merges it.
 
 A **major** here is a higher first number, or, on `0.x`, a higher second one. **Old enough** is
@@ -25,6 +27,15 @@ actionlint and zizmor CI runs. They move only by a release of stack, never here:
 fails on a version that differs. The run moves this project to the newest release, and leaves
 releasing stack to its own repository. A shared package that breaks here stays at its old version
 as an exception in `stack.json`, with what breaks and the issue opened for the fix.
+
+## What a check is
+
+The files that decide what may merge: everything under `.github/`, `.vite-hooks/` and `scripts/`, the
+`scripts` of `package.json`, `stack.json`, and the settings of the checks (`vite.config.ts`,
+`playwright.config.ts`, `tsconfig.json`, `tsconfig.base.json`, `.fallowrc.json`,
+`.gitleaks.toml`, `update` and `audit` in `pnpm-workspace.yaml`). The week's PR changes none of them,
+with three exceptions: the stack pin in the workflows, by step 1; an exception of `stack.json` that step 2
+drops; and an `update.ignoreDeps` entry that holds a package back, by step 7.
 
 ## Every PR of a run
 
@@ -45,11 +56,11 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 ## The week's PR
 
 1. **Move to the newest release of stack**, when it is newer than the one the workflows pin:
-   `gh release list -R leomontigatti/stack` lists them, then `pnpm stack:sync --to <release>` and
-   `pnpm install`. When the releases in between change more than `versions.json`, or move any shared
-   version by a major (`gh api repos/leomontigatti/stack/compare/<pinned>...<release>`), the sync gets
-   a PR of its own, which the owner merges, and the week's PR goes on without it: a changed check
-   script or workflow decides what may merge, so no agent merges one.
+   `gh release list -R leomontigatti/stack` lists them, and
+   `gh api repos/leomontigatti/stack/compare/<pinned>...<release>` what changed in between. When that
+   is `versions.json` alone, and no shared version moves by a major, run
+   `pnpm stack:sync --to <release>` and `pnpm install`. Otherwise leave stack where it is: the release
+   waits for § stack's PR. Name it in the result, or the open PR that already moves stack to it.
 2. **Retry each exception** in `stack.json`: remove it, sync, and run what its reason says broke.
    One that still breaks goes back.
 3. **Update the rest within each range**: `pnpm update`. It moves this project's own caret ranges and
@@ -68,7 +79,7 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
    it and name it in the PR.
 7. **Validate. Fix what breaks, or hold the package back**: return it to its old version and add it
    to `update.ignoreDeps`, which `pnpm update` skips, under a comment naming what breaks and the
-   issue opened for the fix.
+   issue opened for the fix. A package whose fix needs a change to a check is held back too.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
    package already on `main`. For each one still open, name the package, its path
@@ -89,15 +100,32 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
 11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of the
-    exception in the root `AGENTS.md`. `main` has no branch protection, so GitHub refuses nothing:
+    exception in the root `AGENTS.md`. Read `git diff origin/main...HEAD` on the head you merge: a
+    change to a check, outside the three exceptions of § What a check is, leaves the merge to the
+    owner. `main`'s ruleset requires the checks by name, and a job it does not name can still fail:
     before merging, read on the PR's head commit that `ci / checks`, `ci / e2e`,
     `ci / actions-gate`, `pr-title / pr-title`, `test-edits / test-edits` and `review-record`, and any other job a workflow in `.github/workflows/` runs on
     pull requests, each reported and passed. One not reported yet is still pending. In the workflow
     this step is `babysit`'s, not `update`'s.
 
+## stack's PR
+
+Once the week's PR has merged, or when there was none, for a release step 1 left waiting:
+
+1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`.
+2. Read the release's notes and what changed in between, and fix what breaks here. A shared file is
+   never edited here: when one breaks this project, except it in `stack.json` with its reason and an
+   issue.
+3. Validate. When a shared version moves by a major and reaches the screen, drive the flows in
+   [verification.md](verification.md) § Feature map.
+4. Open the PR titled `build(deps): update stack to <release>`. Above `## Review`, list the versions
+   that moved, each changed check script or workflow and what it changes, and the files removed. When
+   the tree cannot pass, open no PR: leave an issue with what breaks and where.
+5. Babysit it to ready, and leave the merge to the owner.
+
 ## UI SDK's PR
 
-Once the week's PR has merged, or when there was none:
+After stack's PR, or when there was none:
 
 1. Branch from `origin/main`, and `pnpm add -E @ui-sdk/core@<version> @ui-sdk/react@<version>`: both
    packages, always the same version.
@@ -151,7 +179,7 @@ links an open PR is skipped.
   clockwerk's, so a run still going on Monday at 10:00 can overlap ringmaster's. When one of the two workflows is
   removed, delete its `<project>/deps/claimed-week` key (`t3 workflow store delete`), or clockwerk's
   run waits for Sunday every week.
-- **Order**: `update` opens the week's PR and `babysit` merges it. `ui-sdk`, then one
+- **Order**: `update` opens the week's PR and `babysit` merges it. `stack`, `ui-sdk`, then one
   `major-<package>` at a time, each open a PR in a worktree of its own, which its `-babysit` step
   brings to ready. A week's PR that does not merge stops the run, since the others branch from it;
   one of the others that fails does not stop the next. The result lists what moved, what was held

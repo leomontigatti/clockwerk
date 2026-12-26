@@ -40,6 +40,7 @@ const Update = Schema.Struct({
   moved: Schema.Array(Schema.String),
   heldBack: Schema.Array(Schema.String),
   auditFindings: Schema.Array(Schema.String),
+  stackRelease: Schema.NullOr(Schema.String),
   uiSdkVersion: Schema.NullOr(Schema.String),
   majors: Schema.Array(Major),
 });
@@ -119,11 +120,12 @@ workflow(
       returns: Update,
       brief:
         `Update clockwerk's dependencies by ${DOC} § The week's PR, every step, and stop once ` +
-        `the PR is open: do not babysit or merge it, and do not start § UI SDK's PR or ` +
-        `§ A major's PR; later steps of this workflow do that. Return prUrl (null when nothing ` +
+        `the PR is open: do not babysit or merge it, and do not start § stack's PR, ` +
+        `§ UI SDK's PR or § A major's PR; later steps of this workflow do that. Return prUrl (null when nothing ` +
         `moved), moved (each package and hand pin that moved, "<name> <from> → <to>"), heldBack ` +
-        `(each package and pin held back, with why and its issue, and UI SDK when an open PR ` +
-        `already moves it, with that PR's URL), auditFindings, uiSdkVersion ` +
+        `(each package and pin held back, with why and its issue, and stack or UI SDK when an ` +
+        `open PR already moves it, with that PR's URL), auditFindings, stackRelease (the ` +
+        `release step 1 left waiting for its own PR, or null, also when an open PR moves to it), uiSdkVersion ` +
         `(the version step 9 found, or null), and majors: every npm package major step 9 found, ` +
         `with its issue URL and whether that issue already links an open PR. ${UNATTENDED}`,
     });
@@ -156,8 +158,8 @@ workflow(
         brief:
           `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
           `it once it meets every condition AGENTS.md puts on merging the week's dependency ` +
-          `PR. main has no branch protection, so the skill finds no required checks: before ` +
-          `merging, read every check ${DOC} § The week's PR, step 11, names on the head you ` +
+          `PR. The required checks are not all of them: before ` +
+          `merging, read the diff for a change to a check, and read every check ${DOC} § The week's PR, step 11, names on the head you ` +
           `merge, and wait for one not reported yet. While you wait on checks or review, end ` +
           `your turn without submitting a result. ` +
           `Submit { merged, note } when it is merged, or when it is blocked on something only ` +
@@ -176,9 +178,18 @@ workflow(
       }
     }
 
-    // 4. The PRs that wait for the owner: UI SDK's, then one per major. One at a time, since each
+    // 4. The PRs that wait for the owner: stack's, UI SDK's, then one per major. One at a time, since each
     // validates the whole tree. One that fails does not stop the next.
     const waiting = [
+      ...(update.value.stackRelease === null
+        ? []
+        : [
+            {
+              name: "stack",
+              what: `stack ${update.value.stackRelease}`,
+              how: `Move stack to ${update.value.stackRelease} by ${DOC} § stack's PR.`,
+            },
+          ]),
       ...(update.value.uiSdkVersion === null
         ? []
         : [
