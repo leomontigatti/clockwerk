@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import * as z from "zod";
 
-import { createCredentialUser, hasUsers, userIdIn } from "#/server/auth.ts";
+import { createCredentialUser, setPassword, userIdByEmail } from "#/server/auth.ts";
 import { organizationObject } from "#/server/caller.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
@@ -18,7 +18,12 @@ const setupSchema = z.object({
   organizationName: z.string().trim().min(1).max(200),
   adminName: z.string().trim().min(1).max(200),
   adminEmail: z.email(),
-  password: z.string().min(12).max(128),
+  /** As a password field can send it: a file's stray line break would lock the admin out. */
+  password: z
+    .string()
+    .min(12)
+    .max(128)
+    .regex(/^\P{Cc}*$/u),
 });
 
 async function isSameSecret(given: string, expected: string) {
@@ -46,27 +51,25 @@ export async function handleSetupRequest(request: Request, env: WorkerEnv): Prom
   }
   const { organizationId, organizationName, adminName, adminEmail, password } = parsed.data;
 
-  // The account and the organization are in two stores. The account goes first, so an email
-  // that is taken leaves nothing behind; a run cut short before the second is finished by
-  // the next one, which finds the account, its password as first given.
-  const isKnown = await hasUsers(env, organizationId);
-  const userId = isKnown ? await userIdIn(env, organizationId, adminEmail) : crypto.randomUUID();
-  if (!userId) {
+  const organization = organizationObject(env, organizationId);
+  if ((await organization.activeMembers()).length > 0) {
     return refuse(409, "alreadySetUp");
   }
-  if (!isKnown) {
-    const created = await createCredentialUser(env, {
-      id: userId,
-      name: adminName,
-      email: adminEmail,
-      password,
-      organizationId,
-    });
+  // The account and the organization are in two stores. The account goes first, so an email
+  // that is taken sets nothing up. A run cut short between them leaves an account in an
+  // organization with no members: the next run gives it its password, and goes on.
+  let userId = await userIdByEmail(env, organizationId, adminEmail);
+  if (userId) {
+    await setPassword(env, userId, password);
+  } else {
+    userId = crypto.randomUUID();
+    const person = { id: userId, name: adminName, email: adminEmail, password, organizationId };
+    const created = await createCredentialUser(env, person);
     if (!created.ok) {
       return refuse(409, created.reason);
     }
   }
-  const setUp = await organizationObject(env, organizationId).setUp({
+  const setUp = await organization.setUp({
     organizationId,
     name: organizationName,
     admin: { userId, name: adminName, email: adminEmail },

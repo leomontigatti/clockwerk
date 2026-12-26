@@ -43,6 +43,12 @@ async function setUp(
   return { status: response.status, body: answer };
 }
 
+/** The names of whoever the organization's object holds. */
+async function membersOf(organizationId: string) {
+  const members = await organizationObject(setupEnv, organizationId).activeMembers();
+  return members.map(({ name }) => name);
+}
+
 /** Who the app sees after signing in with these credentials. */
 async function viewerAfterSignIn(credentials: { email: string; password: string }) {
   const resolved = await resolveCaller(
@@ -76,27 +82,35 @@ describe("the setup endpoint", () => {
 
     const unset = await setUp(input, { env: authEnv });
     const wrong = await setUp(input, { secret: "another-secret" });
-    const none = await setUp(input, { secret: "" });
+    const empty = await setUp(input, { secret: "" });
 
-    expect([unset.status, wrong.status, none.status]).toEqual([404, 401, 401]);
+    expect([unset.status, wrong.status, empty.status]).toEqual([404, 401, 401]);
     expect(await hasUsers(setupEnv, input.organizationId)).toBe(false);
+    expect(await membersOf(input.organizationId)).toEqual([]);
   });
 
-  it("refuses an id grimstroke's address cannot carry and a short password, and creates nobody", async () => {
-    const input = anOrganization();
-    const badId = "Repuestos Ñandú";
+  it.each([
+    ["an id grimstroke's address cannot carry", { organizationId: "Repuestos Ñandú" }],
+    ["a short password", { password: "short" }],
+    ["a password with a line break, which no form can send", { password: "a-password-12\r" }],
+  ])("refuses %s, and creates nobody", async (_case, wrong) => {
+    const input = { ...anOrganization(), ...wrong };
 
-    expect((await setUp({ ...input, organizationId: badId })).status).toBe(400);
-    expect((await setUp({ ...input, password: "short" })).status).toBe(400);
+    expect((await setUp(input)).status).toBe(400);
 
-    expect(await hasUsers(setupEnv, badId)).toBe(false);
     expect(await hasUsers(setupEnv, input.organizationId)).toBe(false);
+    expect(await membersOf(input.organizationId)).toEqual([]);
   });
 
   it("changes nothing in an organization that is already set up", async () => {
     const input = anOrganization();
     await setUp(input);
-    const intruder = { ...input, adminEmail: `other-${input.adminEmail}` };
+    const intruder = {
+      ...input,
+      organizationName: "Otra",
+      adminName: "Otra",
+      adminEmail: `other-${input.adminEmail}`,
+    };
 
     const again = await setUp({ ...input, password: "another-password" });
     const withAnother = await setUp(intruder);
@@ -110,9 +124,13 @@ describe("the setup endpoint", () => {
     for (const attempt of attempts) {
       expect((await postToAuth("sign-in/email", attempt)).status).toBe(401);
     }
+    expect(
+      await viewerAfterSignIn({ email: input.adminEmail, password: input.password }),
+    ).toMatchObject({ ok: true, viewer: { organizationName: input.organizationName } });
+    expect(await membersOf(input.organizationId)).toEqual([input.adminName]);
   });
 
-  it("refuses an email another organization uses, and leaves no organization behind", async () => {
+  it("refuses an email another organization uses, and creates nobody", async () => {
     const taken = await addUser(crypto.randomUUID());
     const input = { ...anOrganization(), adminEmail: taken.email };
 
@@ -121,19 +139,18 @@ describe("the setup endpoint", () => {
       body: { ok: false, reason: "emailTaken" },
     });
 
-    expect(await organizationObject(setupEnv, input.organizationId).activeMembers()).toEqual([]);
+    expect(await hasUsers(setupEnv, input.organizationId)).toBe(false);
+    expect(await membersOf(input.organizationId)).toEqual([]);
   });
 
-  it("finishes a setup that stopped after the admin's account", async () => {
+  it("finishes a setup that stopped after the admin's account, with the password given last", async () => {
     const input = anOrganization();
-    const credentials = { email: input.adminEmail, password: input.password };
-    await addUser(input.organizationId, credentials);
+    await addUser(input.organizationId, { email: input.adminEmail, password: "an-earlier-one" });
 
     expect((await setUp(input)).status).toBe(201);
 
-    expect(await viewerAfterSignIn(credentials)).toMatchObject({
-      ok: true,
-      viewer: { role: "admin" },
-    });
+    expect(
+      await viewerAfterSignIn({ email: input.adminEmail, password: input.password }),
+    ).toMatchObject({ ok: true, viewer: { role: "admin" } });
   });
 });

@@ -156,7 +156,7 @@ export async function createCredentialUser(
 }
 
 /** The id of the organization's user with this email; undefined when it has none. */
-export async function userIdIn(env: WorkerEnv, organizationId: string, email: string) {
+export async function userIdByEmail(env: WorkerEnv, organizationId: string, email: string) {
   const found = await drizzle(env.AUTH_DB)
     .select({ id: schema.user.id })
     .from(schema.user)
@@ -168,6 +168,14 @@ export async function userIdIn(env: WorkerEnv, organizationId: string, email: st
     )
     .get();
   return found?.id;
+}
+
+/** Replaces the password a user signs in with. */
+export async function setPassword(env: WorkerEnv, userId: string, password: string) {
+  await drizzle(env.AUTH_DB)
+    .update(schema.account)
+    .set({ password: await hashPassword(password), updatedAt: new Date() })
+    .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, "credential")));
 }
 
 /** Whether any user belongs to the organization: what says that it exists. */

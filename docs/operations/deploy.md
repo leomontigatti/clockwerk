@@ -70,8 +70,8 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
 
 There is no sign-up. An organization and its first admin come from `POST /api/setup`
 (`src/server/organization-setup.ts`), which answers 404 unless the Worker has a `SETUP_SECRET`. The
-dev members and their password (`src/dev/`) never exist on a deployed Worker: only the dev server
-seeds them.
+dev members' accounts and password (`src/dev/`) never exist on a deployed Worker: only the dev server
+creates them, and the dev sign-in refuses to run without it.
 
 The admin's password goes in a file of its own, 12 to 128 characters. An agent asks the owner for it
 through a private card, never in chat. No screen changes a password yet, so it is the one the admin
@@ -83,21 +83,27 @@ pnpm exec cf workers secrets update SETUP_SECRET --worker clockwerk --type secre
 SETUP_SECRET="$(cat "$setup")" ADMIN_PASSWORD="$(cat <password file>)" pnpm setup:organization \
   --url https://clockwerk.underthing.dev --id <id> --organization "<name>" \
   --name "<admin's name>" --email <admin's email>
-pnpm exec cf workers secrets delete SETUP_SECRET --worker clockwerk
+```
+
+Then close it, **even when the run failed**. `--force` skips a question that defaults to no:
+
+```sh
+pnpm exec cf workers secrets delete SETUP_SECRET --worker clockwerk --force
 rm "$setup"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://clockwerk.underthing.dev/api/setup   # 404
 ```
 
 - **The id is for good**: it is in the address grimstroke pairs with. Lowercase letters, digits and
   dashes, and nothing that names the business.
 - A run for an organization that exists changes nothing and says so. One that stopped half-way is
-  finished by running it again with the same email and password.
-- **Delete `SETUP_SECRET` even when the run failed.**
+  finished by running it again with the same email; the last password given is the one that works.
 
 ## A later deploy
 
 From a clean checkout of `main`, after `pnpm install`:
 
-1. `pnpm exec cf workers versions list --worker clockwerk`: note the version being served, to go back to.
+1. `pnpm exec cf workers deployments list --worker clockwerk`: note the version being served, the
+   first one's, to go back to.
 2. `pnpm exec cf d1 migrations apply <authDatabaseId> --dir src/server/auth-migrations`, which does
    nothing when none is new. The organization's object applies its own when it starts.
 3. `pnpm exec cf deploy --dry-run`, then `pnpm exec cf deploy`.
@@ -119,7 +125,9 @@ status --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSoc
   -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" $app/grimstroke/<id>/connect  # 401
 ```
 
-Then sign in at `/ingresar`, create a code on `/whatsapp`, and pair a grimstroke with it.
+Then sign in at `/ingresar`, create a code on `/whatsapp`, and pair with it. While the app holds only
+test data, `pnpm grimstroke:fake $app/grimstroke/<id> <code>` does it with no WhatsApp: its made-up
+chats arrive with their photo and voice note, which proves the connection and the files both.
 
 ## Limits on sign-in attempts
 
@@ -154,7 +162,7 @@ data or a password ([coding standards](../agents/coding-standards.md#errors-and-
 ## Rolling back
 
 ```sh
-pnpm exec cf workers versions list --worker clockwerk
+pnpm exec cf workers deployments list --worker clockwerk   # what was served, newest first
 pnpm exec cf workers deployments create --worker clockwerk --strategy percentage \
   --versions '[{"version_id":"<earlier version>","percentage":100}]'
 ```
@@ -164,7 +172,9 @@ pnpm exec cf workers deployments create --worker clockwerk --strategy percentage
 - Each version keeps the secrets it was deployed with. Cloudflare refuses one from before a secret
   changed unless given `--bypass-deployment-checks`. Do not pass that for a version that had
   `SETUP_SECRET`: it opens `/api/setup` again.
-- `AUTH_DB` goes back to any minute of the last 30 days with `cf d1 time-travel restore`.
+- `AUTH_DB` goes back to any minute of the last 30 days with `cf d1 time-travel restore`,
+  but never to before its organization was created: nobody could sign in, and setup refuses an
+  organization that has members.
 
 ## Removing it
 

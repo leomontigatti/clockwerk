@@ -26,10 +26,19 @@ const answerSchema = z.object({ reason: z.string() });
 const refusals = new Map([
   [
     "invalidInput",
-    "an id is lowercase letters, digits and single dashes, the email is a real one, and the password has 12 to 128 characters",
+    "an id is lowercase letters, digits and single dashes, the email is a real one, and the password has 12 to 128 characters and no line break",
   ],
   ["alreadySetUp", "that organization already exists; nothing changed"],
   ["emailTaken", "that email already signs in to another organization; nothing changed"],
+]);
+
+/** The answers that carry no reason. */
+const statuses = new Map([
+  [
+    404,
+    "the Worker has no SETUP_SECRET, or not yet: after setting it, wait a moment and try again",
+  ],
+  [401, "the Worker has another SETUP_SECRET"],
 ]);
 
 async function main() {
@@ -61,10 +70,8 @@ async function main() {
   const answer = answerSchema.safeParse(await response.json().catch(() => null));
   const reason = answer.success
     ? (refusals.get(answer.data.reason) ?? answer.data.reason)
-    : undefined;
-  throw new Error(
-    `refused (${response.status}): ${reason ?? "404 is a Worker with no SETUP_SECRET, 401 another one"}`,
-  );
+    : (statuses.get(response.status) ?? "it may have stopped half-way: run it again");
+  throw new Error(`refused (${response.status}): ${reason}`);
 }
 
 try {
