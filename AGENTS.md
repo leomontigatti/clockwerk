@@ -19,7 +19,8 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
   passed, the review left no open finding or **ask**, and it merges clean
   (`gh pr merge <n> --squash --match-head-commit <head sha>`). A major's PR and UI SDK's wait for
   the owner.
-- **Cloudflare**: nothing is deployed. Do not deploy, or create anything there, unless asked.
+- **Cloudflare**: do not deploy, or create or change anything there, without the owner's go-ahead
+  ([deploy.md](docs/operations/deploy.md)).
 - **Validation**: [validation.md](docs/agents/validation.md) lists the commands.
 - **Coding standards** (code language and test-support files included):
   [coding-standards.md](docs/agents/coding-standards.md).
@@ -29,6 +30,8 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 ## When routed
 
 - **Running it locally**, sign-in and schemas: [local-development.md](docs/operations/local-development.md).
+- **Deploying**, secrets, creating an organization, logs and rollback:
+  [deploy.md](docs/operations/deploy.md).
 - **UI verification**: [verification.md](docs/agents/verification.md).
 - **Review** (tiers, always-ask areas, hotspots, one-way doors): [review.md](docs/agents/review.md).
 - **Pull requests**: [pull-requests.md](docs/agents/pull-requests.md).
