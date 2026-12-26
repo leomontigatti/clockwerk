@@ -17,11 +17,19 @@ const required = {
   BETTER_AUTH_URL: bindings.secret(),
 };
 
+/**
+ * Lets `pnpm setup:organization` create an organization. A deployed Worker is given it only
+ * while a setup is pending (docs/operations/deploy.md), so the build does not require it;
+ * locally a name reaches the Worker only when declared.
+ */
+const localOnly = { SETUP_SECRET: bindings.secret() };
+
 /** The Worker: its build and the Workers tests read this file. */
 export default defineConfig(({ mode }) => {
   // The Workers tests (the `test` mode) declare no secret: each test sets what it
   // needs, and nothing in a developer's `.env` reaches them.
-  const secrets = mode === "test" ? {} : required;
+  const local = mode === "development" ? localOnly : {};
+  const secrets = mode === "test" ? {} : { ...required, ...local };
   return {
     worker: {
       name: "clockwerk",
@@ -30,6 +38,9 @@ export default defineConfig(({ mode }) => {
       // A custom entry, so the Durable Object class is exported beside Start's handler.
       entrypoint: "./src/server.ts",
       observability: { enabled: true },
+      // Its only address, in a zone whose rule limits sign-in attempts: a workers.dev one
+      // would go around it (docs/operations/deploy.md).
+      domains: ["clockwerk.underthing.dev"],
       workersDev: false,
       previewUrls: false,
       // One SQLite-backed object per organization, holding all its data (ADR-0001).
