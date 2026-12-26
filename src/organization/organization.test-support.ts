@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/durable-sqlite";
+import { expect, vi } from "vite-plus/test";
 
 import { connect, pair } from "#/dev/fake-grimstroke.ts";
 import type { FakeStatus, Network } from "#/dev/fake-grimstroke.ts";
@@ -122,4 +123,36 @@ export async function setUpPairedOrganization() {
       return connection;
     },
   };
+}
+
+/** Has the contact `lid:<name>` write "Hola", and returns the conversation's id. */
+export async function bringChat(
+  at: Awaited<ReturnType<typeof setUpPairedOrganization>>,
+  name: string,
+) {
+  const chatId = `lid:${name}`;
+  const computer = await at.connect();
+  const taken = computer.handOver([
+    { type: "chat", chat_id: chatId, phone: null, name, replaces: [] },
+    {
+      type: "message",
+      chat_id: chatId,
+      message_id: "M1",
+      from_me: false,
+      at: 1000,
+      history: false,
+      kind: "text",
+      text: "Hola",
+    },
+  ]);
+  await vi.waitFor(() => expect(taken()).toBe(true));
+  const read = await at.organization.conversations(adminCaller, {
+    visibility: ["active"],
+    search: name,
+  });
+  const [conversation] = read.ok ? read.conversations : [];
+  if (!conversation) {
+    throw new Error("the conversation was not brought");
+  }
+  return conversation.id;
 }

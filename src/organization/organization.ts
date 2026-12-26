@@ -12,6 +12,23 @@ import type {
   MarkReadInput,
   VisibilityInput,
 } from "#/organization/conversations.ts";
+import {
+  createCustomer,
+  linkConversation,
+  linkVehicle,
+  listCustomers,
+  readCustomer,
+  similarCustomers,
+  updateCustomer,
+} from "#/organization/customers.ts";
+import type {
+  CustomerInput,
+  LinkConversationInput,
+  LinkVehicleInput,
+  ListInput,
+  NewCustomerInput,
+  SimilarCustomersInput,
+} from "#/organization/customers.ts";
 import { livePath } from "#/lib/live-updates.ts";
 import { migrateDatabase, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
@@ -41,6 +58,29 @@ import type {
 } from "#/organization/members.ts";
 import { queueReply } from "#/organization/outbox.ts";
 import type { ReplyInput } from "#/organization/outbox.ts";
+import {
+  answerQuote,
+  createQuote,
+  duplicateQuote,
+  listQuotes,
+  readQuote,
+  sendQuote,
+  updateQuote,
+} from "#/organization/quotes.ts";
+import type {
+  NewQuoteInput,
+  QuoteAnswerInput,
+  QuoteInput,
+  QuoteListInput,
+  SendQuoteInput,
+} from "#/organization/quotes.ts";
+import {
+  createVehicle,
+  listVehicles,
+  readVehicle,
+  updateVehicle,
+} from "#/organization/vehicles.ts";
+import type { NewVehicleInput, VehicleInput } from "#/organization/vehicles.ts";
 
 /**
  * One organization's data, in its own SQLite-backed Durable Object (ADR-0001):
@@ -74,6 +114,14 @@ export class Organization extends DurableObject {
   ): T | { ok: false; reason: Refusal } {
     const authorized = authorize(this.#database, caller, requirement);
     return authorized.ok ? work(authorized.acting) : authorized;
+  }
+
+  /** Tells every open browser of a change, unless it was refused, and gives its result back. */
+  #told<T extends { ok: boolean }>(result: T): T {
+    if (result.ok) {
+      this.#live.signal();
+    }
+    return result;
   }
 
   // Setup and sign-in: called by the Worker before any member is signed in,
@@ -187,6 +235,92 @@ export class Organization extends DurableObject {
       }
       return marked;
     });
+  }
+
+  // Customers and vehicles
+
+  customers(caller: Caller, input: ListInput) {
+    return this.as(caller, "any", () => listCustomers(this.#database, input));
+  }
+
+  customer(caller: Caller, customerId: string) {
+    return this.as(caller, "any", () => readCustomer(this.#database, customerId));
+  }
+
+  /** Who already has this phone or tax id: to warn of, never to refuse. */
+  similarCustomers(caller: Caller, input: SimilarCustomersInput) {
+    return this.as(caller, "any", () => similarCustomers(this.#database, input));
+  }
+
+  createCustomer(caller: Caller, input: NewCustomerInput) {
+    return this.as(caller, "any", () => this.#told(createCustomer(this.#database, input)));
+  }
+
+  updateCustomer(caller: Caller, input: CustomerInput) {
+    return this.as(caller, "any", () => this.#told(updateCustomer(this.#database, input)));
+  }
+
+  vehicles(caller: Caller, input: ListInput) {
+    return this.as(caller, "any", () => listVehicles(this.#database, input));
+  }
+
+  vehicle(caller: Caller, vehicleId: string) {
+    return this.as(caller, "any", () => readVehicle(this.#database, vehicleId));
+  }
+
+  createVehicle(caller: Caller, input: NewVehicleInput) {
+    return this.as(caller, "any", () => this.#told(createVehicle(this.#database, input)));
+  }
+
+  updateVehicle(caller: Caller, input: VehicleInput) {
+    return this.as(caller, "any", () => this.#told(updateVehicle(this.#database, input)));
+  }
+
+  linkVehicle(caller: Caller, input: LinkVehicleInput) {
+    return this.as(caller, "any", () => this.#told(linkVehicle(this.#database, input)));
+  }
+
+  linkConversation(caller: Caller, input: LinkConversationInput) {
+    return this.as(caller, "any", () => this.#told(linkConversation(this.#database, input)));
+  }
+
+  // Quotes
+
+  quotes(caller: Caller, input: QuoteListInput) {
+    return this.as(caller, "any", () => listQuotes(this.#database, input));
+  }
+
+  quote(caller: Caller, quoteId: string) {
+    return this.as(caller, "any", () => readQuote(this.#database, quoteId));
+  }
+
+  createQuote(caller: Caller, input: NewQuoteInput) {
+    return this.as(caller, "any", (acting) =>
+      this.#told(createQuote(this.#database, acting, input)),
+    );
+  }
+
+  updateQuote(caller: Caller, input: QuoteInput) {
+    return this.as(caller, "any", () => this.#told(updateQuote(this.#database, input)));
+  }
+
+  duplicateQuote(caller: Caller, quoteId: string) {
+    return this.as(caller, "any", (acting) =>
+      this.#told(duplicateQuote(this.#database, acting, quoteId)),
+    );
+  }
+
+  /** Queues a quote as a message, which goes out at once when it can. */
+  sendQuote(caller: Caller, input: SendQuoteInput) {
+    return this.as(caller, "any", (acting) => {
+      const sent = sendQuote(this.#database, acting, input);
+      this.#grimstroke.sendNext();
+      return this.#told(sent);
+    });
+  }
+
+  answerQuote(caller: Caller, input: QuoteAnswerInput) {
+    return this.as(caller, "any", () => this.#told(answerQuote(this.#database, input)));
   }
 
   // Members

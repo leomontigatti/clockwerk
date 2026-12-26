@@ -61,29 +61,41 @@ export function queueReply(
     if (!content) {
       return { ok: false, reason: "invalidInput" } as const;
     }
-    tx.insert(message)
-      .values({
-        conversationId,
-        replyId,
-        fromMe: true,
-        messageId: `3EB0${randomBytes(9).toString("hex").toUpperCase()}`,
-        at: Date.now(),
-        sortAt: lastPlace,
-        ...content,
-        status: "waiting",
-        sentBy: acting.userId,
-      })
-      .onConflictDoNothing({ target: message.replyId })
-      .run();
+    addToQueue(tx, acting, { conversationId, replyId, ...content });
     return { ok: true } as const;
   });
 }
+
+type Outgoing = Pick<typeof message.$inferInsert, "conversationId" | "replyId"> & Content;
+
+/** Writes a message at the end of the queue, and returns its id; undefined when its `replyId` is there. */
+export function addToQueue(writer: Writer, acting: Acting, outgoing: Outgoing) {
+  return writer
+    .insert(message)
+    .values({
+      ...outgoing,
+      fromMe: true,
+      messageId: `3EB0${randomBytes(9).toString("hex").toUpperCase()}`,
+      at: Date.now(),
+      sortAt: lastPlace,
+      status: "waiting",
+      sentBy: acting.userId,
+    })
+    .onConflictDoNothing({ target: message.replyId })
+    .returning({ id: message.id })
+    .get()?.id;
+}
+
+type Content = Pick<
+  typeof message.$inferInsert,
+  "kind" | "text" | "mediaId" | "fileName" | "seconds"
+>;
 
 /** What a reply says, by the file it carries; null when it says nothing, or its file is not here. */
 function contentOf(
   writer: Writer,
   { text, media: file }: z.output<typeof replySchema>,
-): Pick<typeof message.$inferInsert, "kind" | "text" | "mediaId" | "fileName" | "seconds"> | null {
+): Content | null {
   if (!file) {
     return text === "" ? null : { kind: "text", text };
   }

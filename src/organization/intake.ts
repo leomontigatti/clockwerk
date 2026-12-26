@@ -9,6 +9,7 @@ import {
   conversation,
   media,
   message,
+  quote,
   sendAttempt,
   whatsappLink,
 } from "#/organization/schema.ts";
@@ -212,6 +213,18 @@ function mergeConversation(
     .set({ conversationId: targetId })
     .where(eq(contactAlias.conversationId, old.id))
     .run();
+  writer
+    .update(quote)
+    .set({ conversationId: targetId })
+    .where(eq(quote.conversationId, old.id))
+    .run();
+  if (old.customerId !== null) {
+    writer
+      .update(conversation)
+      .set({ customerId: old.customerId })
+      .where(and(eq(conversation.id, targetId), isNull(conversation.customerId)))
+      .run();
+  }
   seeAnswered(writer, targetId);
   // What staff chose for the contact holds under its new id: of two choices, the one that shows less.
   const showLess = visibilityNames.slice(0, visibilityNames.indexOf(old.visibility));
@@ -230,6 +243,7 @@ function absorb(writer: Writer, kept: MessageRow, dropped: MessageRow) {
     .set({ messageId: kept.id })
     .where(eq(sendAttempt.messageId, dropped.id))
     .run();
+  writer.update(quote).set({ messageId: kept.id }).where(eq(quote.messageId, dropped.id)).run();
   writer.delete(message).where(eq(message.id, dropped.id)).run();
   if (kept.kind === "unsupported" && dropped.kind !== null) {
     change(writer, kept, contentOf(dropped));

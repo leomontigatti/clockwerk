@@ -34,11 +34,37 @@ What an `admin` types once into `grimstroke` to connect it to the `organization`
 number to `grimstroke`, by QR, is another step.
 _Avoid_: link code, QR
 
+## Customers
+
+**`customer`** — ui: "Cliente"
+A person or company that buys. Has any number of `vehicle`s and `conversation`s.
+_Avoid_: client, contact (the other side of a `conversation`, who may be nobody's customer yet)
+
+**`vehicle`** — ui: "Vehículo"
+A car or truck parts are bought for. May have several `customer`s, or none.
+_Avoid_: car
+
+## Quotes
+
+**`quote`** — ui: "Presupuesto"
+Prices offered for parts, to a `customer` or in a `conversation`. With no customer of its own, it is
+for the conversation's. Its number is its own from the start, as a draft.
+_Avoid_: estimate, budget, order
+
+**`quoteStatuses`** — ui: "Borrador", "Enviado", "Aceptado", "Rechazado"
+`draft` changes freely; `sent` never does again, only what the customer answered: `accepted` or
+`rejected`.
+
+**`quoteLine`** — ui: "Repuesto"
+One part of a `quote`: what it is, how many, and the price of each, in pesos with IVA included. A
+draft may lack a price.
+_Avoid_: item, product
+
 ## Inbox
 
 **`conversation`** — ui: "Conversación"
-The one-to-one WhatsApp chat with one contact. A contact WhatsApp starts naming in another way keeps
-its conversation.
+The one-to-one WhatsApp chat with one contact. Belongs to one `customer` at most. A contact WhatsApp
+starts naming in another way keeps its conversation.
 _Avoid_: chat, thread
 
 **`visibility`** — ui: "Activa", "Ignorada", "Oculta"
