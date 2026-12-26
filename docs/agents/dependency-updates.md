@@ -46,7 +46,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 1. **Move to the newest release of stack**, when it is newer than the one the workflows pin:
    `gh release list -R leomontigatti/stack` lists them, then `pnpm stack:sync --to <release>` and
-   `pnpm install`.
+   `pnpm install`. When it moves any shared version by a major, Node, pnpm and the tools included, it
+   gets a PR of its own, which the owner merges, and the week's PR goes on without it.
 2. **Retry each exception** in `stack.json`: remove it, sync, and run what its reason says broke.
    One that still breaks goes back.
 3. **Update the rest within each range**: `pnpm update`. It moves this project's own caret ranges and

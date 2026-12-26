@@ -17,7 +17,7 @@ import process from "node:process";
 
 const repository = "https://github.com/leomontigatti/stack";
 const workflows = path.join(".github", "workflows");
-const pin = /(leomontigatti\/stack\/[\w./-]+)@([0-9a-f]{40})( # \S+)?/g;
+const pin = /(leomontigatti\/stack\/[\w./-]+)@(\S+)( # \S+)?/g;
 
 const workflowFiles = () =>
   readdirSync(workflows)
@@ -31,6 +31,10 @@ function pinnedCommit() {
     ),
   );
   const [commit] = commits;
+  const loose = [...commits].find((ref) => !/^[0-9a-f]{40}$/.test(ref ?? ""));
+  if (loose !== undefined) {
+    throw new Error(`A workflow uses stack at ${loose}, which is no commit: pin one.`);
+  }
   if (commits.size !== 1 || commit === undefined) {
     throw new Error(
       `The workflows pin ${commits.size} commits of stack, not one: run \`pnpm stack:sync --to <release>\`.`,
@@ -52,9 +56,8 @@ function releaseCommit(release) {
   return commit;
 }
 
-/** @param {string} release */
-function movePin(release) {
-  const commit = releaseCommit(release);
+/** @param {string} commit @param {string} release */
+function movePin(commit, release) {
   for (const file of workflowFiles()) {
     const content = readFileSync(file, "utf8");
     const moved = content.replace(pin, (_, target) => `${target}@${commit} # ${release}`);
@@ -62,29 +65,29 @@ function movePin(release) {
   }
 }
 
-/** @param {string} directory */
-function fetchPinned(directory) {
+/** @param {string} directory @param {string} commit */
+function fetchCommit(directory, commit) {
   const git = (/** @type {string[]} */ ...args) =>
     execFileSync("git", ["-C", directory, ...args], { stdio: ["ignore", "ignore", "inherit"] });
   git("init", "-q");
-  git("fetch", "-q", "--depth", "1", repository, pinnedCommit());
+  git("fetch", "-q", "--depth", "1", repository, commit);
   git("checkout", "-q", "FETCH_HEAD");
 }
 
 const args = process.argv.slice(2);
 const to = args.indexOf("--to");
-if (to !== -1) {
-  const [, release] = args.splice(to, 2);
-  if (!release) throw new Error("--to needs a release, such as v1.2.0.");
-  movePin(release);
-}
+const release = to === -1 ? undefined : args.splice(to, 2)[1];
+if (to !== -1 && !release) throw new Error("--to needs a release, such as v1.2.0.");
 const local = process.env.STACK_DIR;
 const directory = local || mkdtempSync(path.join(tmpdir(), "stack-"));
 try {
-  if (!local) fetchPinned(directory);
+  const commit = release ? releaseCommit(release) : local ? "" : pinnedCommit();
+  if (!local) fetchCommit(directory, commit);
   const sync = path.join(directory, "sync.mjs");
-  process.exitCode =
-    spawnSync(process.execPath, [sync, ".", ...args], { stdio: "inherit" }).status ?? 1;
+  const { status } = spawnSync(process.execPath, [sync, ".", ...args], { stdio: "inherit" });
+  // Last, so a sync that stops leaves the project whole at the release it was on.
+  if (status === 0 && release) movePin(commit, release);
+  process.exitCode = status ?? 1;
 } finally {
   if (!local) rmSync(directory, { recursive: true, force: true });
 }
