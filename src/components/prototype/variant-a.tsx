@@ -1,28 +1,48 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CarIcon, LinkIcon, PanelRightIcon, PencilIcon, PlusIcon, UnlinkIcon } from "lucide-react";
+import type { LinkProps } from "@tanstack/react-router";
+import {
+  CarIcon,
+  CheckIcon,
+  CopyIcon,
+  FileTextIcon,
+  LinkIcon,
+  MessagesSquareIcon,
+  PanelRightIcon,
+  PencilIcon,
+  PlusIcon,
+  ReceiptTextIcon,
+  SendIcon,
+  TagIcon,
+  TriangleAlertIcon,
+  UndoIcon,
+  UnlinkIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "#/components/page-header.tsx";
 import {
+  chatOf,
   chatOwner,
   customerOf,
   linkChat,
   linkVehicle,
   newQuote,
+  saveQuote,
   useWorld,
+  whyNotSent,
 } from "#/components/prototype/data.ts";
-import type { Quote } from "#/components/prototype/data.ts";
+import type { Customer, Quote, Vehicle } from "#/components/prototype/data.ts";
+import { DataTable } from "#/components/prototype/data-table.tsx";
+import type { Column, Filter } from "#/components/prototype/data-table.tsx";
 import {
   CustomerForm,
-  Detail,
   LineEditor,
   LineTable,
   MessagePreview,
-  New,
-  Picker,
-  QuoteActions,
-  SearchBox,
   StatusBadge,
   Total,
   ValidDays,
@@ -30,589 +50,1062 @@ import {
   VehicleForm,
   nameOf,
   partsOf,
+  statusLabels,
   totalOf,
   useWhom,
 } from "#/components/prototype/parts.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTrigger,
+} from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Card, CardAction, CardContent, CardHeader } from "#/components/ui/card.tsx";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "#/components/ui/command.tsx";
+import {
+  DataList,
+  DataListItem,
+  DataListItemLabel,
+  DataListItemValue,
+} from "#/components/ui/data-list.tsx";
+import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "#/components/ui/item.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
+import { quoteTotal } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
 
-// PROTOTYPE, variant A: every record has a page of its own, reached from the menu. Beside a
-// conversation there is a narrow column that sums the customer up and links to those pages.
+// PROTOTYPE, variant A: every record has a page of its own, reached from the menu, with mirana's
+// lists and record pages. Forms open in a dialog; a quote's lines, which are a list, do not.
+// Beside a conversation there is a narrow column that sums the customer up.
 
-function Card(props: { title: string; action?: ReactNode; children: ReactNode }) {
+// The dialogs
+
+type Kind = "customer" | "vehicle";
+
+const words = {
+  customer: {
+    create: "Nuevo cliente",
+    edit: "Editar cliente",
+    link: "Vincular un cliente",
+    search: "Buscar por nombre o teléfono",
+  },
+  vehicle: {
+    create: "Nuevo vehículo",
+    edit: "Editar vehículo",
+    link: "Vincular un vehículo",
+    search: "Buscar por marca, modelo o patente",
+  },
+};
+
+interface Shown {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** A customer's or a vehicle's form, over the page it was opened from. */
+function RecordDialog(
+  props: Shown & { onSaved?: (id: string) => void } & (
+      | { kind: "customer"; start?: Partial<Customer> }
+      | { kind: "vehicle"; start?: Partial<Vehicle> }
+    ),
+) {
+  const { open, onOpenChange } = props;
+  const close = () => onOpenChange(false);
+  const form = {
+    columns: true,
+    dialog: true,
+    onCancel: close,
+    onSaved: (id: string) => {
+      close();
+      props.onSaved?.(id);
+    },
+  };
   return (
-    <section className="flex flex-col gap-3 rounded-xl border p-4">
-      <header className="flex min-h-8 items-center justify-between gap-2">
-        <h2 className="text-sm font-medium">{props.title}</h2>
-        {props.action}
-      </header>
-      {props.children}
-    </section>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="xl">
+        <DialogHeader title={words[props.kind][props.start?.id ? "edit" : "create"]} />
+        {props.kind === "customer" ? (
+          <CustomerForm start={props.start} {...form} />
+        ) : (
+          <VehicleForm start={props.start} {...form} />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function Table(props: { head: string[]; children: ReactNode }) {
+/** Finds a record, or creates it in the same dialog. */
+function PickDialog(
+  props: Shown & {
+    kind: Kind;
+    title?: string;
+    except?: string[];
+    /** What a new customer starts with. */
+    start?: Partial<Customer>;
+    onPick: (id: string) => void;
+  },
+) {
+  const { kind, open, onOpenChange } = props;
+  const { customers, vehicles } = useWorld();
+  const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const change = (next: boolean) => {
+    onOpenChange(next);
+    if (next) {
+      setQuery("");
+      setCreating(false);
+    }
+  };
+  const pick = (id: string) => {
+    change(false);
+    props.onPick(id);
+  };
+  const holds = searcher(query);
+  const options =
+    kind === "customer"
+      ? customers.map(({ id, name, phone }) => ({ id, name, note: phone }))
+      : vehicles.map((one) => ({ id: one.id, name: nameOf(one), note: one.licencePlate }));
+  const form = {
+    columns: true,
+    dialog: true,
+    onSaved: pick,
+    onCancel: () => setCreating(false),
+  };
+  const Icon = kind === "customer" ? UsersIcon : CarIcon;
   return (
-    <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-muted-foreground text-start">
-          <tr>
-            {props.head.map((title) => (
-              <th key={title} className="px-3 py-2 text-start font-medium whitespace-nowrap">
-                {title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">{props.children}</tbody>
-      </table>
-    </div>
+    <Dialog open={open} onOpenChange={change}>
+      <DialogContent size={creating ? "xl" : "md"}>
+        <DialogHeader title={creating ? words[kind].create : (props.title ?? words[kind].link)} />
+        {creating && kind === "customer" && <CustomerForm start={props.start} {...form} />}
+        {creating && kind === "vehicle" && <VehicleForm {...form} />}
+        {!creating && (
+          <Command
+            label={words[kind].search}
+            shouldFilter={false}
+            query={query}
+            onQueryChange={(next) => setQuery(next)}
+            className="p-0"
+          >
+            <CommandInput placeholder={words[kind].search} />
+            <CommandList>
+              <CommandEmpty>Sin resultados.</CommandEmpty>
+              <CommandGroup>
+                {options
+                  .filter(
+                    ({ id, name, note }) =>
+                      !props.except?.includes(id) &&
+                      holds({ texts: [name, note], numbers: [note] }),
+                  )
+                  .map(({ id, name, note }) => (
+                    <CommandItem key={id} value={id} onSelect={() => pick(id)}>
+                      <Icon aria-hidden /> {name}
+                      <CommandShortcut className="tracking-normal">{note}</CommandShortcut>
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+              <CommandSeparator />
+              <CommandGroup>
+                <CommandItem value="nuevo" onSelect={() => setCreating(true)}>
+                  <PlusIcon aria-hidden /> {words[kind].create}
+                </CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-const cell = "px-3 py-2.5";
+function useDialog() {
+  const [open, onOpenChange] = useState(false);
+  return { show: () => onOpenChange(true), shown: { open, onOpenChange } };
+}
 
-function Page(props: { title: string; children: ReactNode }) {
+// The lists
+
+const ListPage = (props: { title: string; action: ReactNode; children: ReactNode }) => (
+  <>
+    <PageHeader title={props.title} actions={props.action} />
+    <div className="flex flex-col gap-4 p-4 pb-20">{props.children}</div>
+  </>
+);
+
+/** An action of the page: on a phone, its icon alone. */
+function HeaderButton(props: {
+  icon: LucideIcon;
+  label: string;
+  variant?: "default" | "outline" | "ghost";
+  onClick: () => void;
+}) {
+  return (
+    <Button variant={props.variant} aria-label={props.label} onClick={props.onClick}>
+      <props.icon aria-hidden /> <span className="max-sm:hidden">{props.label}</span>
+    </Button>
+  );
+}
+
+/** The cell that names a row, the only one that opens it. */
+const RowLink = (props: LinkProps & { children: ReactNode }) => (
+  <Link {...props} className="font-medium underline-offset-4 hover:underline" />
+);
+
+const orDash = (text: string) => text || <span className="text-muted-foreground">–</span>;
+
+const yesNo = [
+  { value: "si", label: "Con" },
+  { value: "no", label: "Sin" },
+];
+const withOrWithout = (what: string) =>
+  yesNo.map(({ value, label }) => ({ value, label: `${label} ${what}` }));
+
+type CustomerRow = Customer & { vehicles: string; hasChat: boolean };
+
+const customerColumns: Column<CustomerRow>[] = [
+  {
+    id: "name",
+    header: "Nombre",
+    sortBy: ({ name }) => name,
+    cell: ({ id, name }) => (
+      <RowLink to="/clientes/$id" params={{ id }}>
+        {name}
+      </RowLink>
+    ),
+  },
+  { id: "phone", header: "Teléfono", cell: ({ phone }) => phone },
+  { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orDash(taxId) },
+  { id: "vehicles", header: "Vehículos", cell: ({ vehicles }) => orDash(vehicles) },
+];
+
+const ivaOptions = ["Responsable inscripto", "Monotributista", "Exento", "Consumidor final"];
+
+const customerFilters: Filter<CustomerRow>[] = [
+  {
+    id: "vehicle",
+    label: "Vehículo",
+    icon: CarIcon,
+    options: withOrWithout("vehículo"),
+    holds: ({ vehicles }, value) => (vehicles !== "") === (value === "si"),
+  },
+  {
+    id: "chat",
+    label: "Conversación",
+    icon: MessagesSquareIcon,
+    options: withOrWithout("conversación"),
+    holds: ({ hasChat }, value) => hasChat === (value === "si"),
+  },
+  {
+    id: "iva",
+    label: "Condición de IVA",
+    icon: ReceiptTextIcon,
+    options: ivaOptions.map((value) => ({ value, label: value })),
+    holds: ({ ivaCondition }, value) => ivaCondition === value,
+  },
+];
+
+export function CustomersA() {
+  const { customers, vehicles, chats } = useWorld();
+  const navigate = useNavigate();
+  const adding = useDialog();
+  return (
+    <ListPage
+      title="Clientes"
+      action={<HeaderButton icon={PlusIcon} label="Nuevo cliente" onClick={adding.show} />}
+    >
+      <DataTable
+        icon={UsersIcon}
+        rows={customers.map((customer) => ({
+          ...customer,
+          vehicles: vehicles
+            .filter((one) => one.customers.includes(customer.id))
+            .map(nameOf)
+            .join(", "),
+          hasChat: chats.some(({ customerId }) => customerId === customer.id),
+        }))}
+        columns={customerColumns}
+        search={{
+          label: "Buscar cliente",
+          placeholder: "Nombre, teléfono o CUIT",
+          of: ({ name, phone, taxId }) => ({ texts: [name], numbers: [phone, taxId] }),
+        }}
+        filters={customerFilters}
+      />
+      <RecordDialog
+        kind="customer"
+        {...adding.shown}
+        onSaved={(id) => void navigate({ to: "/clientes/$id", params: { id } })}
+      />
+    </ListPage>
+  );
+}
+
+type VehicleRow = Vehicle & { owners: string };
+
+const vehicleColumns: Column<VehicleRow>[] = [
+  {
+    id: "name",
+    header: "Vehículo",
+    sortBy: nameOf,
+    cell: (one) => (
+      <RowLink to="/vehiculos/$id" params={{ id: one.id }}>
+        {nameOf(one)}
+      </RowLink>
+    ),
+  },
+  { id: "engine", header: "Motor", cell: ({ engine }) => orDash(engine) },
+  { id: "plate", header: "Patente", cell: ({ licencePlate }) => orDash(licencePlate) },
+  { id: "owners", header: "Clientes", cell: ({ owners }) => orDash(owners) },
+];
+
+export function VehiclesA() {
+  const { customers, vehicles } = useWorld();
+  const navigate = useNavigate();
+  const adding = useDialog();
+  const brands = [...new Set(vehicles.map(({ brand }) => brand))].toSorted();
+  return (
+    <ListPage
+      title="Vehículos"
+      action={<HeaderButton icon={PlusIcon} label="Nuevo vehículo" onClick={adding.show} />}
+    >
+      <DataTable
+        icon={CarIcon}
+        rows={vehicles.map((one) => ({
+          ...one,
+          owners: customers
+            .filter(({ id }) => one.customers.includes(id))
+            .map(({ name }) => name)
+            .join(", "),
+        }))}
+        columns={vehicleColumns}
+        search={{
+          label: "Buscar vehículo",
+          placeholder: "Modelo, patente o chasis",
+          of: (one) => ({
+            texts: [nameOf(one), one.licencePlate, one.vin, one.engine],
+            numbers: [],
+          }),
+        }}
+        filters={[
+          {
+            id: "brand",
+            label: "Marca",
+            icon: TagIcon,
+            options: brands.map((value) => ({ value, label: value })),
+            holds: ({ brand }, value) => brand === value,
+          },
+          {
+            id: "owner",
+            label: "Cliente",
+            icon: UsersIcon,
+            options: withOrWithout("cliente"),
+            holds: ({ owners }, value) => (owners !== "") === (value === "si"),
+          },
+        ]}
+      />
+      <RecordDialog
+        kind="vehicle"
+        {...adding.shown}
+        onSaved={(id) => void navigate({ to: "/vehiculos/$id", params: { id } })}
+      />
+    </ListPage>
+  );
+}
+
+type QuoteRow = Quote & { customer: string; vehicle: string };
+
+const quoteColumns: Column<QuoteRow>[] = [
+  {
+    id: "number",
+    header: "Número",
+    sortBy: ({ number }) => number,
+    cell: ({ id, number }) => (
+      <RowLink to="/presupuestos/$id" params={{ id }}>
+        N° {number}
+      </RowLink>
+    ),
+  },
+  {
+    id: "customer",
+    header: "Cliente",
+    sortBy: ({ customer }) => customer,
+    cell: ({ customer }) => customer,
+  },
+  {
+    id: "parts",
+    header: "Repuestos",
+    cell: (quote) => (
+      <span className="text-muted-foreground block max-w-80 truncate">{partsOf(quote)}</span>
+    ),
+  },
+  {
+    id: "total",
+    header: "Total",
+    sortBy: ({ lines }) => quoteTotal(lines) ?? -1,
+    cell: totalOf,
+  },
+  { id: "day", header: "Fecha", sortBy: ({ number }) => number, cell: ({ day }) => day },
+  {
+    id: "status",
+    header: "Estado",
+    sortBy: ({ status }) => statusLabels[status].label,
+    cell: ({ status }) => <StatusBadge status={status} />,
+  },
+];
+
+export function QuotesA() {
+  const from = useWorld();
+  const rows = from.quotes.map((quote) => {
+    const vehicle = from.vehicles.find(({ id }) => id === quote.vehicleId);
+    return {
+      ...quote,
+      customer: customerOf(from, quote)?.name ?? (quote.chat ? `${quote.chat} (sin cliente)` : ""),
+      vehicle: vehicle ? nameOf(vehicle) : "",
+    };
+  });
+  const customers = [...new Set(rows.map(({ customer }) => customer))].toSorted();
+  return (
+    <ListPage title="Presupuestos" action={<NewQuoteFor />}>
+      <DataTable
+        icon={FileTextIcon}
+        rows={rows}
+        columns={quoteColumns}
+        search={{
+          label: "Buscar presupuesto",
+          placeholder: "Número, cliente o repuesto",
+          of: (quote) => ({
+            texts: [
+              quote.customer,
+              quote.vehicle,
+              String(quote.number),
+              ...quote.lines.flatMap(({ description, partNumber }) => [
+                description,
+                partNumber ?? "",
+              ]),
+            ],
+            numbers: [],
+          }),
+        }}
+        filters={[
+          {
+            id: "status",
+            label: "Estado",
+            icon: FileTextIcon,
+            options: Object.entries(statusLabels).map(([value, { label }]) => ({ value, label })),
+            holds: ({ status }, value) => status === value,
+          },
+          {
+            id: "customer",
+            label: "Cliente",
+            icon: UsersIcon,
+            options: customers.map((value) => ({ value, label: value })),
+            holds: ({ customer }, value) => customer === value,
+          },
+        ]}
+      />
+    </ListPage>
+  );
+}
+
+function useNewQuote() {
+  const navigate = useNavigate();
+  return (from: Parameters<typeof newQuote>[0]) =>
+    void navigate({ to: "/presupuestos/$id", params: { id: newQuote(from) } });
+}
+
+/** From the list a quote starts by whom it is for; its lines are written on its page. */
+function NewQuoteFor() {
+  const start = useNewQuote();
+  const picking = useDialog();
   return (
     <>
-      <PageHeader title={props.title} />
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-20">{props.children}</div>
+      <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={picking.show} />
+      <PickDialog
+        kind="customer"
+        title="¿Para quién es el presupuesto?"
+        {...picking.shown}
+        onPick={(customerId) => start({ customerId })}
+      />
     </>
   );
 }
 
-export function CustomersA() {
-  const { customers, vehicles } = useWorld();
-  const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
-  const navigate = useNavigate();
-  const holds = searcher(search);
+// The record pages
+
+function RecordPage(props: {
+  title: string;
+  parent: { label: string; to: LinkProps["to"] };
+  status?: ReactNode;
+  actions?: ReactNode;
+  alert?: ReactNode;
+  /** The narrow column, at the end; on a phone, first unless `mainFirst`. */
+  side: ReactNode;
+  mainFirst?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Page title="Clientes">
-      <div className="flex gap-2">
-        <SearchBox
-          label="Buscar cliente"
-          placeholder="Buscar por nombre, teléfono o CUIT"
-          value={search}
-          onChange={setSearch}
-        />
-        <Button onClick={() => setAdding(true)}>
-          <PlusIcon aria-hidden /> Nuevo cliente
-        </Button>
+    <>
+      <PageHeader
+        title={props.title}
+        parent={props.parent}
+        status={props.status}
+        actions={props.actions}
+      />
+      <div className="flex flex-col gap-4 p-4 pb-20">
+        {props.alert}
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
+          <div className="flex flex-col gap-4 lg:col-span-2">{props.children}</div>
+          <div className={`flex flex-col gap-4 lg:order-none ${props.mainFirst ? "" : "-order-1"}`}>
+            {props.side}
+          </div>
+        </div>
       </div>
-      {adding && (
-        <Card title="Nuevo cliente">
-          <CustomerForm
-            columns
-            onCancel={() => setAdding(false)}
-            onSaved={(id) => void navigate({ to: "/clientes/$id", params: { id } })}
-          />
-        </Card>
-      )}
-      <div className="flex items-center gap-2 text-xs">
-        Tabla <New />
-      </div>
-      <Table head={["Nombre", "Teléfono", "CUIT o DNI", "Vehículos"]}>
-        {customers
-          .filter(({ name, phone, taxId }) => holds({ texts: [name], numbers: [phone, taxId] }))
-          .map(({ id, name, phone, taxId }) => (
-            <tr key={id} className="hover:bg-muted/50">
-              <td className={cell}>
-                <Link to="/clientes/$id" params={{ id }} className="font-medium hover:underline">
-                  {name}
-                </Link>
-              </td>
-              <td className={`${cell} whitespace-nowrap`}>{phone}</td>
-              <td className={`${cell} whitespace-nowrap`}>{taxId || "–"}</td>
-              <td className={cell}>
-                {vehicles
-                  .filter((vehicle) => vehicle.customers.includes(id))
-                  .map(nameOf)
-                  .join(", ") || "–"}
-              </td>
-            </tr>
-          ))}
-      </Table>
-    </Page>
+    </>
   );
 }
 
-export function VehiclesA() {
-  const { customers, vehicles } = useWorld();
-  const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
-  const navigate = useNavigate();
-  const holds = searcher(search);
-  return (
-    <Page title="Vehículos">
-      <div className="flex gap-2">
-        <SearchBox
-          label="Buscar vehículo"
-          placeholder="Buscar por marca, modelo, patente o chasis"
-          value={search}
-          onChange={setSearch}
-        />
-        <Button onClick={() => setAdding(true)}>
-          <PlusIcon aria-hidden /> Nuevo vehículo
-        </Button>
-      </div>
-      {adding && (
-        <Card title="Nuevo vehículo">
-          <VehicleForm
-            columns
-            onCancel={() => setAdding(false)}
-            onSaved={(id) => void navigate({ to: "/vehiculos/$id", params: { id } })}
-          />
-        </Card>
-      )}
-      <Table head={["Vehículo", "Motor", "Patente", "Clientes"]}>
-        {vehicles
-          .filter((one) =>
-            holds({ texts: [nameOf(one), one.licencePlate, one.vin, one.engine], numbers: [] }),
-          )
-          .map((one) => (
-            <tr key={one.id} className="hover:bg-muted/50">
-              <td className={cell}>
-                <Link
-                  to="/vehiculos/$id"
-                  params={{ id: one.id }}
-                  className="font-medium hover:underline"
-                >
-                  {nameOf(one)}
-                </Link>
-              </td>
-              <td className={cell}>{one.engine || "–"}</td>
-              <td className={cell}>{one.licencePlate || "–"}</td>
-              <td className={cell}>
-                {customers
-                  .filter(({ id }) => one.customers.includes(id))
-                  .map(({ name }) => name)
-                  .join(", ") || "–"}
-              </td>
-            </tr>
-          ))}
-      </Table>
-    </Page>
-  );
-}
-
-function QuoteTableRow({ quote }: { quote: Quote }) {
-  const whom = useWhom(quote);
-  return (
-    <tr className="hover:bg-muted/50">
-      <td className={cell}>
-        <Link
-          to="/presupuestos/$id"
-          params={{ id: quote.id }}
-          className="font-medium whitespace-nowrap hover:underline"
-        >
-          N° {quote.number}
-        </Link>
-      </td>
-      <td className={cell}>
-        <StatusBadge status={quote.status} />
-      </td>
-      <td className={cell}>{whom}</td>
-      <td className={`${cell} text-muted-foreground max-w-64 truncate`}>{partsOf(quote)}</td>
-      <td className={`${cell} whitespace-nowrap tabular-nums`}>{totalOf(quote)}</td>
-      <td className={`${cell} text-muted-foreground whitespace-nowrap`}>{quote.day}</td>
-    </tr>
-  );
-}
-
-const QuoteTable = ({ quotes }: { quotes: Quote[] }) => (
-  <Table head={["Número", "Estado", "Para", "Repuestos", "Total", "Fecha"]}>
-    {quotes.map((quote) => (
-      <QuoteTableRow key={quote.id} quote={quote} />
-    ))}
-  </Table>
+const Missing = (props: { title: string; children: ReactNode }) => (
+  <>
+    <PageHeader title={props.title} />
+    <p className="p-4 text-sm">{props.children}</p>
+  </>
 );
 
-export function QuotesA() {
-  const { quotes } = useWorld();
+const RecordCard = (props: { title: string; action?: ReactNode; children: ReactNode }) => (
+  <Card>
+    <CardHeader title={props.title}>
+      {props.action && <CardAction>{props.action}</CardAction>}
+    </CardHeader>
+    <CardContent>{props.children}</CardContent>
+  </Card>
+);
+
+const IconButton = (props: { icon: LucideIcon; label: string; onClick: () => void }) => (
+  <Button variant="ghost" size="icon-sm" aria-label={props.label} onClick={props.onClick}>
+    <props.icon aria-hidden />
+  </Button>
+);
+
+const EditButton = ({ onClick }: { onClick: () => void }) => (
+  <Button variant="ghost" size="sm" onClick={onClick}>
+    <PencilIcon aria-hidden /> Editar
+  </Button>
+);
+
+const None = ({ children }: { children: ReactNode }) => (
+  <p className="text-muted-foreground text-sm">{children}</p>
+);
+
+const Data = ({ rows }: { rows: { label: string; value: ReactNode }[] }) => (
+  <DataList className="gap-0">
+    {rows.map(({ label, value }) => (
+      <DataListItem key={label} className="items-start! py-1.5">
+        <DataListItemLabel className="w-32 font-normal">{label}</DataListItemLabel>
+        <DataListItemValue className="min-w-0 wrap-anywhere">
+          {typeof value === "string" ? orDash(value) : value}
+        </DataListItemValue>
+      </DataListItem>
+    ))}
+  </DataList>
+);
+
+/** A record linked to this one: its name opens it, and it can be unlinked. */
+const LinkedItem = (props: {
+  icon: LucideIcon;
+  link: ReactNode;
+  note?: string;
+  unlink?: { label: string; onClick: () => void };
+}) => (
+  <Item size="xs" variant="outline">
+    <ItemMedia variant="icon">
+      <props.icon aria-hidden />
+    </ItemMedia>
+    <ItemContent>
+      <ItemTitle>{props.link}</ItemTitle>
+      {props.note && <ItemDescription>{props.note}</ItemDescription>}
+    </ItemContent>
+    {props.unlink && (
+      <ItemActions>
+        <IconButton icon={UnlinkIcon} {...props.unlink} />
+      </ItemActions>
+    )}
+  </Item>
+);
+
+/** A record's quotes, the newest first. */
+function QuoteItems({ quotes }: { quotes: Quote[] }) {
+  if (quotes.length === 0) {
+    return <None>No tiene presupuestos.</None>;
+  }
   return (
-    <Page title="Presupuestos">
-      <QuoteTable quotes={quotes} />
-    </Page>
+    <ItemGroup>
+      {quotes.map((quote) => (
+        <Item
+          key={quote.id}
+          size="sm"
+          variant="outline"
+          render={<Link to="/presupuestos/$id" params={{ id: quote.id }} />}
+        >
+          <ItemContent className="min-w-0">
+            <ItemTitle>
+              N° {quote.number} · {totalOf(quote)}
+            </ItemTitle>
+            <ItemDescription className="line-clamp-1">
+              {quote.day} · {partsOf(quote)}
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <StatusBadge status={quote.status} />
+          </ItemActions>
+        </Item>
+      ))}
+    </ItemGroup>
   );
 }
-
-const NewQuoteButton = (props: { from: Parameters<typeof newQuote>[0]; small?: boolean }) => {
-  const navigate = useNavigate();
-  return (
-    <Button
-      size={props.small ? "sm" : "default"}
-      variant={props.small ? "outline" : "default"}
-      onClick={() =>
-        void navigate({ to: "/presupuestos/$id", params: { id: newQuote(props.from) } })
-      }
-    >
-      <PlusIcon aria-hidden /> Nuevo presupuesto
-    </Button>
-  );
-};
 
 export function CustomerA({ id }: { id: string }) {
   const from = useWorld();
+  const startQuote = useNewQuote();
+  const editing = useDialog();
+  const linking = useDialog();
   const customer = from.customers.find((one) => one.id === id);
-  const [editing, setEditing] = useState(false);
-  const [picking, setPicking] = useState<"no" | "pick" | "new">("no");
   if (!customer) {
-    return <Page title="Clientes">No encontramos este cliente.</Page>;
+    return <Missing title="Clientes">No encontramos este cliente.</Missing>;
   }
   const vehicles = from.vehicles.filter((one) => one.customers.includes(id));
   const chats = from.chats.filter((chat) => chat.customerId === id);
   return (
-    <Page title={customer.name}>
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-        <div className="flex flex-col gap-4">
-          <Card
-            title="Datos"
-            action={
-              <Button variant="ghost" size="sm" onClick={() => setEditing(!editing)}>
-                <PencilIcon aria-hidden /> Editar
-              </Button>
-            }
-          >
-            {editing ? (
-              <CustomerForm
-                columns
-                start={customer}
-                onSaved={() => setEditing(false)}
-                onCancel={() => setEditing(false)}
-              />
-            ) : (
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <Detail label="Teléfono">{customer.phone}</Detail>
-                <Detail label="Email">{customer.email || "–"}</Detail>
-                <Detail label="Dirección de entrega">{customer.deliveryAddress || "–"}</Detail>
-                <Detail label="Razón social">{customer.legalName || "–"}</Detail>
-                <Detail label="CUIT o DNI">{customer.taxId || "–"}</Detail>
-                <Detail label="Condición de IVA">{customer.ivaCondition || "–"}</Detail>
-              </dl>
-            )}
-          </Card>
-        </div>
-        <div className="flex flex-col gap-4">
-          <Card
+    <RecordPage
+      title={customer.name}
+      parent={{ label: "Clientes", to: "/clientes" }}
+      actions={
+        <HeaderButton
+          icon={PlusIcon}
+          label="Nuevo presupuesto"
+          onClick={() => startQuote({ customerId: id })}
+        />
+      }
+      side={
+        <>
+          <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
+            <Data
+              rows={[
+                { label: "Teléfono", value: customer.phone },
+                { label: "Email", value: customer.email },
+                { label: "Entrega", value: customer.deliveryAddress },
+                { label: "Razón social", value: customer.legalName },
+                { label: "CUIT o DNI", value: customer.taxId },
+                { label: "Condición de IVA", value: customer.ivaCondition },
+                { label: "Domicilio fiscal", value: customer.fiscalAddress },
+              ]}
+            />
+          </RecordCard>
+          <RecordCard
             title="Vehículos"
             action={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Agregar un vehículo"
-                onClick={() => setPicking("pick")}
-              >
-                <PlusIcon aria-hidden />
-              </Button>
+              <IconButton icon={PlusIcon} label="Vincular un vehículo" onClick={linking.show} />
             }
           >
-            {picking === "pick" && (
-              <Picker
-                kind="vehicle"
-                except={vehicles.map((one) => one.id)}
-                onCancel={() => setPicking("no")}
-                onNew={() => setPicking("new")}
-                onPick={(vehicleId) => {
-                  linkVehicle(vehicleId, id, true);
-                  setPicking("no");
-                }}
-              />
+            {vehicles.length === 0 ? (
+              <None>No tiene vehículos.</None>
+            ) : (
+              <ItemGroup>
+                {vehicles.map((one) => (
+                  <LinkedItem
+                    key={one.id}
+                    icon={CarIcon}
+                    link={
+                      <RowLink to="/vehiculos/$id" params={{ id: one.id }}>
+                        {nameOf(one)}
+                      </RowLink>
+                    }
+                    note={one.licencePlate}
+                    unlink={{
+                      label: `Desvincular ${nameOf(one)}`,
+                      onClick: () => linkVehicle(one.id, id, false),
+                    }}
+                  />
+                ))}
+              </ItemGroup>
             )}
-            {picking === "new" && (
-              <VehicleForm
-                start={{ customers: [id] }}
-                onCancel={() => setPicking("no")}
-                onSaved={() => setPicking("no")}
-              />
+          </RecordCard>
+          <RecordCard title="Conversaciones">
+            {chats.length === 0 ? (
+              <None>Ninguna. Se vincula desde la conversación, cuando escriba.</None>
+            ) : (
+              <ItemGroup>
+                {chats.map(({ name }) => (
+                  <LinkedItem
+                    key={name}
+                    icon={MessagesSquareIcon}
+                    link={<RowLink to="/conversaciones">{name}</RowLink>}
+                  />
+                ))}
+              </ItemGroup>
             )}
-            {vehicles.map((one) => (
-              <div key={one.id} className="flex items-center gap-2 text-sm">
-                <CarIcon aria-hidden className="size-4" />
-                <Link
-                  to="/vehiculos/$id"
-                  params={{ id: one.id }}
-                  className="min-w-0 flex-1 truncate hover:underline"
-                >
-                  {nameOf(one)}
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Desvincular ${nameOf(one)}`}
-                  onClick={() => linkVehicle(one.id, id, false)}
-                >
-                  <UnlinkIcon aria-hidden />
-                </Button>
-              </div>
-            ))}
-          </Card>
-          <Card title="Conversaciones">
-            {chats.length === 0 && (
-              <p className="text-muted-foreground text-sm">
-                Ninguna. Se vincula desde la conversación, cuando escriba.
-              </p>
-            )}
-            {chats.map(({ name }) => (
-              <Link key={name} to="/conversaciones" className="text-sm hover:underline">
-                {name}
-              </Link>
-            ))}
-          </Card>
-        </div>
-      </div>
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">Presupuestos</h2>
-        <NewQuoteButton small from={{ customerId: id }} />
-      </div>
-      <QuoteTable quotes={from.quotes.filter((quote) => customerOf(from, quote)?.id === id)} />
-    </Page>
+          </RecordCard>
+          <RecordDialog kind="customer" start={customer} {...editing.shown} />
+          <PickDialog
+            kind="vehicle"
+            except={vehicles.map((one) => one.id)}
+            {...linking.shown}
+            onPick={(vehicleId) => linkVehicle(vehicleId, id, true)}
+          />
+        </>
+      }
+    >
+      <RecordCard title="Presupuestos">
+        <QuoteItems quotes={from.quotes.filter((quote) => customerOf(from, quote)?.id === id)} />
+      </RecordCard>
+    </RecordPage>
   );
 }
 
 export function VehicleA({ id }: { id: string }) {
   const { vehicles, customers, quotes } = useWorld();
-  const [editing, setEditing] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const startQuote = useNewQuote();
+  const editing = useDialog();
+  const linking = useDialog();
+  const quoting = useDialog();
   const vehicle = vehicles.find((one) => one.id === id);
   if (!vehicle) {
-    return <Page title="Vehículos">No encontramos este vehículo.</Page>;
+    return <Missing title="Vehículos">No encontramos este vehículo.</Missing>;
   }
+  const owners = customers.filter((one) => vehicle.customers.includes(one.id));
+  const [onlyOwner] = owners;
   return (
-    <Page title={nameOf(vehicle)}>
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-        <Card
-          title="Datos"
-          action={
-            <Button variant="ghost" size="sm" onClick={() => setEditing(!editing)}>
-              <PencilIcon aria-hidden /> Editar
-            </Button>
+    <RecordPage
+      title={nameOf(vehicle)}
+      parent={{ label: "Vehículos", to: "/vehiculos" }}
+      actions={
+        <HeaderButton
+          icon={PlusIcon}
+          label="Nuevo presupuesto"
+          onClick={() =>
+            owners.length === 1 && onlyOwner
+              ? startQuote({ vehicleId: id, customerId: onlyOwner.id })
+              : quoting.show()
           }
-        >
-          {editing ? (
-            <VehicleForm
-              columns
-              start={vehicle}
-              onSaved={() => setEditing(false)}
-              onCancel={() => setEditing(false)}
+        />
+      }
+      side={
+        <>
+          <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
+            <Data
+              rows={[
+                { label: "Motor o versión", value: vehicle.engine },
+                { label: "Patente", value: vehicle.licencePlate },
+                { label: "VIN o chasis", value: vehicle.vin },
+              ]}
             />
-          ) : (
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <Detail label="Motor o versión">{vehicle.engine || "–"}</Detail>
-              <Detail label="Patente">{vehicle.licencePlate || "–"}</Detail>
-              <Detail label="VIN o chasis">{vehicle.vin || "–"}</Detail>
-            </dl>
-          )}
-        </Card>
-        <Card
-          title="Clientes"
-          action={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Vincular un cliente"
-              onClick={() => setPicking(true)}
-            >
-              <PlusIcon aria-hidden />
-            </Button>
-          }
-        >
-          {picking && (
-            <Picker
-              kind="customer"
-              except={vehicle.customers}
-              onCancel={() => setPicking(false)}
-              onNew={() => setPicking(false)}
-              onPick={(customerId) => {
-                linkVehicle(id, customerId, true);
-                setPicking(false);
-              }}
-            />
-          )}
-          {customers
-            .filter((one) => vehicle.customers.includes(one.id))
-            .map((one) => (
-              <div key={one.id} className="flex items-center gap-2 text-sm">
-                <Link
-                  to="/clientes/$id"
-                  params={{ id: one.id }}
-                  className="min-w-0 flex-1 truncate hover:underline"
-                >
-                  {one.name}
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Desvincular a ${one.name}`}
-                  onClick={() => linkVehicle(id, one.id, false)}
-                >
-                  <UnlinkIcon aria-hidden />
-                </Button>
-              </div>
-            ))}
-        </Card>
-      </div>
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">Presupuestos</h2>
-        <NewQuoteButton small from={{ vehicleId: id, customerId: vehicle.customers[0] ?? null }} />
-      </div>
-      <QuoteTable quotes={quotes.filter((quote) => quote.vehicleId === id)} />
-    </Page>
+          </RecordCard>
+          <RecordCard
+            title="Clientes"
+            action={
+              <IconButton icon={PlusIcon} label="Vincular un cliente" onClick={linking.show} />
+            }
+          >
+            {owners.length === 0 ? (
+              <None>No tiene clientes.</None>
+            ) : (
+              <ItemGroup>
+                {owners.map((one) => (
+                  <LinkedItem
+                    key={one.id}
+                    icon={UsersIcon}
+                    link={
+                      <RowLink to="/clientes/$id" params={{ id: one.id }}>
+                        {one.name}
+                      </RowLink>
+                    }
+                    note={one.phone}
+                    unlink={{
+                      label: `Desvincular a ${one.name}`,
+                      onClick: () => linkVehicle(id, one.id, false),
+                    }}
+                  />
+                ))}
+              </ItemGroup>
+            )}
+          </RecordCard>
+          <RecordDialog kind="vehicle" start={vehicle} {...editing.shown} />
+          <PickDialog
+            kind="customer"
+            except={vehicle.customers}
+            {...linking.shown}
+            onPick={(customerId) => linkVehicle(id, customerId, true)}
+          />
+          <PickDialog
+            kind="customer"
+            title="¿Para quién es el presupuesto?"
+            {...quoting.shown}
+            onPick={(customerId) => startQuote({ vehicleId: id, customerId })}
+          />
+        </>
+      }
+    >
+      <RecordCard title="Presupuestos">
+        <QuoteItems quotes={quotes.filter((quote) => quote.vehicleId === id)} />
+      </RecordCard>
+    </RecordPage>
   );
 }
 
 export function QuoteA({ id }: { id: string }) {
-  const { quotes, vehicles } = useWorld();
-  const quote = quotes.find((one) => one.id === id);
+  const quote = useWorld().quotes.find((one) => one.id === id);
   return quote ? (
-    <QuotePage quote={quote} vehicle={vehicles.find((one) => one.id === quote.vehicleId)} />
+    <QuotePage key={id} quote={quote} />
   ) : (
-    <Page title="Presupuestos">No encontramos este presupuesto.</Page>
+    <Missing title="Presupuestos">No encontramos este presupuesto.</Missing>
   );
 }
 
-function QuotePage(props: { quote: Quote; vehicle: Parameters<typeof nameOf>[0] | undefined }) {
-  const { quote, vehicle } = props;
+/** The exception to forms in a dialog: a quote's lines are a list, written on its page. */
+function QuotePage({ quote }: { quote: Quote }) {
+  const from = useWorld();
   const whom = useWhom(quote);
-  const navigate = useNavigate();
+  const customer = customerOf(from, quote);
+  const vehicle = from.vehicles.find(({ id }) => id === quote.vehicleId);
+  const isDraft = quote.status === "draft";
+  const why = isDraft ? whyNotSent(from, quote) : null;
   return (
-    <Page title={`Presupuesto N° ${quote.number}`}>
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-        <Card title="Repuestos" action={<StatusBadge status={quote.status} />}>
-          <p className="text-muted-foreground text-sm">
-            Para {whom}
-            {quote.status !== "draft" && vehicle && ` · ${nameOf(vehicle)}`}
-          </p>
-          {quote.status === "draft" && <VehicleChoice quote={quote} />}
-          {quote.status === "draft" ? <LineEditor quote={quote} /> : <LineTable quote={quote} />}
-          {quote.status === "draft" && <ValidDays quote={quote} />}
+    <RecordPage
+      title={`Presupuesto N° ${quote.number}`}
+      parent={{ label: "Presupuestos", to: "/presupuestos" }}
+      status={<StatusBadge status={quote.status} />}
+      actions={
+        isDraft ? <SendButton quote={quote} disabled={why !== null} /> : <Answer quote={quote} />
+      }
+      mainFirst
+      alert={
+        why !== null && (
+          <Alert variant="warning">
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>Todavía no se puede enviar</AlertTitle>
+            <AlertDescription>{why}</AlertDescription>
+          </Alert>
+        )
+      }
+      side={
+        <>
+          <RecordCard title="Datos">
+            <Data
+              rows={[
+                {
+                  label: "Cliente",
+                  value: customer ? (
+                    <RowLink to="/clientes/$id" params={{ id: customer.id }}>
+                      {customer.name}
+                    </RowLink>
+                  ) : (
+                    whom
+                  ),
+                },
+                ...(isDraft
+                  ? []
+                  : [
+                      {
+                        label: "Vehículo",
+                        value: vehicle ? (
+                          <RowLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
+                            {nameOf(vehicle)}
+                          </RowLink>
+                        ) : (
+                          ""
+                        ),
+                      },
+                      { label: "Válido por", value: `${quote.validDays} días` },
+                    ]),
+                { label: "Fecha", value: quote.day },
+              ]}
+            />
+            {isDraft && (
+              <div className="flex flex-col gap-4 pt-3">
+                <VehicleChoice quote={quote} />
+                <ValidDays quote={quote} />
+              </div>
+            )}
+          </RecordCard>
+          <RecordCard title="Mensaje">
+            <MessagePreview quote={quote} />
+          </RecordCard>
+        </>
+      }
+    >
+      <RecordCard title="Repuestos">
+        <div className="flex flex-col gap-4">
+          {isDraft ? <LineEditor quote={quote} /> : <LineTable quote={quote} />}
           <div className="border-t pt-3">
             <Total quote={quote} />
           </div>
-          <QuoteActions
-            key={quote.id}
-            quote={quote}
-            onDuplicated={(copy) =>
-              void navigate({ to: "/presupuestos/$id", params: { id: copy } })
-            }
-          />
-        </Card>
-        <Card title="Así le llega" action={<New />}>
-          <MessagePreview quote={quote} />
-        </Card>
-      </div>
-    </Page>
+        </div>
+      </RecordCard>
+    </RecordPage>
   );
 }
 
-/** Beside the conversation: who it is with, in short, and the way to each page. */
+function SendButton({ quote, disabled }: { quote: Quote; disabled: boolean }) {
+  const chat = chatOf(useWorld(), quote);
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={<Button disabled={disabled} />}>
+        <SendIcon aria-hidden /> Enviar
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader
+          title={`¿Enviar el presupuesto a ${chat ?? ""}?`}
+          description={`Le llega por WhatsApp, por ${totalOf(quote)}. Una vez enviado no se puede cambiar, solo duplicar.`}
+        />
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            data-agent-confirm="Le manda el presupuesto al cliente"
+            onClick={() => saveQuote({ ...quote, chat, status: "sent" })}
+          >
+            Enviar por WhatsApp
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** What to do with a quote already sent. */
+function Answer({ quote }: { quote: Quote }) {
+  const start = useNewQuote();
+  const mark = (status: Quote["status"]) => () => saveQuote({ ...quote, status });
+  const { customerId, chat, vehicleId, validDays, lines } = quote;
+  return (
+    <>
+      <HeaderButton
+        variant="outline"
+        icon={CopyIcon}
+        label="Duplicar"
+        onClick={() => start({ customerId, chat, vehicleId, validDays, lines })}
+      />
+      {quote.status === "sent" ? (
+        <>
+          <HeaderButton
+            variant="outline"
+            icon={XIcon}
+            label="Rechazado"
+            onClick={mark("rejected")}
+          />
+          <HeaderButton icon={CheckIcon} label="Aceptado" onClick={mark("accepted")} />
+        </>
+      ) : (
+        <HeaderButton variant="outline" icon={UndoIcon} label="Deshacer" onClick={mark("sent")} />
+      )}
+    </>
+  );
+}
+
+// Beside the conversation
+
+/** Who it is with, in short, and the way to each page. */
 function Summary({ chat }: { chat: string }) {
   const from = useWorld();
-  const [picking, setPicking] = useState<"no" | "pick" | "new">("no");
+  const startQuote = useNewQuote();
+  const linking = useDialog();
   const customer = from.customers.find(({ id }) => id === chatOwner(from, chat));
   const vehicles = from.vehicles.filter((one) => customer && one.customers.includes(customer.id));
   const quotes = from.quotes.filter(
     (quote) => quote.chat === chat || (customer && customerOf(from, quote)?.id === customer.id),
   );
-  const link = (id: string) => {
-    linkChat(chat, id);
-    setPicking("no");
-  };
   return (
     <div className="flex flex-col gap-5 overflow-y-auto p-4">
-      <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground text-xs font-medium">Cliente</h3>
+      <SummaryPart title="Cliente">
         {customer ? (
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <Link
-                to="/clientes/$id"
-                params={{ id: customer.id }}
-                className="font-medium hover:underline"
-              >
+          <LinkedItem
+            icon={UsersIcon}
+            link={
+              <RowLink to="/clientes/$id" params={{ id: customer.id }}>
                 {customer.name}
-              </Link>
-              <p className="text-muted-foreground text-sm">{customer.phone}</p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Desvincular el cliente"
-              onClick={() => linkChat(chat, null)}
-            >
-              <UnlinkIcon aria-hidden />
-            </Button>
-          </div>
+              </RowLink>
+            }
+            note={customer.phone}
+            unlink={{ label: "Desvincular el cliente", onClick: () => linkChat(chat, null) }}
+          />
         ) : (
-          picking === "no" && (
-            <Button variant="outline" className="self-start" onClick={() => setPicking("pick")}>
-              <LinkIcon aria-hidden /> Vincular un cliente
-            </Button>
-          )
+          <Button variant="outline" className="self-start" onClick={linking.show}>
+            <LinkIcon aria-hidden /> Vincular un cliente
+          </Button>
         )}
-        {picking === "pick" && (
-          <Picker
-            kind="customer"
-            onPick={link}
-            onNew={() => setPicking("new")}
-            onCancel={() => setPicking("no")}
-          />
-        )}
-        {picking === "new" && (
-          <CustomerForm
-            start={{ name: chat, phone: "+54 9 11 0000-0101" }}
-            onSaved={link}
-            onCancel={() => setPicking("no")}
-          />
-        )}
-      </section>
-      {customer && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground text-xs font-medium">Vehículos</h3>
-          {vehicles.map((one) => (
-            <Link
-              key={one.id}
-              to="/vehiculos/$id"
-              params={{ id: one.id }}
-              className="flex items-center gap-2 text-sm hover:underline"
-            >
-              <CarIcon aria-hidden className="size-4" /> {nameOf(one)}
-            </Link>
-          ))}
-        </section>
+      </SummaryPart>
+      {vehicles.length > 0 && (
+        <SummaryPart title="Vehículos">
+          <ItemGroup>
+            {vehicles.map((one) => (
+              <LinkedItem
+                key={one.id}
+                icon={CarIcon}
+                link={
+                  <RowLink to="/vehiculos/$id" params={{ id: one.id }}>
+                    {nameOf(one)}
+                  </RowLink>
+                }
+                note={one.licencePlate}
+              />
+            ))}
+          </ItemGroup>
+        </SummaryPart>
       )}
-      <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground text-xs font-medium">Presupuestos</h3>
-        {quotes.map((quote) => (
-          <Link
-            key={quote.id}
-            to="/presupuestos/$id"
-            params={{ id: quote.id }}
-            className="hover:bg-muted flex flex-col gap-1 rounded-lg border p-2 text-sm"
-          >
-            <span className="flex justify-between gap-2">
-              N° {quote.number} <StatusBadge status={quote.status} />
-            </span>
-            <span className="text-muted-foreground truncate">{partsOf(quote)}</span>
-            <span className="tabular-nums">{totalOf(quote)}</span>
-          </Link>
-        ))}
-        <div>
-          <NewQuoteButton small from={{ chat }} />
-        </div>
-      </section>
+      <SummaryPart title="Presupuestos">
+        {quotes.length > 0 && <QuoteItems quotes={quotes} />}
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-start"
+          onClick={() => startQuote({ chat })}
+        >
+          <PlusIcon aria-hidden /> Nuevo presupuesto
+        </Button>
+      </SummaryPart>
+      <PickDialog
+        kind="customer"
+        start={{ name: chat, phone: "+54 9 11 0000-0101" }}
+        {...linking.shown}
+        onPick={(id) => linkChat(chat, id)}
+      />
     </div>
   );
 }
+
+const SummaryPart = (props: { title: string; children: ReactNode }) => (
+  <section className="flex flex-col gap-2">
+    <h3 className="text-muted-foreground text-xs font-medium">{props.title}</h3>
+    {props.children}
+  </section>
+);
 
 export const BesideA = ({ chat }: { chat: string }) => (
   <aside
     aria-label="Cliente y presupuestos"
     className="hidden w-72 shrink-0 flex-col border-l xl:flex"
   >
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 text-sm font-medium">
-      Ficha <New />
+    <header className="flex h-14 shrink-0 items-center border-b px-4 text-sm font-medium">
+      Ficha
     </header>
     <Summary chat={chat} />
   </aside>

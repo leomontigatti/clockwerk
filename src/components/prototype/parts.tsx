@@ -29,6 +29,7 @@ import type { Customer, Quote, Vehicle } from "#/components/prototype/data.ts";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { DialogFooter } from "#/components/ui/dialog.tsx";
 import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -139,6 +140,8 @@ const ivaConditions = ["Responsable inscripto", "Monotributista", "Exento", "Con
 export function CustomerForm(props: {
   start?: Partial<Customer>;
   columns?: boolean;
+  /** In a dialog: its buttons are the dialog's footer. */
+  dialog?: boolean;
   onSaved: (id: string) => void;
   onCancel: () => void;
 }) {
@@ -217,6 +220,7 @@ export function CustomerForm(props: {
         </Button>
       )}
       <FormEnd
+        dialog={props.dialog}
         canSave={customer.name.trim() !== "" && customer.phone.trim() !== ""}
         onCancel={props.onCancel}
         onSave={() => props.onSaved(saveCustomer(customer))}
@@ -228,6 +232,8 @@ export function CustomerForm(props: {
 export function VehicleForm(props: {
   start?: Partial<Vehicle>;
   columns?: boolean;
+  /** In a dialog: its buttons are the dialog's footer. */
+  dialog?: boolean;
   onSaved: (id: string) => void;
   onCancel: () => void;
 }) {
@@ -250,6 +256,7 @@ export function VehicleForm(props: {
         />
       </div>
       <FormEnd
+        dialog={props.dialog}
         canSave={vehicle.brand.trim() !== "" && vehicle.model.trim() !== ""}
         onCancel={props.onCancel}
         onSave={() => props.onSaved(saveVehicle(vehicle))}
@@ -258,16 +265,34 @@ export function VehicleForm(props: {
   );
 }
 
-const FormEnd = (props: { canSave: boolean; onSave: () => void; onCancel: () => void }) => (
-  <div className="flex gap-2">
+function FormEnd(props: {
+  dialog?: boolean;
+  canSave: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const save = (
     <Button disabled={!props.canSave} onClick={props.onSave}>
       Guardar
     </Button>
-    <Button variant="ghost" onClick={props.onCancel}>
+  );
+  const cancel = (
+    <Button variant={props.dialog ? "outline" : "ghost"} onClick={props.onCancel}>
       Cancelar
     </Button>
-  </div>
-);
+  );
+  return props.dialog ? (
+    <DialogFooter>
+      {cancel}
+      {save}
+    </DialogFooter>
+  ) : (
+    <div className="flex gap-2">
+      {save}
+      {cancel}
+    </div>
+  );
+}
 
 /** Finds a record to link, or makes a new one. */
 export function Picker(props: {
