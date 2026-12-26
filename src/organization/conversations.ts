@@ -3,10 +3,11 @@ import { alias } from "drizzle-orm/sqlite-core";
 import * as z from "zod";
 
 import { visibilityNames } from "#/lib/conversations.ts";
+import { searcher } from "#/lib/search-text.ts";
 
 import type { Database } from "#/organization/database.ts";
 import { findConversation } from "#/organization/intake.ts";
-import { conversation, media, member, message } from "#/organization/schema.ts";
+import { conversation, customer, media, member, message } from "#/organization/schema.ts";
 
 // What staff read and decide in the inbox: the list, one conversation, whether it shows,
 // and that it was read.
@@ -15,7 +16,7 @@ const pageSize = 50;
 
 const listSchema = z.object({
   visibility: z.array(z.enum(visibilityNames)).min(1),
-  /** Part of a name or a phone. */
+  /** Part of a name, the customer's included, or of a phone. */
   search: z.string().max(200).default(""),
   onlyUnread: z.boolean().default(false),
   limit: z.number().int().min(1).default(pageSize),
@@ -23,24 +24,21 @@ const listSchema = z.object({
 
 export type ConversationListInput = z.input<typeof listSchema>;
 
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
-/** The ids of the conversations whose name or phone holds `search`, accents and case aside. */
+/** The ids of the conversations whose name, phone or customer's name holds `search`. */
 function matching(database: Database, search: string) {
-  const words = plain(search.trim());
-  const digits = search.replaceAll(/\D/g, "");
+  const holds = searcher(search);
   return database
-    .select({ id: conversation.id, name: conversation.name, phone: conversation.phone })
+    .select({
+      id: conversation.id,
+      name: conversation.name,
+      phone: conversation.phone,
+      customerName: customer.name,
+    })
     .from(conversation)
+    .leftJoin(customer, eq(customer.id, conversation.customerId))
     .all()
-    .filter(
-      ({ name, phone }) =>
-        (name !== null && plain(name).includes(words)) ||
-        (digits !== "" && phone?.includes(digits) === true),
+    .filter(({ name, phone, customerName }) =>
+      holds({ texts: [name, customerName], numbers: [phone] }),
     )
     .map(({ id }) => id);
 }
@@ -79,8 +77,10 @@ export function listConversations(database: Database, input: ConversationListInp
       conversation,
       message,
       unread,
+      customer: customerSummary,
     })
     .from(conversation)
+    .leftJoin(customer, eq(customer.id, conversation.customerId))
     .innerJoin(message, sql`${message.id} = (${newestId})`)
     .where(
       and(
@@ -99,7 +99,7 @@ export function listConversations(database: Database, input: ConversationListInp
     counts: countConversations(database),
     hasMore: rows.length > limit,
     conversations: rows.slice(0, limit).map((row) => ({
-      ...summaryOf(row.conversation),
+      ...summaryOf(row),
       unread: row.unread,
       last: shownMessage({ message: row.message, media: null, sender: null }),
     })),
@@ -118,9 +118,15 @@ function countConversations(database: Database) {
   return counts ?? { unread: 0, hidden: 0 };
 }
 
-function summaryOf(row: typeof conversation.$inferSelect) {
-  const { id, name, phone, visibility } = row;
-  return { id, name, phone, visibility };
+const customerSummary = { id: customer.id, name: customer.name };
+
+function summaryOf(row: {
+  conversation: typeof conversation.$inferSelect;
+  /** Whose it is, when staff have said. */
+  customer: { id: string; name: string } | null;
+}) {
+  const { id, name, phone, visibility } = row.conversation;
+  return { id, name, phone, visibility, customer: row.customer };
 }
 
 /** A message as staff see it: as last edited, and with nothing of one that was deleted. */
@@ -172,8 +178,9 @@ export function readConversation(database: Database, input: ConversationInput) {
   }
   const { conversationId, limit } = parsed.data;
   const found = database
-    .select()
+    .select({ conversation, customer: customerSummary })
     .from(conversation)
+    .leftJoin(customer, eq(customer.id, conversation.customerId))
     .where(eq(conversation.id, conversationId))
     .get();
   if (!found) {

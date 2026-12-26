@@ -1,0 +1,424 @@
+import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
+import * as z from "zod";
+
+import { quoteText, vehicleLabel } from "#/lib/quote-text.ts";
+import { defaultValidDays, quoteStatuses, quoteTotal, validUntil } from "#/lib/quotes.ts";
+import type { QuoteStatus } from "#/lib/quotes.ts";
+import { searcher } from "#/lib/search-text.ts";
+
+import { customerExists, vehicleExists } from "#/organization/customers.ts";
+import type { Database, Writer } from "#/organization/database.ts";
+import { listInput, optionalText, requiredText } from "#/organization/input.ts";
+import type { Acting } from "#/organization/members.ts";
+import { addToQueue } from "#/organization/outbox.ts";
+import {
+  conversation,
+  customer,
+  member,
+  message,
+  quote,
+  quoteLine,
+  vehicle,
+} from "#/organization/schema.ts";
+
+// The prices offered for parts: a draft that changes until it is sent as a WhatsApp
+// message, and never again after. What became of it can still be said, and it can be
+// copied into a new draft.
+
+const lineSchema = z.object({
+  description: requiredText,
+  partNumber: optionalText,
+  quantity: z.number().int().min(1).max(1000),
+  /** In centavos; null while there is no price for it. */
+  unitPrice: z.number().int().min(0).max(10_000_000_000).nullable().default(null),
+});
+
+const contentSchema = z.object({
+  /** Whom it is for; one with only a conversation is for that conversation's customer. */
+  customerId: z.string().nullable().default(null),
+  conversationId: z.string().nullable().default(null),
+  vehicleId: z.string().nullable().default(null),
+  validDays: z.number().int().min(1).max(365).default(defaultValidDays),
+  lines: z.array(lineSchema).max(100).default([]),
+});
+
+export type NewQuoteInput = z.input<typeof contentSchema>;
+
+type Content = z.output<typeof contentSchema>;
+
+export function createQuote(database: Database, acting: Acting, input: NewQuoteInput) {
+  const parsed = contentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" } as const;
+  }
+  return database.transaction((tx) => {
+    const refused = refusalOf(tx, parsed.data);
+    return refused ?? ({ ok: true, ...addDraft(tx, acting, parsed.data) } as const);
+  });
+}
+
+const quoteSchema = contentSchema.extend({ quoteId: z.string() });
+
+export type QuoteInput = z.input<typeof quoteSchema>;
+
+/** Replaces all of a draft's content. */
+export function updateQuote(database: Database, input: QuoteInput) {
+  const parsed = quoteSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" } as const;
+  }
+  const { quoteId, ...content } = parsed.data;
+  return database.transaction((tx) => {
+    const status = statusOf(tx, quoteId);
+    if (status !== "draft") {
+      return { ok: false, reason: status === undefined ? "notFound" : "alreadySent" } as const;
+    }
+    const refused = refusalOf(tx, content);
+    if (refused) {
+      return refused;
+    }
+    const { lines, ...values } = content;
+    tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
+    tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
+    addLines(tx, quoteId, lines);
+    return { ok: true } as const;
+  });
+}
+
+/** A new draft with the content of a quote, whatever became of that one. */
+export function duplicateQuote(database: Database, acting: Acting, quoteId: string) {
+  return database.transaction((tx) => {
+    const found = tx.select().from(quote).where(eq(quote.id, quoteId)).get();
+    if (!found) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    const { customerId, conversationId, vehicleId, validDays } = found;
+    const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
+    const content = { customerId, conversationId, vehicleId, validDays, lines };
+    return { ok: true, ...addDraft(tx, acting, content) } as const;
+  });
+}
+
+function addDraft(writer: Writer, acting: Acting, { lines, ...values }: Content) {
+  const last = writer
+    .select({ number: max(quote.number) })
+    .from(quote)
+    .get();
+  const { quoteId, number } = writer
+    .insert(quote)
+    .values({ ...values, number: (last?.number ?? 0) + 1, createdBy: acting.userId })
+    .returning({ quoteId: quote.id, number: quote.number })
+    .get();
+  addLines(writer, quoteId, lines);
+  return { quoteId, number };
+}
+
+function addLines(writer: Writer, quoteId: string, lines: Content["lines"]) {
+  for (const [position, line] of lines.entries()) {
+    writer
+      .insert(quoteLine)
+      .values({ ...line, quoteId, position })
+      .run();
+  }
+}
+
+/** Why a quote cannot be for whom, or for what vehicle, it says; null when it can. */
+function refusalOf(writer: Writer, { customerId, conversationId, vehicleId }: Content) {
+  if (customerId === null && conversationId === null) {
+    return { ok: false, reason: "noRecipient" } as const;
+  }
+  const chat =
+    conversationId === null
+      ? undefined
+      : writer
+          .select({ customerId: conversation.customerId })
+          .from(conversation)
+          .where(eq(conversation.id, conversationId))
+          .get();
+  if (
+    (conversationId !== null && !chat) ||
+    (customerId !== null && !customerExists(writer, customerId)) ||
+    (vehicleId !== null && !vehicleExists(writer, vehicleId))
+  ) {
+    return { ok: false, reason: "notFound" } as const;
+  }
+  return customerId !== null && (chat?.customerId ?? customerId) !== customerId
+    ? ({ ok: false, reason: "anotherCustomer" } as const)
+    : null;
+}
+
+function statusOf(writer: Writer, quoteId: string) {
+  return writer.select({ status: quote.status }).from(quote).where(eq(quote.id, quoteId)).get()
+    ?.status;
+}
+
+const sendSchema = z.object({
+  quoteId: z.string(),
+  /** Where it goes: one of the conversations `readQuote` offers. */
+  conversationId: z.string().nullable(),
+  /** The `revision` the member read: a draft changed since is not what they mean to send. */
+  revision: z.string(),
+});
+
+export type SendQuoteInput = z.input<typeof sendSchema>;
+
+/** Queues the quote as a WhatsApp message, like any reply. It never changes after. */
+export function sendQuote(database: Database, acting: Acting, input: SendQuoteInput) {
+  const parsed = sendSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" } as const;
+  }
+  const { quoteId } = parsed.data;
+  return database.transaction((tx) => {
+    const [found] = quoteRows(tx, { quoteId });
+    if (!found) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    if (found.quote.status !== "draft") {
+      return { ok: false, reason: "alreadySent" } as const;
+    }
+    if (revisionOf(found) !== parsed.data.revision) {
+      return { ok: false, reason: "changed" } as const;
+    }
+    const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
+    const destinations = destinationsOf(tx, found.quote);
+    const unready = unreadyReason(destinations, lines);
+    if (unready !== null) {
+      return { ok: false, reason: unready } as const;
+    }
+    const to = destinations.find(({ id }) => id === parsed.data.conversationId);
+    if (!to) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    const { number, validDays } = found.quote;
+    const sentAt = Date.now();
+    const messageId = addToQueue(tx, acting, {
+      conversationId: to.id,
+      kind: "text",
+      text: quoteText({ number, validDays, vehicle: found.vehicle, lines, sentAt }),
+    });
+    tx.update(quote)
+      .set({ conversationId: to.id, messageId, sentAt })
+      .where(eq(quote.id, quoteId))
+      .run();
+    setStatus(tx, quoteId, "sent");
+    return { ok: true } as const;
+  });
+}
+
+const answerSchema = z.object({
+  quoteId: z.string(),
+  /** What the customer answered; `sent` takes back an answer marked by mistake. */
+  status: z.enum(["sent", "accepted", "rejected"]),
+});
+
+export type QuoteAnswerInput = z.input<typeof answerSchema>;
+
+export function answerQuote(database: Database, input: QuoteAnswerInput) {
+  const parsed = answerSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" } as const;
+  }
+  const { quoteId, status } = parsed.data;
+  return database.transaction((tx) => {
+    const now = statusOf(tx, quoteId);
+    if (now === undefined || now === "draft") {
+      return { ok: false, reason: now === undefined ? "notFound" : "notSent" } as const;
+    }
+    setStatus(tx, quoteId, status);
+    return { ok: true } as const;
+  });
+}
+
+/** The one place a quote's status changes, where its lead moves with it once there are leads (#5). */
+function setStatus(writer: Writer, quoteId: string, status: QuoteStatus) {
+  writer.update(quote).set({ status }).where(eq(quote.id, quoteId)).run();
+}
+
+/** The conversations a quote can go to: its own or, when it has none, its customer's. */
+function destinationsOf(
+  writer: Writer,
+  { customerId, conversationId }: Pick<typeof quote.$inferSelect, "customerId" | "conversationId">,
+) {
+  const isItsCustomers = sql`${conversation.customerId} = ${customerId}`;
+  return writer
+    .select({ id: conversation.id, name: conversation.name, phone: conversation.phone })
+    .from(conversation)
+    .where(
+      conversationId === null
+        ? isItsCustomers
+        : and(
+            eq(conversation.id, conversationId),
+            // One linked to somebody else since is no longer whom the quote is for.
+            customerId === null
+              ? undefined
+              : sql`(${conversation.customerId} is null or ${isItsCustomers})`,
+          ),
+    )
+    .orderBy(asc(conversation.createdAt))
+    .all();
+}
+
+/** Why a draft cannot be sent yet; null when it can. The app never starts a chat. */
+function unreadyReason(
+  destinations: readonly { id: string }[],
+  lines: Content["lines"],
+): "noConversation" | "noLines" | "missingPrice" | null {
+  if (destinations.length === 0) {
+    return "noConversation";
+  }
+  if (lines.length === 0) {
+    return "noLines";
+  }
+  return quoteTotal(lines) === null ? "missingPrice" : null;
+}
+
+const listSchema = listInput.extend({
+  status: z
+    .array(z.enum(quoteStatuses))
+    .min(1)
+    .default([...quoteStatuses]),
+  customerId: z.string().optional(),
+  conversationId: z.string().optional(),
+  vehicleId: z.string().optional(),
+});
+
+export type QuoteListInput = z.input<typeof listSchema>;
+
+/** The quotes of a customer, a conversation or a vehicle, or all of them, the newest first. */
+export function listQuotes(database: Database, input: QuoteListInput) {
+  const parsed = listSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" } as const;
+  }
+  const { search, limit, ...asked } = parsed.data;
+  const holds = searcher(search);
+  const found = quoteRows(database, asked).filter((row) =>
+    holds({
+      texts: [
+        String(row.quote.number),
+        row.customer?.name ?? null,
+        row.conversation?.name ?? null,
+        row.vehicle && vehicleLabel(row.vehicle),
+      ],
+      numbers: [row.conversation?.phone ?? null],
+    }),
+  );
+  const shown = found.slice(0, limit);
+  const lines = linesOf(
+    database,
+    shown.map((row) => row.quote.id),
+  );
+  return {
+    ok: true,
+    hasMore: found.length > limit,
+    quotes: shown.map((row) => summaryOf(row, lines.get(row.quote.id) ?? [])),
+  } as const;
+}
+
+/** A quote with its lines and, while a draft, where it can go or why it cannot yet. */
+export function readQuote(database: Database, quoteId: string) {
+  const [found] = quoteRows(database, { quoteId });
+  if (!found) {
+    return { ok: false, reason: "notFound" } as const;
+  }
+  const lines = linesOf(database, [quoteId]).get(quoteId) ?? [];
+  const destinations = found.quote.status === "draft" ? destinationsOf(database, found.quote) : [];
+  return {
+    ok: true,
+    quote: {
+      ...summaryOf(found, lines),
+      /** Its own, for an edit to keep; null while it is for its conversation's customer. */
+      customerId: found.quote.customerId,
+      validDays: found.quote.validDays,
+      revision: revisionOf(found),
+      lines,
+    },
+    destinations,
+    unready: found.quote.status === "draft" ? unreadyReason(destinations, lines) : null,
+  } as const;
+}
+
+type QuoteRow = ReturnType<typeof quoteRows>[number];
+
+/** The quotes asked for, the newest first, each with whom and what it is for. */
+function quoteRows(
+  writer: Writer,
+  asked: {
+    quoteId?: string;
+    status?: QuoteStatus[];
+    customerId?: string;
+    conversationId?: string;
+    vehicleId?: string;
+  },
+) {
+  const { quoteId, status, customerId, conversationId, vehicleId } = asked;
+  return writer
+    .select({ quote, customer, conversation, vehicle, message, createdBy: member.name })
+    .from(quote)
+    .innerJoin(member, eq(member.userId, quote.createdBy))
+    .leftJoin(conversation, eq(conversation.id, quote.conversationId))
+    .leftJoin(
+      customer,
+      sql`${customer.id} = coalesce(${quote.customerId}, ${conversation.customerId})`,
+    )
+    .leftJoin(vehicle, eq(vehicle.id, quote.vehicleId))
+    .leftJoin(message, eq(message.id, quote.messageId))
+    .where(
+      and(
+        quoteId === undefined ? undefined : eq(quote.id, quoteId),
+        status === undefined ? undefined : inArray(quote.status, status),
+        customerId === undefined ? undefined : eq(customer.id, customerId),
+        conversationId === undefined ? undefined : eq(quote.conversationId, conversationId),
+        vehicleId === undefined ? undefined : eq(quote.vehicleId, vehicleId),
+      ),
+    )
+    .orderBy(desc(quote.number))
+    .all();
+}
+
+/** Changes with whatever its message is written from. */
+const revisionOf = (row: QuoteRow) => `${row.quote.updatedAt}-${row.vehicle?.updatedAt ?? 0}`;
+
+function summaryOf(row: QuoteRow, lines: Content["lines"]) {
+  const { id, number, status, createdAt, sentAt, validDays } = row.quote;
+  return {
+    id,
+    number,
+    status,
+    createdAt,
+    createdBy: row.createdBy,
+    sentAt,
+    validUntil: sentAt === null ? null : validUntil(sentAt, validDays),
+    total: quoteTotal(lines),
+    customer: row.customer && { id: row.customer.id, name: row.customer.name },
+    conversation: row.conversation && {
+      id: row.conversation.id,
+      name: row.conversation.name,
+      phone: row.conversation.phone,
+    },
+    vehicle: row.vehicle && {
+      id: row.vehicle.id,
+      brand: row.vehicle.brand,
+      model: row.vehicle.model,
+      year: row.vehicle.year,
+    },
+    /** What became of its message: one that failed never reached the customer. */
+    message: row.message && { status: row.message.status, error: row.message.error },
+  };
+}
+
+/** The lines of these quotes, in order, by quote. */
+function linesOf(writer: Writer, quoteIds: string[]) {
+  const rows = writer
+    .select()
+    .from(quoteLine)
+    .where(sql`${quoteLine.quoteId} in (select value from json_each(${JSON.stringify(quoteIds)}))`)
+    .orderBy(asc(quoteLine.position))
+    .all();
+  const lines = new Map<string, Content["lines"]>();
+  for (const { quoteId, position: _, ...line } of rows) {
+    lines.set(quoteId, [...(lines.get(quoteId) ?? []), line]);
+  }
+  return lines;
+}

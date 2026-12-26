@@ -1,8 +1,18 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { roleNames } from "#/lib/access.ts";
 import { messageKinds, messageStatuses, visibilityNames } from "#/lib/conversations.ts";
+import { ivaConditions } from "#/lib/customers.ts";
+import { defaultValidDays, quoteStatuses } from "#/lib/quotes.ts";
 
 import { flag, instant, timestamps } from "#/organization/schema-columns.ts";
 
@@ -60,20 +70,77 @@ export const whatsappLink = sqliteTable("whatsapp_link", {
   historyProgress: integer("history_progress"),
 });
 
-/** The one-to-one chat with one WhatsApp contact. */
-export const conversation = sqliteTable("conversation", {
+/** A person or company that buys. */
+export const customer = sqliteTable("customer", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
-  /** The contact as whoever carries the messages names it: opaque, and it can change (`contactAlias`). */
-  contactId: text("contact_id").notNull().unique(),
-  phone: text("phone"),
-  name: text("name"),
-  /** The business's number it was last heard of on: another has no chat with this contact. */
-  linkedPhone: text("linked_phone"),
-  visibility: text("visibility", { enum: visibilityNames }).notNull().default("active"),
+  name: text("name").notNull(),
+  /** As staff wrote it; two are compared by `phoneKey`. */
+  phone: text("phone").notNull(),
+  email: text("email"),
+  deliveryAddress: text("delivery_address"),
+  /** What an invoice asks for. */
+  legalName: text("legal_name"),
+  /** A CUIT or a DNI, as staff wrote it. */
+  taxId: text("tax_id"),
+  ivaCondition: text("iva_condition", { enum: ivaConditions }),
+  fiscalAddress: text("fiscal_address"),
   ...timestamps,
 });
+
+/** A car or truck parts are bought for. */
+export const vehicle = sqliteTable("vehicle", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  brand: text("brand").notNull(),
+  model: text("model").notNull(),
+  year: integer("year"),
+  /** The VIN or chassis number. */
+  vin: text("vin"),
+  licencePlate: text("licence_plate"),
+  /** The engine or version. */
+  engine: text("engine"),
+  ...timestamps,
+});
+
+/** Whose vehicle it is: one may have several customers, and a customer several vehicles. */
+export const customerVehicle = sqliteTable(
+  "customer_vehicle",
+  {
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customer.id),
+    vehicleId: text("vehicle_id")
+      .notNull()
+      .references(() => vehicle.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.customerId, table.vehicleId] }),
+    index("customer_vehicle_vehicle").on(table.vehicleId),
+  ],
+);
+
+/** The one-to-one chat with one WhatsApp contact. */
+export const conversation = sqliteTable(
+  "conversation",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    /** The contact as whoever carries the messages names it: opaque, and it can change (`contactAlias`). */
+    contactId: text("contact_id").notNull().unique(),
+    phone: text("phone"),
+    name: text("name"),
+    /** The business's number it was last heard of on: another has no chat with this contact. */
+    linkedPhone: text("linked_phone"),
+    visibility: text("visibility", { enum: visibilityNames }).notNull().default("active"),
+    customerId: text("customer_id").references(() => customer.id),
+    ...timestamps,
+  },
+  (table) => [index("conversation_customer").on(table.customerId)],
+);
 
 /** An id a conversation's contact had before: messages can still come under it. */
 export const contactAlias = sqliteTable(
@@ -151,6 +218,59 @@ export const message = sqliteTable(
       .on(table.id)
       .where(sql`${table.receiptPending} = 1`),
   ],
+);
+
+/**
+ * Prices offered for parts, to a customer or in a conversation. One with no customer of its
+ * own is its conversation's customer's, whoever that is by now.
+ */
+export const quote = sqliteTable(
+  "quote",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    number: integer("number").notNull().unique(),
+    status: text("status", { enum: quoteStatuses }).notNull().default("draft"),
+    customerId: text("customer_id").references(() => customer.id),
+    conversationId: text("conversation_id").references(() => conversation.id),
+    vehicleId: text("vehicle_id").references(() => vehicle.id),
+    validDays: integer("valid_days").notNull().default(defaultValidDays),
+    /** The message it went out as, and when it was queued. */
+    messageId: integer("message_id").references(() => message.id),
+    sentAt: instant("sent_at"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => member.userId),
+    ...timestamps,
+  },
+  (table) => [
+    index("quote_customer").on(table.customerId),
+    index("quote_conversation").on(table.conversationId),
+    index("quote_vehicle").on(table.vehicleId),
+    index("quote_message").on(table.messageId),
+    check(
+      "quote_recipient",
+      sql`${table.customerId} is not null or ${table.conversationId} is not null`,
+    ),
+  ],
+);
+
+/** One part of a quote. */
+export const quoteLine = sqliteTable(
+  "quote_line",
+  {
+    quoteId: text("quote_id")
+      .notNull()
+      .references(() => quote.id),
+    position: integer("position").notNull(),
+    description: text("description").notNull(),
+    partNumber: text("part_number"),
+    quantity: integer("quantity").notNull(),
+    /** In centavos, IVA included; null while a draft has no price for it. */
+    unitPrice: integer("unit_price"),
+  },
+  (table) => [primaryKey({ columns: [table.quoteId, table.position] })],
 );
 
 /** The one reply handed over and not yet answered for, with what it was sent under, to repeat it unchanged. */
