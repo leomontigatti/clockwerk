@@ -53,6 +53,17 @@ export function useLiveUpdates() {
       reading = false;
     }
 
+    /** What was being read when the connection was lost may never be answered: asks for it anew. */
+    function startOver() {
+      const reads = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: inboxKey, fetchStatus: "fetching" });
+      for (const query of reads) {
+        void query.cancel({ silent: true });
+        query.fetch().catch(() => {}); // The query keeps its error, and the screen shows it.
+      }
+    }
+
     function wait(ms: number, then: () => void) {
       clearTimeout(timer);
       timer = setTimeout(then, ms);
@@ -86,12 +97,11 @@ export function useLiveUpdates() {
       current.addEventListener(
         "open",
         () => {
+          if (failures > 0) {
+            startOver();
+          }
           failures = 0;
           heard();
-          if (reading) {
-            // It may wait for an answer the lost connection will never bring: ask anew.
-            void queryClient.invalidateQueries({ queryKey: inboxKey });
-          }
           void refresh();
         },
         { signal },

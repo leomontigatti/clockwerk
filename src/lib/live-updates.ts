@@ -10,8 +10,9 @@ export const livePong = "pong";
 
 /**
  * A connection quiet for `quietMs` is asked whether it is alive, and one that says nothing for
- * `answerMs` more is lost: a member misses a customer for 40 seconds at most before the browser
- * connects again. Asking every 30 seconds, as grimstroke does, also keeps proxies from closing it.
+ * `answerMs` more is lost: the browser notices within 40 seconds, soon enough to answer a
+ * customer, and tries to connect a second later. Asking every 30 seconds, as grimstroke does,
+ * also keeps proxies from closing it.
  */
 export const quietMs = 30_000;
 export const answerMs = 10_000;

@@ -82,12 +82,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("notices within 40 seconds that the connection died silently, and reads again on a new one", async () => {
+it("replaces a connection that died silently within 42 seconds, and reads again", async () => {
   await openInbox();
   network.silent = true;
   await pass(40_000);
   network.silent = false;
-  // The first retry comes after a second.
+  // Noticed by now: the first try to connect comes a second later.
   await pass(2000);
 
   expect(network.sockets).toBe(2);
@@ -117,6 +117,21 @@ it("is not held back by a reading that the dead connection never answered", asyn
   await pass(2000);
 
   expect(read.mock.calls.length).toBeGreaterThan(1);
+});
+
+it("starts over a first reading that the dead connection never answered, and hears later signals", async () => {
+  read.mockReturnValueOnce(new Promise(() => {}));
+  await openInbox();
+  network.silent = true;
+  await pass(40_000);
+  network.silent = false;
+  await pass(2000);
+  expect(read).toHaveBeenCalled();
+
+  read.mockClear();
+  FakeSocket.last.signal();
+  await pass(0);
+  expect(read).toHaveBeenCalledTimes(1);
 });
 
 it("keeps a healthy connection, and reads only when it signals", async () => {
