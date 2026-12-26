@@ -190,6 +190,11 @@
   .lucide {
     stroke-width: 1.5;
   }
+  /* What closes stays faded until it leaves the page: without it, it shows again for a frame. */
+  [data-closed]:not([data-closed="false"]),
+  [data-state="closed"] {
+    --tw-animation-fill-mode: forwards;
+  }
   /* Whatever a click acts on shows the pointer, so it reads as clickable. */
   :is(
     button,

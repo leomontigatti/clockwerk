@@ -1,7 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import {
+  BuildingIcon,
+  CalendarClockIcon,
+  CalendarIcon,
   CarIcon,
+  EllipsisIcon,
+  FingerprintIcon,
+  GaugeIcon,
+  IdCardIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  RectangleEllipsisIcon,
+  TruckIcon,
   CheckIcon,
   CopyIcon,
   FileTextIcon,
@@ -40,6 +52,7 @@ import { DataTable } from "#/components/prototype/data-table.tsx";
 import type { Column, Filter } from "#/components/prototype/data-table.tsx";
 import {
   CustomerForm,
+  IconButton,
   LineEditor,
   LineTable,
   MessagePreview,
@@ -84,6 +97,12 @@ import {
 } from "#/components/ui/data-list.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import {
   Item,
   ItemActions,
   ItemContent,
@@ -93,6 +112,7 @@ import {
   ItemTitle,
 } from "#/components/ui/item.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { quoteTotal } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
 
@@ -253,7 +273,7 @@ const ListPage = (props: { title: string; action: ReactNode; children: ReactNode
   </>
 );
 
-/** An action of the page: on a phone, its icon alone. */
+/** An action of the page: on a phone, its icon alone, with a tooltip. */
 function HeaderButton(props: {
   icon: LucideIcon;
   label: string;
@@ -261,18 +281,36 @@ function HeaderButton(props: {
   onClick: () => void;
 }) {
   return (
-    <Button variant={props.variant} aria-label={props.label} onClick={props.onClick}>
-      <props.icon aria-hidden /> <span className="max-sm:hidden">{props.label}</span>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant={props.variant} aria-label={props.label} onClick={props.onClick} />}
+      >
+        <props.icon aria-hidden /> <span className="max-sm:hidden">{props.label}</span>
+      </TooltipTrigger>
+      <TooltipContent className="sm:hidden">{props.label}</TooltipContent>
+    </Tooltip>
   );
 }
+
+/** What else can be done from a record's page. */
+const ActionsMenu = ({ children }: { children: ReactNode }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger render={<Button variant="outline" />}>
+      <EllipsisIcon aria-hidden /> <span className="max-sm:sr-only">Acciones</span>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-auto">
+      {children}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 /** The cell that names a row, the only one that opens it. */
 const RowLink = (props: LinkProps & { children: ReactNode }) => (
   <Link {...props} className="font-medium underline-offset-4 hover:underline" />
 );
 
-const orDash = (text: string) => text || <span className="text-muted-foreground">–</span>;
+const orMissing = (text: string, missing: string) =>
+  text || <span className="text-muted-foreground">{missing}</span>;
 
 const yesNo = [
   { value: "si", label: "Con" },
@@ -295,8 +333,12 @@ const customerColumns: Column<CustomerRow>[] = [
     ),
   },
   { id: "phone", header: "Teléfono", cell: ({ phone }) => phone },
-  { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orDash(taxId) },
-  { id: "vehicles", header: "Vehículos", cell: ({ vehicles }) => orDash(vehicles) },
+  { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orMissing(taxId, "Sin CUIT o DNI") },
+  {
+    id: "vehicles",
+    header: "Vehículos",
+    cell: ({ vehicles }) => orMissing(vehicles, "Sin vehículos"),
+  },
 ];
 
 const ivaOptions = ["Responsable inscripto", "Monotributista", "Exento", "Consumidor final"];
@@ -374,9 +416,13 @@ const vehicleColumns: Column<VehicleRow>[] = [
       </RowLink>
     ),
   },
-  { id: "engine", header: "Motor", cell: ({ engine }) => orDash(engine) },
-  { id: "plate", header: "Patente", cell: ({ licencePlate }) => orDash(licencePlate) },
-  { id: "owners", header: "Clientes", cell: ({ owners }) => orDash(owners) },
+  { id: "engine", header: "Motor", cell: ({ engine }) => orMissing(engine, "Sin motor") },
+  {
+    id: "plate",
+    header: "Patente",
+    cell: ({ licencePlate }) => orMissing(licencePlate, "Sin patente"),
+  },
+  { id: "owners", header: "Clientes", cell: ({ owners }) => orMissing(owners, "Sin clientes") },
 ];
 
 export function VehiclesA() {
@@ -474,16 +520,59 @@ const quoteColumns: Column<QuoteRow>[] = [
   },
 ];
 
+const quoteRow = (from: ReturnType<typeof useWorld>, quote: Quote): QuoteRow => {
+  const vehicle = from.vehicles.find(({ id }) => id === quote.vehicleId);
+  return {
+    ...quote,
+    customer: customerOf(from, quote)?.name ?? (quote.chat ? `${quote.chat} (sin cliente)` : ""),
+    vehicle: vehicle ? nameOf(vehicle) : "",
+  };
+};
+
+const reducedWidths = new Map([
+  ["day", "max-sm:hidden"],
+  ["customer", "max-sm:max-w-20 truncate"],
+]);
+
+/** The quotes' columns for a card: no sorting, and the parts take the width the rest leave. */
+const reduced = (without: string): Column<QuoteRow>[] =>
+  quoteColumns.flatMap(({ id, header, cell }) => {
+    if (id === without) {
+      return [];
+    }
+    return id === "parts"
+      ? {
+          id,
+          header,
+          cell: (quote) => <span className="text-muted-foreground">{partsOf(quote)}</span>,
+          className: "w-full max-w-0 truncate max-sm:hidden",
+        }
+      : { id, header, cell, className: reducedWidths.get(id) };
+  });
+const customerQuoteColumns = reduced("customer");
+const vehicleQuoteColumns = reduced("day");
+
+/** A record's quotes: the quotes' list, reduced to its table. */
+function QuotesCard(props: { quotes: Quote[]; columns: Column<QuoteRow>[] }) {
+  const from = useWorld();
+  return (
+    <RecordCard title="Presupuestos">
+      {props.quotes.length === 0 ? (
+        <None>No tiene presupuestos.</None>
+      ) : (
+        <DataTable
+          icon={FileTextIcon}
+          rows={props.quotes.map((quote) => quoteRow(from, quote))}
+          columns={props.columns}
+        />
+      )}
+    </RecordCard>
+  );
+}
+
 export function QuotesA() {
   const from = useWorld();
-  const rows = from.quotes.map((quote) => {
-    const vehicle = from.vehicles.find(({ id }) => id === quote.vehicleId);
-    return {
-      ...quote,
-      customer: customerOf(from, quote)?.name ?? (quote.chat ? `${quote.chat} (sin cliente)` : ""),
-      vehicle: vehicle ? nameOf(vehicle) : "",
-    };
-  });
+  const rows = from.quotes.map((quote) => quoteRow(from, quote));
   const customers = [...new Set(rows.map(({ customer }) => customer))].toSorted();
   return (
     <ListPage title="Presupuestos" action={<NewQuoteFor />}>
@@ -601,12 +690,6 @@ const RecordCard = (props: { title: string; action?: ReactNode; children: ReactN
   </Card>
 );
 
-const IconButton = (props: { icon: LucideIcon; label: string; onClick: () => void }) => (
-  <Button variant="ghost" size="icon-sm" aria-label={props.label} onClick={props.onClick}>
-    <props.icon aria-hidden />
-  </Button>
-);
-
 const EditButton = ({ onClick }: { onClick: () => void }) => (
   <Button variant="ghost" size="sm" onClick={onClick}>
     <PencilIcon aria-hidden /> Editar
@@ -617,13 +700,30 @@ const None = ({ children }: { children: ReactNode }) => (
   <p className="text-muted-foreground text-sm">{children}</p>
 );
 
-const Data = ({ rows }: { rows: { label: string; value: ReactNode }[] }) => (
+interface Fact {
+  icon: LucideIcon;
+  /** What the icon stands for: its tooltip, and what a screen reader hears. */
+  label: string;
+  value: ReactNode;
+  missing?: string;
+}
+
+/** What is known of a record: each value after its icon, a missing one in muted text. */
+const Data = ({ facts }: { facts: Fact[] }) => (
   <DataList className="gap-0">
-    {rows.map(({ label, value }) => (
-      <DataListItem key={label} className="items-start! py-1.5">
-        <DataListItemLabel className="w-32 font-normal">{label}</DataListItemLabel>
+    {facts.map(({ icon: Icon, label, value, missing = "" }) => (
+      <DataListItem key={label} className="items-start! gap-3 py-1.5">
+        <DataListItemLabel className="min-w-0">
+          <Tooltip>
+            <TooltipTrigger render={<span className="flex h-5 items-center" />}>
+              <Icon aria-hidden className="size-4" />
+              <span className="sr-only">{label}</span>
+            </TooltipTrigger>
+            <TooltipContent side="left">{label}</TooltipContent>
+          </Tooltip>
+        </DataListItemLabel>
         <DataListItemValue className="min-w-0 wrap-anywhere">
-          {typeof value === "string" ? orDash(value) : value}
+          {typeof value === "string" ? orMissing(value, missing) : value}
         </DataListItemValue>
       </DataListItem>
     ))}
@@ -653,11 +753,8 @@ const LinkedItem = (props: {
   </Item>
 );
 
-/** A record's quotes, the newest first. */
+/** A conversation's quotes, where a table does not fit. */
 function QuoteItems({ quotes }: { quotes: Quote[] }) {
-  if (quotes.length === 0) {
-    return <None>No tiene presupuestos.</None>;
-  }
   return (
     <ItemGroup>
       {quotes.map((quote) => (
@@ -700,24 +797,61 @@ export function CustomerA({ id }: { id: string }) {
       title={customer.name}
       parent={{ label: "Clientes", to: "/clientes" }}
       actions={
-        <HeaderButton
-          icon={PlusIcon}
-          label="Nuevo presupuesto"
-          onClick={() => startQuote({ customerId: id })}
-        />
+        <>
+          {chats.length > 0 && (
+            <ActionsMenu>
+              {chats.map(({ name }) => (
+                <DropdownMenuItem key={name} value={name} render={<Link to="/conversaciones" />}>
+                  <MessagesSquareIcon aria-hidden />
+                  {chats.length === 1 ? "Ver conversación" : `Ver conversación con ${name}`}
+                </DropdownMenuItem>
+              ))}
+            </ActionsMenu>
+          )}
+          <HeaderButton
+            icon={PlusIcon}
+            label="Nuevo presupuesto"
+            onClick={() => startQuote({ customerId: id })}
+          />
+        </>
       }
       side={
         <>
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Data
-              rows={[
-                { label: "Teléfono", value: customer.phone },
-                { label: "Email", value: customer.email },
-                { label: "Entrega", value: customer.deliveryAddress },
-                { label: "Razón social", value: customer.legalName },
-                { label: "CUIT o DNI", value: customer.taxId },
-                { label: "Condición de IVA", value: customer.ivaCondition },
-                { label: "Domicilio fiscal", value: customer.fiscalAddress },
+              facts={[
+                { icon: PhoneIcon, label: "Teléfono", value: customer.phone },
+                { icon: MailIcon, label: "Email", missing: "Sin email", value: customer.email },
+                {
+                  icon: TruckIcon,
+                  label: "Dirección de entrega",
+                  missing: "Sin dirección de entrega",
+                  value: customer.deliveryAddress,
+                },
+                {
+                  icon: BuildingIcon,
+                  label: "Razón social",
+                  missing: "Sin razón social",
+                  value: customer.legalName,
+                },
+                {
+                  icon: IdCardIcon,
+                  label: "CUIT o DNI",
+                  missing: "Sin CUIT o DNI",
+                  value: customer.taxId,
+                },
+                {
+                  icon: ReceiptTextIcon,
+                  label: "Condición de IVA",
+                  missing: "Sin condición de IVA",
+                  value: customer.ivaCondition,
+                },
+                {
+                  icon: MapPinIcon,
+                  label: "Domicilio fiscal",
+                  missing: "Sin domicilio fiscal",
+                  value: customer.fiscalAddress,
+                },
               ]}
             />
           </RecordCard>
@@ -750,21 +884,6 @@ export function CustomerA({ id }: { id: string }) {
               </ItemGroup>
             )}
           </RecordCard>
-          <RecordCard title="Conversaciones">
-            {chats.length === 0 ? (
-              <None>Ninguna. Se vincula desde la conversación, cuando escriba.</None>
-            ) : (
-              <ItemGroup>
-                {chats.map(({ name }) => (
-                  <LinkedItem
-                    key={name}
-                    icon={MessagesSquareIcon}
-                    link={<RowLink to="/conversaciones">{name}</RowLink>}
-                  />
-                ))}
-              </ItemGroup>
-            )}
-          </RecordCard>
           <RecordDialog kind="customer" start={customer} {...editing.shown} />
           <PickDialog
             kind="vehicle"
@@ -775,9 +894,10 @@ export function CustomerA({ id }: { id: string }) {
         </>
       }
     >
-      <RecordCard title="Presupuestos">
-        <QuoteItems quotes={from.quotes.filter((quote) => customerOf(from, quote)?.id === id)} />
-      </RecordCard>
+      <QuotesCard
+        columns={customerQuoteColumns}
+        quotes={from.quotes.filter((quote) => customerOf(from, quote)?.id === id)}
+      />
     </RecordPage>
   );
 }
@@ -813,10 +933,25 @@ export function VehicleA({ id }: { id: string }) {
         <>
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Data
-              rows={[
-                { label: "Motor o versión", value: vehicle.engine },
-                { label: "Patente", value: vehicle.licencePlate },
-                { label: "VIN o chasis", value: vehicle.vin },
+              facts={[
+                {
+                  icon: GaugeIcon,
+                  label: "Motor o versión",
+                  missing: "Sin motor",
+                  value: vehicle.engine,
+                },
+                {
+                  icon: RectangleEllipsisIcon,
+                  label: "Patente",
+                  missing: "Sin patente",
+                  value: vehicle.licencePlate,
+                },
+                {
+                  icon: FingerprintIcon,
+                  label: "VIN o chasis",
+                  missing: "Sin VIN o chasis",
+                  value: vehicle.vin,
+                },
               ]}
             />
           </RecordCard>
@@ -865,9 +1000,10 @@ export function VehicleA({ id }: { id: string }) {
         </>
       }
     >
-      <RecordCard title="Presupuestos">
-        <QuoteItems quotes={quotes.filter((quote) => quote.vehicleId === id)} />
-      </RecordCard>
+      <QuotesCard
+        columns={vehicleQuoteColumns}
+        quotes={quotes.filter((quote) => quote.vehicleId === id)}
+      />
     </RecordPage>
   );
 }
@@ -911,8 +1047,9 @@ function QuotePage({ quote }: { quote: Quote }) {
         <>
           <RecordCard title="Datos">
             <Data
-              rows={[
+              facts={[
                 {
+                  icon: UsersIcon,
                   label: "Cliente",
                   value: customer ? (
                     <RowLink to="/clientes/$id" params={{ id: customer.id }}>
@@ -926,7 +1063,9 @@ function QuotePage({ quote }: { quote: Quote }) {
                   ? []
                   : [
                       {
+                        icon: CarIcon,
                         label: "Vehículo",
+                        missing: "Sin vehículo",
                         value: vehicle ? (
                           <RowLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
                             {nameOf(vehicle)}
@@ -935,9 +1074,13 @@ function QuotePage({ quote }: { quote: Quote }) {
                           ""
                         ),
                       },
-                      { label: "Válido por", value: `${quote.validDays} días` },
+                      {
+                        icon: CalendarClockIcon,
+                        label: "Validez",
+                        value: `Válido por ${quote.validDays} días`,
+                      },
                     ]),
-                { label: "Fecha", value: quote.day },
+                { icon: CalendarIcon, label: "Fecha", value: quote.day },
               ]}
             />
             {isDraft && (
@@ -1113,15 +1256,20 @@ export const BesideA = ({ chat }: { chat: string }) => (
 
 export const HeaderA = ({ chat }: { chat: string }) => (
   <Sheet>
-    <Button
-      variant="ghost"
-      size="icon"
-      className="xl:hidden"
-      aria-label="Ver la ficha"
-      render={<SheetTrigger />}
-    >
-      <PanelRightIcon aria-hidden />
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <SheetTrigger
+            render={
+              <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
+            }
+          />
+        }
+      >
+        <PanelRightIcon aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>Ver la ficha</TooltipContent>
+    </Tooltip>
     <SheetContent>
       <SheetHeader title="Ficha" />
       <Summary chat={chat} />

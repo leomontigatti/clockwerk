@@ -10,6 +10,7 @@ import {
   UserIcon,
   XIcon,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -34,6 +35,7 @@ import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { phoneKey } from "#/lib/phones.ts";
 import { quoteText } from "#/lib/quote-text.ts";
 import { pesos, quoteTotal } from "#/lib/quotes.ts";
@@ -78,6 +80,20 @@ export const partsOf = (quote: Quote) =>
     .map(({ description }) => description)
     .filter(Boolean)
     .join(", ") || "Sin repuestos";
+
+/** A button that shows only an icon: its tooltip says what it does. */
+export const IconButton = (props: { icon: LucideIcon; label: string; onClick: () => void }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button variant="ghost" size="icon-sm" aria-label={props.label} onClick={props.onClick} />
+      }
+    >
+      <props.icon aria-hidden />
+    </TooltipTrigger>
+    <TooltipContent>{props.label}</TooltipContent>
+  </Tooltip>
+);
 
 /** A label over its value. */
 export const Detail = (props: { label: string; children: ReactNode }) => (
@@ -180,7 +196,6 @@ export function CustomerForm(props: {
       </div>
       {invoicing ? (
         <div className={grid}>
-          <h3 className="text-sm font-medium sm:col-span-full">Datos para facturar</h3>
           <TextField label="Razón social" value={customer.legalName} onChange={set("legalName")} />
           <TextField
             label="CUIT o DNI"
@@ -419,14 +434,11 @@ export function LineEditor({ quote, stacked = false }: { quote: Quote; stacked?:
                 {one.unitPrice === null ? "–" : pesos(one.quantity * one.unitPrice)}
               </span>
             )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Quitar ${name.toLowerCase()}`}
+            <IconButton
+              icon={Trash2Icon}
+              label={`Quitar ${name.toLowerCase()}`}
               onClick={() => remove(index)}
-            >
-              <Trash2Icon aria-hidden />
-            </Button>
+            />
           </div>
         );
       })}
