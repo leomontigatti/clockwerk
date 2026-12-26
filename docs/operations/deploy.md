@@ -85,6 +85,9 @@ SETUP_SECRET="$(cat "$setup")" ADMIN_PASSWORD="$(cat <password file>)" pnpm setu
   --name "<admin's name>" --email <admin's email>
 ```
 
+A new secret takes a moment to reach the Worker. On a 404 or a 401, wait and repeat only the last
+command, in the same shell: the whole block again would make another secret.
+
 Then close it, **even when the run failed**. `--force` skips a question that defaults to no:
 
 ```sh
@@ -92,6 +95,8 @@ pnpm exec cf workers secrets delete SETUP_SECRET --worker clockwerk --force
 rm "$setup"
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://clockwerk.underthing.dev/api/setup   # 404
 ```
+
+Repeat that last line until it prints 404: anything else means setup is still open.
 
 - **The id is for good**: it is in the address grimstroke pairs with. Lowercase letters, digits and
   dashes, and nothing that names the business.
