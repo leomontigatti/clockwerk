@@ -17,7 +17,7 @@ import process from "node:process";
 
 const repository = "https://github.com/leomontigatti/stack";
 const workflows = path.join(".github", "workflows");
-const pin = /(leomontigatti\/stack\/[\w./-]+)@(\S+)( # \S+)?/g;
+const pin = /(leomontigatti\/stack\/[\w./-]+)@([^\s'"]+)(['"]?)( # \S+)?/g;
 
 const workflowFiles = () =>
   readdirSync(workflows)
@@ -60,7 +60,10 @@ function releaseCommit(release) {
 function movePin(commit, release) {
   for (const file of workflowFiles()) {
     const content = readFileSync(file, "utf8");
-    const moved = content.replace(pin, (_, target) => `${target}@${commit} # ${release}`);
+    const moved = content.replace(
+      pin,
+      (_, target, _ref, quote) => `${target}@${commit}${quote} # ${release}`,
+    );
     if (moved !== content) writeFileSync(file, moved);
   }
 }
