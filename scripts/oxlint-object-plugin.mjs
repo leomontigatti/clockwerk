@@ -38,9 +38,9 @@ const noAwaitInTransaction = {
     },
     messages: {
       inline:
-        "Write a transaction's callback inline, as `database.transaction((tx) => …)`, so lint can check that it is synchronous (docs/agents/coding-standards.md#clockwerk-rules).",
+        "Write a transaction's callback inline, as `database.transaction((tx) => …)`, so lint can check that it is synchronous (docs/agents/coding-standards.md).",
       async:
-        "A transaction runs synchronously: an async callback or an `await` inside it lets another event in between the check and its write, so the check no longer holds. Await the outside call first, then check and write in one synchronous transaction (docs/agents/coding-standards.md#clockwerk-rules).",
+        "A transaction runs synchronously: an async callback or an `await` inside it lets another event in between the check and its write, so the check no longer holds. Await the outside call first, then check and write in one synchronous transaction (docs/agents/coding-standards.md).",
     },
     schema: [],
   },
@@ -102,7 +102,7 @@ const authorizedMethods = {
     },
     messages: {
       unauthorized:
-        "A public method of the organization object is one `return this.as(caller, requirement, (acting) => …)`, so the member table authorizes the caller before anything runs (docs/agents/coding-standards.md#clockwerk-rules). An entry point that takes no caller (a platform handler, or a call the Worker makes before anyone signs in) is named in this rule's `unauthorized` list in vite.config.ts, with why.",
+        "A public method of the organization object is one `return this.as(caller, requirement, (acting) => …)`, so the member table authorizes the caller before anything runs (docs/agents/coding-standards.md). An entry point that takes no caller (a platform handler, or a call the Worker makes before anyone signs in) is named in this rule's `unauthorized` list in vite.config.ts, with why.",
     },
     schema: [
       {

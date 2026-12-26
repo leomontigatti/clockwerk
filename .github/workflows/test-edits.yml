@@ -9,8 +9,9 @@
 # `pr-title`, every run checks, and the job is cheap: no install, Node alone runs the
 # script, which imports only `node:` builtins and calls git.
 #
-# Branch protection: `test-edits` is a required context on `main`.
-# That is a repo setting outside this repo; this file only produces the check.
+# The job itself is shared (leomontigatti/stack). Branch protection:
+# `test-edits / test-edits` is meant to be a required context on `main`. That is a repo
+# setting outside this repo; this file only produces the check.
 name: Test edits
 
 on:
@@ -30,25 +31,4 @@ permissions:
 
 jobs:
   test-edits:
-    name: test-edits
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-          # Full history: the script compares against the merge base with main.
-          fetch-depth: 0
-      # `origin/main` with its full history, so the merge base is always reachable.
-      - name: fetch origin/main
-        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
-        with:
-          node-version-file: .nvmrc
-          cache: false
-          run-install: false
-      - name: check:test-edits (no test on main deleted or weakened)
-        env:
-          # Through the environment, never interpolated into `run:` (zizmor
-          # `template-injection`). The expression yields only `true` or `false`.
-          ALLOW_TEST_EDITS: ${{ contains(github.event.pull_request.labels.*.name, 'allow-test-edits') }}
-        run: node scripts/check-test-edits.ts
+    uses: leomontigatti/stack/.github/workflows/project-test-edits.yml@7db622e0682ec8d490073611dab9df0024de1242 # v0.1.0
