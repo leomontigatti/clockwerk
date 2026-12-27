@@ -815,10 +815,11 @@ const createScrollEngine = (context: {
         capturePrependAnchor();
       },
       /** The reader took over: a wheel, a touch or a scrolling key. */
-      userScrollIntent() {
+      userScrollIntent(isTowardsEnd = false) {
         // Still at the end: `commit` lets go once a scroll leaves it, and none comes when
         // there is nowhere further to go.
-        if (mode === "following-bottom" && !store.get().autoscrolling && !scrollable().end) {
+        const staysAtEnd = isTowardsEnd || !store.get().autoscrolling;
+        if (mode === "following-bottom" && staysAtEnd && !scrollable().end) {
           return;
         }
         if (mode !== "free-scrolling") {
@@ -949,7 +950,7 @@ const messageScroller = definePrimitive({
         },
         scroll: (_event, { api }) => api.internal.scrolled(),
         touchmove: (_event, { api }) => api.internal.userScrollIntent(),
-        wheel: (_event, { api }) => api.internal.userScrollIntent(),
+        wheel: (event, { api }) => api.internal.userScrollIntent(event.deltaY > 0),
       },
       props: { preserveScrollOnPrepend: "boolean" },
     }),

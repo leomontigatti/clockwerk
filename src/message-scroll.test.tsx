@@ -83,6 +83,20 @@ it("still follows new messages after a wheel turn that had nowhere further to go
   await waitFor(() => expect(viewport().scrollTop).toBe(800));
 });
 
+it("still follows a burst of messages that a wheel turn at the end falls between", async () => {
+  const { rerender } = render(transcript(10));
+  await settled();
+
+  rerender(transcript(11));
+  await waitFor(() => expect(viewport().scrollTop).toBe(800));
+  await nextFrames();
+  expect(viewport().dataset["autoscrolling"]).toBeDefined();
+  fireEvent.wheel(viewport(), { deltaY: 200 });
+  rerender(transcript(12));
+
+  await waitFor(() => expect(viewport().scrollTop).toBe(900));
+});
+
 it("leaves whoever scrolled up where they are when a message arrives", async () => {
   const { rerender } = render(transcript(10));
   await settled();
