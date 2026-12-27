@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
 import { describe, expect, it } from "vite-plus/test";
 
@@ -32,6 +33,12 @@ describe("renderEnvLocal / parseEnvPort", () => {
 
     expect(content.split("\n")[0]).toBe('OTHER="x"');
     expect(parseEnvPort(content)).toBe(5321);
+  });
+
+  it("puts the project's worktree settings under those the file has, which win", () => {
+    const content = withPort('MINE="kept"', 5321, 'MINE="default"\nFAKE="true"');
+
+    expect(parseEnv(content)).toEqual({ MINE: "kept", FAKE: "true", PORT: "5321" });
   });
 
   it.each(["PORT=5331", "PORT = 5331 # mine", "PORT='5331'", "export PORT=5331"])(
