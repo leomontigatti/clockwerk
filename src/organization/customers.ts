@@ -8,7 +8,7 @@ import { searcher } from "#/lib/search-text.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { listInput, optionalText, requiredText } from "#/organization/input.ts";
-import { conversation, customer, customerVehicle, quote, vehicle } from "#/organization/schema.ts";
+import { conversation, customer, quote, vehicle } from "#/organization/schema.ts";
 
 // Who buys, and what is theirs: their vehicles and their conversations. Unlinking removes
 // the link and nothing else.
@@ -59,7 +59,7 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
       linkVehiclesQuotedIn(tx, conversationId);
     }
     if (vehicleId !== null) {
-      tx.insert(customerVehicle).values({ customerId: id, vehicleId }).onConflictDoNothing().run();
+      tx.update(vehicle).set({ customerId: id }).where(eq(vehicle.id, vehicleId)).run();
     }
     return { ok: true, customerId: id } as const;
   });
@@ -102,10 +102,7 @@ export function listCustomers(database: Database, input: ListInput) {
       phone: customer.phone,
       legalName: customer.legalName,
       taxId: customer.taxId,
-      vehicles: database.$count(
-        customerVehicle,
-        sql`${customerVehicle.customerId} = ${customer.id}`,
-      ),
+      vehicles: database.$count(vehicle, sql`${vehicle.customerId} = ${customer.id}`),
     })
     .from(customer)
     .all()
@@ -130,13 +127,11 @@ export function readCustomer(database: Database, customerId: string) {
     ok: true,
     customer: found,
     vehicles: database
-      .select({ vehicle })
-      .from(customerVehicle)
-      .innerJoin(vehicle, eq(vehicle.id, customerVehicle.vehicleId))
-      .where(eq(customerVehicle.customerId, customerId))
+      .select()
+      .from(vehicle)
+      .where(eq(vehicle.customerId, customerId))
       .orderBy(asc(vehicle.brand), asc(vehicle.model))
-      .all()
-      .map((row) => row.vehicle),
+      .all(),
     conversations: database
       .select({ id: conversation.id, name: conversation.name, phone: conversation.phone })
       .from(conversation)
@@ -179,9 +174,9 @@ export function similarCustomers(database: Database, input: SimilarCustomersInpu
 }
 
 const linkVehicleSchema = z.object({
-  customerId: z.string(),
   vehicleId: z.string(),
-  linked: z.boolean(),
+  /** Whose it is, in place of whoever it was; null for nobody's. */
+  customerId: z.string().nullable(),
 });
 
 export type LinkVehicleInput = z.input<typeof linkVehicleSchema>;
@@ -191,20 +186,12 @@ export function linkVehicle(database: Database, input: LinkVehicleInput) {
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { customerId, vehicleId, linked } = parsed.data;
+  const { vehicleId, customerId } = parsed.data;
   return database.transaction((tx) => {
-    if (!customerExists(tx, customerId) || !vehicleExists(tx, vehicleId)) {
+    if (!vehicleExists(tx, vehicleId) || (customerId !== null && !customerExists(tx, customerId))) {
       return { ok: false, reason: "notFound" } as const;
     }
-    if (linked) {
-      tx.insert(customerVehicle).values({ customerId, vehicleId }).onConflictDoNothing().run();
-    } else {
-      tx.delete(customerVehicle)
-        .where(
-          and(eq(customerVehicle.customerId, customerId), eq(customerVehicle.vehicleId, vehicleId)),
-        )
-        .run();
-    }
+    tx.update(vehicle).set({ customerId }).where(eq(vehicle.id, vehicleId)).run();
     return { ok: true } as const;
   });
 }
@@ -236,7 +223,7 @@ export function linkConversation(database: Database, input: LinkConversationInpu
   });
 }
 
-/** Makes the vehicles of these quotes their customers', of those that have both. */
+/** Makes these quotes' vehicles that are nobody's their customers'. */
 export function linkQuotedVehicles(writer: Writer, which: SQL | undefined) {
   const customerId = sql<string>`coalesce(${quote.customerId}, ${conversation.customerId})`;
   const links = writer
@@ -246,7 +233,11 @@ export function linkQuotedVehicles(writer: Writer, which: SQL | undefined) {
     .where(and(which, isNotNull(customerId), isNotNull(quote.vehicleId)))
     .all();
   for (const link of links) {
-    writer.insert(customerVehicle).values(link).onConflictDoNothing().run();
+    writer
+      .update(vehicle)
+      .set({ customerId: link.customerId })
+      .where(and(eq(vehicle.id, link.vehicleId), isNull(vehicle.customerId)))
+      .run();
   }
 }
 

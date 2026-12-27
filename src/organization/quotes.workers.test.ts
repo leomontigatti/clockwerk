@@ -38,10 +38,10 @@ async function addKa(organization: Organization) {
   return created.vehicleId;
 }
 
-/** The ids of whose vehicle it is. */
-async function customersOf(organization: Organization, vehicleId: string) {
+/** The id of whose vehicle it is. */
+async function ownerOf(organization: Organization, vehicleId: string) {
   const found = await organization.vehicle(staffCaller, vehicleId);
-  return found.ok ? found.customers.map(({ id }) => id) : found.reason;
+  return found.ok ? (found.customer?.id ?? null) : found.reason;
 }
 
 async function read(organization: Organization, quoteId: string) {
@@ -154,11 +154,11 @@ describe("a quoted vehicle", () => {
     const quoteId = await addQuote(organization, { customerId, vehicleId: first });
     // Theirs already.
     await addQuote(organization, { customerId, vehicleId: first });
-    expect(await customersOf(organization, first)).toEqual([customerId]);
-    expect(await customersOf(organization, second)).toEqual([]);
+    expect(await ownerOf(organization, first)).toBe(customerId);
+    expect(await ownerOf(organization, second)).toBeNull();
 
     await organization.updateQuote(staffCaller, { quoteId, customerId, vehicleId: second });
-    expect(await customersOf(organization, second)).toEqual([customerId]);
+    expect(await ownerOf(organization, second)).toBe(customerId);
   });
 
   it("becomes the customer's of the conversation it was quoted in, linked before or after", async () => {
@@ -171,19 +171,37 @@ describe("a quoted vehicle", () => {
     const others = await addKa(organization);
     await addQuote(organization, { conversationId, vehicleId: before });
     await addQuote(organization, { conversationId: otherId, vehicleId: others });
-    expect(await customersOf(organization, before)).toEqual([]);
+    expect(await ownerOf(organization, before)).toBeNull();
 
     const customerId = await addAna(organization, conversationId);
     await addQuote(organization, { conversationId, vehicleId: after });
-    expect(await customersOf(organization, before)).toEqual([customerId]);
-    expect(await customersOf(organization, after)).toEqual([customerId]);
-    expect(await customersOf(organization, others)).toEqual([]);
+    expect(await ownerOf(organization, before)).toBe(customerId);
+    expect(await ownerOf(organization, after)).toBe(customerId);
+    expect(await ownerOf(organization, others)).toBeNull();
 
     await organization.linkConversation(staffCaller, { conversationId: otherId, customerId });
-    expect(await customersOf(organization, others)).toEqual([customerId]);
+    expect(await ownerOf(organization, others)).toBe(customerId);
   });
 
-  it("is linked once to a customer created from both it and the conversation", async () => {
+  it("stays its owner's when quoted for another customer", async () => {
+    const at = await setUpPairedOrganization();
+    const { organization } = at;
+    const conversationId = await bringChat(at, "Ana WhatsApp");
+    const ownerId = await addAna(organization);
+    const vehicleId = await addKa(organization);
+    await organization.linkVehicle(staffCaller, { vehicleId, customerId: ownerId });
+
+    const quoteId = await addQuote(organization, { conversationId, vehicleId });
+    const customerId = await addAna(organization, conversationId);
+    await addQuote(organization, { customerId, vehicleId });
+    expect(await ownerOf(organization, vehicleId)).toBe(ownerId);
+    expect((await read(organization, quoteId)).quote).toMatchObject({
+      customer: { id: customerId },
+      vehicle: { id: vehicleId },
+    });
+  });
+
+  it("is linked to a customer created from both it and the conversation", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
     const conversationId = await bringChat(at, "Ana WhatsApp");
@@ -195,7 +213,7 @@ describe("a quoted vehicle", () => {
       conversationId,
       vehicleId,
     });
-    expect(await customersOf(organization, vehicleId)).toEqual([customerId]);
+    expect(await ownerOf(organization, vehicleId)).toBe(customerId);
   });
 
   it("stays nobody's when the quote is refused", async () => {
@@ -209,7 +227,33 @@ describe("a quoted vehicle", () => {
     expect(
       await organization.createQuote(staffCaller, { customerId, conversationId, vehicleId }),
     ).toEqual({ ok: false, reason: "anotherCustomer" });
-    expect(await customersOf(organization, vehicleId)).toEqual([]);
+    expect(await ownerOf(organization, vehicleId)).toBeNull();
+  });
+});
+
+describe("deleting a quote", () => {
+  it("takes a draft and its lines, and leaves what it was for", async () => {
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    const otherId = await addQuote(organization, { conversationId, lines: [disc] });
+
+    expect(await organization.deleteQuote(staffCaller, quoteId)).toEqual({ ok: true });
+    const missing = { ok: false, reason: "notFound" };
+    expect(await organization.quote(staffCaller, quoteId)).toEqual(missing);
+    expect(await organization.deleteQuote(staffCaller, quoteId)).toEqual(missing);
+    expect((await read(organization, otherId)).quote.lines).toMatchObject([disc]);
+    expect(await messagesOf(organization, conversationId)).toHaveLength(1);
+  });
+
+  it("is refused once sent", async () => {
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    await send(organization, quoteId, conversationId);
+    const before = await read(organization, quoteId);
+
+    expect(await organization.deleteQuote(staffCaller, quoteId)).toEqual({
+      ok: false,
+      reason: "alreadySent",
+    });
+    expect(await read(organization, quoteId)).toEqual(before);
   });
 });
 
@@ -379,6 +423,21 @@ describe("sending a quote", () => {
     expect(await messagesOf(organization, conversationId)).toHaveLength(1);
   });
 
+  it("goes when only whose its vehicle is changed after the member read it", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const { organization, conversationId } = await setUpDraft();
+    const vehicleId = await addKa(organization);
+    const quoteId = await addQuote(organization, { conversationId, vehicleId, lines: [pads] });
+    const { revision } = (await read(organization, quoteId)).quote;
+    vi.setSystemTime(2000);
+    const customerId = await addAna(organization);
+    await organization.linkVehicle(staffCaller, { vehicleId, customerId });
+
+    expect(
+      await organization.sendQuote(staffCaller, { quoteId, conversationId, revision }),
+    ).toEqual({ ok: true });
+  });
+
   it("does not go when it changed after the member read it", async () => {
     vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
     const { organization, conversationId, quoteId } = await setUpDraft();
@@ -463,7 +522,7 @@ describe("a contact whose WhatsApp id changes", () => {
       customer: { id: customerId },
       message: { status: expect.any(String) },
     });
-    expect(await customersOf(organization, vehicleId)).toEqual([customerId]);
+    expect(await ownerOf(organization, vehicleId)).toBe(customerId);
 
     // Its customer is still its conversation's: correcting that corrects it.
     const right = await addAna(organization, newId);

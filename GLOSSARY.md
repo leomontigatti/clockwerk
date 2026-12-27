@@ -41,8 +41,8 @@ A person or company that buys. Has any number of `vehicle`s and `conversation`s.
 _Avoid_: client, contact (the other side of a `conversation`, who may be nobody's customer yet)
 
 **`vehicle`** — ui: "Vehículo"
-A car or truck parts are bought for. May have several `customer`s, or none. One in a `quote` becomes
-its `customer`'s.
+A car or truck parts are bought for. Belongs to one `customer` at most. In a `quote`, one that is
+nobody's becomes its `customer`'s, and any other stays with its own.
 _Avoid_: car
 
 ## Quotes
@@ -53,8 +53,8 @@ for the conversation's. Its number is its own from the start, as a draft.
 _Avoid_: estimate, budget, order
 
 **`quoteStatuses`** — ui: "Borrador", "Enviado", "Aceptado", "Rechazado"
-`draft` changes freely; `sent` never does again, only what the customer answered: `accepted` or
-`rejected`.
+`draft` changes freely, and can be deleted; `sent` never does again, only what the customer
+answered: `accepted` or `rejected`.
 
 **`quoteLine`** — ui: "Repuesto"
 One part of a `quote`: what it is, how many, and the price of each, in pesos with IVA included. A

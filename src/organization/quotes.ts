@@ -86,6 +86,19 @@ export function updateQuote(database: Database, input: QuoteInput) {
   });
 }
 
+/** Only a draft goes: one sent stays as what the customer was told. */
+export function deleteQuote(database: Database, quoteId: string) {
+  return database.transaction((tx) => {
+    const status = statusOf(tx, quoteId);
+    if (status !== "draft") {
+      return { ok: false, reason: status === undefined ? "notFound" : "alreadySent" } as const;
+    }
+    tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
+    tx.delete(quote).where(eq(quote.id, quoteId)).run();
+    return { ok: true } as const;
+  });
+}
+
 /** A new draft with the content of a quote, whatever became of that one. */
 export function duplicateQuote(database: Database, acting: Acting, quoteId: string) {
   return database.transaction((tx) => {
@@ -380,7 +393,8 @@ function quoteRows(
 }
 
 /** Changes with whatever its message is written from. */
-const revisionOf = (row: QuoteRow) => `${row.quote.updatedAt}-${row.vehicle?.updatedAt ?? 0}`;
+const revisionOf = (row: QuoteRow) =>
+  `${row.quote.updatedAt}-${row.vehicle ? vehicleLabel(row.vehicle) : ""}`;
 
 function summaryOf(row: QuoteRow, lines: Content["lines"]) {
   const { id, number, status, createdAt, sentAt, validDays } = row.quote;

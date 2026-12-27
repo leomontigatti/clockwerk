@@ -7,7 +7,7 @@ import { customerExists } from "#/organization/customers.ts";
 import type { ListInput } from "#/organization/customers.ts";
 import type { Database } from "#/organization/database.ts";
 import { listInput, optionalText, requiredText } from "#/organization/input.ts";
-import { customer, customerVehicle, vehicle } from "#/organization/schema.ts";
+import { customer, vehicle } from "#/organization/schema.ts";
 
 // The cars and trucks parts are bought for.
 
@@ -35,15 +35,12 @@ export function createVehicle(database: Database, input: NewVehicleInput) {
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { customerId, ...values } = parsed.data;
+  const { customerId } = parsed.data;
   return database.transaction((tx) => {
     if (customerId !== null && !customerExists(tx, customerId)) {
       return { ok: false, reason: "notFound" } as const;
     }
-    const { id } = tx.insert(vehicle).values(values).returning({ id: vehicle.id }).get();
-    if (customerId !== null) {
-      tx.insert(customerVehicle).values({ customerId, vehicleId: id }).run();
-    }
+    const { id } = tx.insert(vehicle).values(parsed.data).returning({ id: vehicle.id }).get();
     return { ok: true, vehicleId: id } as const;
   });
 }
@@ -68,7 +65,7 @@ export function updateVehicle(database: Database, input: VehicleInput) {
   return changed ? ({ ok: true } as const) : ({ ok: false, reason: "notFound" } as const);
 }
 
-/** The vehicles with `search` in what is known of them or in a customer's name, by brand and model. */
+/** The vehicles with `search` in what is known of them, their customer's name included, by brand and model. */
 export function listVehicles(database: Database, input: ListInput) {
   const parsed = listInput.safeParse(input);
   if (!parsed.success) {
@@ -76,28 +73,15 @@ export function listVehicles(database: Database, input: ListInput) {
   }
   const { search, limit } = parsed.data;
   const holds = searcher(search);
-  const customers = new Map<string, { id: string; name: string }[]>();
-  for (const { vehicleId, ...one } of database
-    .select({ vehicleId: customerVehicle.vehicleId, id: customer.id, name: customer.name })
-    .from(customerVehicle)
-    .innerJoin(customer, eq(customer.id, customerVehicle.customerId))
-    .orderBy(asc(customer.name))
-    .all()) {
-    customers.set(vehicleId, [...(customers.get(vehicleId) ?? []), one]);
-  }
   const found = database
-    .select()
+    .select({ vehicle, customer: { id: customer.id, name: customer.name } })
     .from(vehicle)
+    .leftJoin(customer, eq(customer.id, vehicle.customerId))
     .orderBy(asc(vehicle.brand), asc(vehicle.model), asc(vehicle.year))
     .all()
-    .map((one) => ({
-      ...one,
-      customers: customers.get(one.id) ?? [],
-    }))
-    .filter((one) => {
-      const { brand, model, year, engine, vin, licencePlate } = one;
-      const names = one.customers.map(({ name }) => name);
-      return holds({
+    .map((row) => ({ ...row.vehicle, customer: row.customer }))
+    .filter(({ brand, model, year, engine, vin, licencePlate, customer: owner }) =>
+      holds({
         texts: [
           brand,
           model,
@@ -105,29 +89,24 @@ export function listVehicles(database: Database, input: ListInput) {
           engine,
           vin,
           licencePlate,
-          ...names,
+          owner?.name ?? null,
         ],
         numbers: [],
-      });
-    });
+      }),
+    );
   return { ok: true, hasMore: found.length > limit, vehicles: found.slice(0, limit) } as const;
 }
 
-/** A vehicle and its customers. Its quotes are `listQuotes`'s. */
+/** A vehicle and its customer. Its quotes are `listQuotes`'s. */
 export function readVehicle(database: Database, vehicleId: string) {
-  const found = database.select().from(vehicle).where(eq(vehicle.id, vehicleId)).get();
-  if (!found) {
-    return { ok: false, reason: "notFound" } as const;
-  }
-  return {
-    ok: true,
-    vehicle: found,
-    customers: database
-      .select({ id: customer.id, name: customer.name, phone: customer.phone })
-      .from(customerVehicle)
-      .innerJoin(customer, eq(customer.id, customerVehicle.customerId))
-      .where(eq(customerVehicle.vehicleId, vehicleId))
-      .orderBy(asc(customer.name))
-      .all(),
-  } as const;
+  const found = database
+    .select({
+      vehicle,
+      customer: { id: customer.id, name: customer.name, phone: customer.phone },
+    })
+    .from(vehicle)
+    .leftJoin(customer, eq(customer.id, vehicle.customerId))
+    .where(eq(vehicle.id, vehicleId))
+    .get();
+  return found ? ({ ok: true, ...found } as const) : ({ ok: false, reason: "notFound" } as const);
 }

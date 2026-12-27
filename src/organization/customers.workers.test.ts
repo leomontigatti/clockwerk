@@ -110,35 +110,47 @@ describe("customers", () => {
 });
 
 describe("a customer's vehicles", () => {
-  it("links from either side, and unlinking deletes neither", async () => {
+  it("is one customer's at a time, and unlinking deletes neither", async () => {
     const organization = await setUpTestOrganization();
     const customerId = await addCustomer(organization, ana);
     const vehicleId = await addVehicle(organization, { ...corsa, customerId });
-    const otherId = await addCustomer(organization, { ...ana, name: "Beto Ejemplo", vehicleId });
-
-    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
-      customers: [{ id: customerId }, { id: otherId }],
+    expect(await organization.customer(staffCaller, customerId)).toMatchObject({
+      vehicles: [{ id: vehicleId }],
     });
-    const link = { customerId, vehicleId };
-    expect(await organization.linkVehicle(staffCaller, { ...link, linked: false })).toEqual({
-      ok: true,
+
+    const otherId = await addCustomer(organization, { ...ana, name: "Beto Ejemplo", vehicleId });
+    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
+      customer: { id: otherId, name: "Beto Ejemplo" },
+    });
+    expect(await organization.customer(staffCaller, customerId)).toMatchObject({ vehicles: [] });
+
+    const link = (to: string | null) =>
+      organization.linkVehicle(staffCaller, { vehicleId, customerId: to });
+    expect(await link(customerId)).toEqual({ ok: true });
+    await organization.updateVehicle(staffCaller, { ...corsa, vehicleId, year: 2008 });
+    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
+      vehicle: { year: 2008 },
+      customer: { id: customerId },
+    });
+    expect(await organization.customers(staffCaller, {})).toMatchObject({
+      customers: [
+        { id: customerId, vehicles: 1 },
+        { id: otherId, vehicles: 0 },
+      ],
+    });
+
+    expect(await link("none")).toEqual({ ok: false, reason: "notFound" });
+    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
+      customer: { id: customerId },
+    });
+    expect(await link(null)).toEqual({ ok: true });
+    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
+      vehicle: corsa,
+      customer: null,
     });
     expect(await organization.customer(staffCaller, customerId)).toMatchObject({
       customer: ana,
       vehicles: [],
-    });
-    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
-      vehicle: corsa,
-      customers: [{ id: otherId }],
-    });
-
-    // Twice, as two members might.
-    await organization.linkVehicle(staffCaller, { ...link, linked: true });
-    expect(await organization.linkVehicle(staffCaller, { ...link, linked: true })).toEqual({
-      ok: true,
-    });
-    expect(await organization.customer(staffCaller, customerId)).toMatchObject({
-      vehicles: [{ id: vehicleId }],
     });
   });
 
@@ -164,7 +176,7 @@ describe("a customer's vehicles", () => {
 
     for (const search of ["AAA000", "AAA-000", "corsa 2008", "ana corsa"]) {
       expect(await organization.vehicles(staffCaller, { search })).toMatchObject({
-        vehicles: [{ model: "Corsa", licencePlate: "AAA000", customers: [{ id: customerId }] }],
+        vehicles: [{ model: "Corsa", licencePlate: "AAA000", customer: { id: customerId } }],
       });
     }
   });

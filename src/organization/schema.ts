@@ -90,36 +90,25 @@ export const customer = sqliteTable("customer", {
 });
 
 /** A car or truck parts are bought for. */
-export const vehicle = sqliteTable("vehicle", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  brand: text("brand").notNull(),
-  model: text("model").notNull(),
-  year: integer("year"),
-  /** The VIN or chassis number. */
-  vin: text("vin"),
-  licencePlate: text("licence_plate"),
-  /** The engine or version. */
-  engine: text("engine"),
-  ...timestamps,
-});
-
-/** Whose vehicle it is: one may have several customers, and a customer several vehicles. */
-export const customerVehicle = sqliteTable(
-  "customer_vehicle",
+export const vehicle = sqliteTable(
+  "vehicle",
   {
-    customerId: text("customer_id")
-      .notNull()
-      .references(() => customer.id),
-    vehicleId: text("vehicle_id")
-      .notNull()
-      .references(() => vehicle.id),
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    /** Whose it is; null while nobody's. */
+    customerId: text("customer_id").references(() => customer.id),
+    brand: text("brand").notNull(),
+    model: text("model").notNull(),
+    year: integer("year"),
+    /** The VIN or chassis number. */
+    vin: text("vin"),
+    licencePlate: text("licence_plate"),
+    /** The engine or version. */
+    engine: text("engine"),
+    ...timestamps,
   },
-  (table) => [
-    primaryKey({ columns: [table.customerId, table.vehicleId] }),
-    index("customer_vehicle_vehicle").on(table.vehicleId),
-  ],
+  (table) => [index("vehicle_customer").on(table.customerId)],
 );
 
 /** The one-to-one chat with one WhatsApp contact. */

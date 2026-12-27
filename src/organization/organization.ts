@@ -61,6 +61,7 @@ import type { ReplyInput } from "#/organization/outbox.ts";
 import {
   answerQuote,
   createQuote,
+  deleteQuote,
   duplicateQuote,
   listQuotes,
   readQuote,
@@ -302,6 +303,10 @@ export class Organization extends DurableObject {
 
   updateQuote(caller: Caller, input: QuoteInput) {
     return this.as(caller, "any", () => this.#told(updateQuote(this.#database, input)));
+  }
+
+  deleteQuote(caller: Caller, quoteId: string) {
+    return this.as(caller, "any", () => this.#told(deleteQuote(this.#database, quoteId)));
   }
 
   duplicateQuote(caller: Caller, quoteId: string) {

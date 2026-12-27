@@ -12,15 +12,6 @@ CREATE TABLE `customer` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE `customer_vehicle` (
-	`customer_id` text NOT NULL,
-	`vehicle_id` text NOT NULL,
-	PRIMARY KEY(`customer_id`, `vehicle_id`),
-	FOREIGN KEY (`customer_id`) REFERENCES `customer`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`vehicle_id`) REFERENCES `vehicle`(`id`) ON UPDATE no action ON DELETE no action
-);
---> statement-breakpoint
-CREATE INDEX `customer_vehicle_vehicle` ON `customer_vehicle` (`vehicle_id`);--> statement-breakpoint
 CREATE TABLE `quote` (
 	`id` text PRIMARY KEY NOT NULL,
 	`number` integer NOT NULL,
@@ -60,6 +51,7 @@ CREATE TABLE `quote_line` (
 --> statement-breakpoint
 CREATE TABLE `vehicle` (
 	`id` text PRIMARY KEY NOT NULL,
+	`customer_id` text,
 	`brand` text NOT NULL,
 	`model` text NOT NULL,
 	`year` integer,
@@ -67,8 +59,10 @@ CREATE TABLE `vehicle` (
 	`licence_plate` text,
 	`engine` text,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`customer_id`) REFERENCES `customer`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
+CREATE INDEX `vehicle_customer` ON `vehicle` (`customer_id`);--> statement-breakpoint
 ALTER TABLE `conversation` ADD `customer_id` text REFERENCES customer(id);--> statement-breakpoint
 CREATE INDEX `conversation_customer` ON `conversation` (`customer_id`);
