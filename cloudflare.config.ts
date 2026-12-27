@@ -14,17 +14,28 @@ const required = {
 };
 
 /**
- * Lets `pnpm setup:organization` create an organization. A deployed Worker is given it only
- * while a setup is pending (docs/operations/deploy.md), so the build does not require it;
- * locally a name reaches the Worker only when declared.
+ * What only a local mode passes to the Worker, since locally a name reaches it only when
+ * declared. A production build declares none of them, so it can never carry the dev sign-in.
  */
-const localOnly = { SETUP_SECRET: bindings.secret() };
+const localOnly = {
+  // Lets `pnpm setup:organization` create an organization. A deployed Worker is given it
+  // only while a setup is pending (docs/operations/deploy.md).
+  SETUP_SECRET: bindings.secret(),
+  // "true" serves the dev sign-in from a build, for the browser suite.
+  DEV_SIGN_IN: bindings.secret(),
+};
+
+/** Every name a local mode reads from the environment: the browser suite clears them. */
+export const localSecretNames = [...Object.keys(required), ...Object.keys(localOnly)];
+
+/** The dev server, and the browser suite's build (`--mode e2e`). */
+const localModes = new Set(["development", "e2e"]);
 
 /** The Worker: its build and the Workers tests read this file. */
 export default defineConfig(({ mode }) => {
   // The Workers tests (the `test` mode) declare no secret: each test sets what it
   // needs, and nothing in a developer's `.env` reaches them.
-  const local = mode === "development" ? localOnly : {};
+  const local = mode !== undefined && localModes.has(mode) ? localOnly : {};
   const secrets = mode === "test" ? {} : { ...required, ...local };
   return {
     worker: {

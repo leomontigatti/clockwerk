@@ -26,6 +26,11 @@ export interface WorkerEnv {
    * takes the request's own (`src/server/auth.ts`).
    */
   BETTER_AUTH_URL?: string;
+  /**
+   * `"true"` serves the dev sign-in from a build, for the browser suite, which
+   * drives the production build with no keys. Never set on a deployed Worker.
+   */
+  DEV_SIGN_IN?: string;
   /** What `pnpm setup:organization` proves itself with; unset, setup is not served (`organization-setup.ts`). */
   SETUP_SECRET?: string;
 }
@@ -37,15 +42,15 @@ export interface WorkerEnv {
 export type AuthMode = "betterAuth" | "dev";
 
 /**
- * Which sign-in the Worker uses. Without a secret it is the dev sign-in on the
- * dev server; anywhere else, a deployed Worker among them, it throws, so
- * production refuses to run in dev mode.
+ * Which sign-in the Worker uses. Without a secret it is the dev sign-in, on the
+ * dev server or with `DEV_SIGN_IN`; anywhere else, a deployed Worker among
+ * them, it throws, so production refuses to run in dev mode.
  */
 export function authMode(env: Omit<WorkerEnv, "MEDIA">, devServer: boolean): AuthMode {
   if (env.BETTER_AUTH_SECRET) {
     return "betterAuth";
   }
-  if (devServer) {
+  if (devServer || env.DEV_SIGN_IN === "true") {
     return "dev";
   }
   throw new Error("BETTER_AUTH_SECRET is required outside dev");
