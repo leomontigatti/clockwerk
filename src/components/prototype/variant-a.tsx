@@ -505,6 +505,7 @@ const quoteColumns: Column<QuoteRow>[] = [
   {
     id: "customer",
     header: "Cliente",
+    className: "max-sm:max-w-20 truncate",
     sortBy: ({ customer }) => customer,
     cell: ({ customer }) => customer,
   },
