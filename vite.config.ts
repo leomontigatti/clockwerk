@@ -30,6 +30,9 @@ const generated = [
   "src/server/auth-migrations/**",
   "worker-configuration.d.ts",
 ];
+// Agent guides copied from dependencies (`skills-lock.json`), and Claude Code's links
+// to them: theirs, kept as published.
+const vendoredSkills = [".agents/skills/**", ".claude/skills/**"];
 
 const effectImports = {
   name: "react",
@@ -135,7 +138,7 @@ export default defineConfig({
       ],
 
   lint: {
-    ignorePatterns: ["dist/**", ".cloudflare/**", ".tanstack/**", ...generated],
+    ignorePatterns: ["dist/**", ".cloudflare/**", ".tanstack/**", ...vendoredSkills, ...generated],
     plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise", "jsx-a11y", "vitest"],
     categories: { correctness: "off" },
     jsPlugins: [
@@ -275,7 +278,7 @@ export default defineConfig({
   },
 
   fmt: {
-    ignorePatterns: ["pnpm-lock.yaml", ".claude/worktrees/**", ...generated],
+    ignorePatterns: ["pnpm-lock.yaml", ".claude/worktrees/**", ...vendoredSkills, ...generated],
     semi: true,
     trailingComma: "all",
     sortPackageJson: false,
