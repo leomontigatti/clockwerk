@@ -819,6 +819,8 @@ const createScrollEngine = (context: {
         if (mode !== "free-scrolling") {
           streamingTurn = null;
           mode = "free-scrolling";
+          // At the end with nowhere further to go, no scroll event comes to follow it again.
+          scheduleCommit();
         }
       },
       visibility: {
