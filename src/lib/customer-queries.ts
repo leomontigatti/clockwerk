@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { isAccepted } from "#/lib/answers.ts";
+import { accepted } from "#/lib/answers.ts";
 import { liveKey } from "#/lib/live-updates.ts";
 import {
   getCustomer,
@@ -17,14 +17,6 @@ const vehiclesKey = [...liveKey, "vehicles"];
 
 /** More than a shop has: the tables and the comboboxes search, filter, sort and page all of them. */
 const everyOne = { search: "", limit: 100_000 };
-
-/** What was read, or the error a screen's refusal is: these inputs are the app's own. */
-function accepted<Read extends { ok: boolean }>(read: Read, what: string) {
-  if (!isAccepted(read)) {
-    throw new Error(`${what} refused`);
-  }
-  return read;
-}
 
 export const customersQuery = () =>
   queryOptions({

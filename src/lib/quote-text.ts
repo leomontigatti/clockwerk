@@ -1,12 +1,7 @@
 import { dateLabel } from "#/lib/dates.ts";
 import { pesos, quoteTotal, validUntil } from "#/lib/quotes.ts";
 import type { QuoteLine } from "#/lib/quotes.ts";
-
-/** A vehicle in one line: "Chevrolet Corsa 2008". */
-export function vehicleLabel(vehicle: { brand: string; model: string; year: number | null }) {
-  const { brand, model, year } = vehicle;
-  return [brand, model, year].filter((part) => part !== null).join(" ");
-}
+import { vehicleName } from "#/lib/vehicles.ts";
 
 function lineText({ description, partNumber, quantity, unitPrice }: QuoteLine) {
   const code = partNumber === null ? "" : ` (cód. ${partNumber})`;
@@ -18,13 +13,13 @@ function lineText({ description, partNumber, quantity, unitPrice }: QuoteLine) {
 /** The WhatsApp message a quote goes out as, when it is sent at `sentAt`. */
 export function quoteText(quote: {
   number: number;
-  vehicle: Parameters<typeof vehicleLabel>[0] | null;
+  vehicle: Parameters<typeof vehicleName>[0] | null;
   lines: QuoteLine[];
   validDays: number;
   sentAt: number;
 }) {
   const { number, vehicle, lines, validDays, sentAt } = quote;
-  const heading = [`*Presupuesto N° ${number}*`, vehicle && vehicleLabel(vehicle)];
+  const heading = [`*Presupuesto N° ${number}*`, vehicle && vehicleName(vehicle)];
   return [
     heading.filter(Boolean).join("\n"),
     ...lines.map(lineText),

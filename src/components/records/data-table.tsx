@@ -69,21 +69,28 @@ export interface Filter<Row> {
   holds: (row: Row, value: string) => boolean;
 }
 
+/** Each value once, in order, as a filter's options. */
+export const optionsOf = (options: { value: string; label: string }[]) =>
+  [...new Map(options.map((option) => [option.value, option])).values()].toSorted((one, other) =>
+    one.label.localeCompare(other.label, "es"),
+  );
+
 /** `columns` is a module constant: a new array each render would mount every cell again. */
 export function DataTable<Row extends RowData & { id: string }>(props: {
   rows: Row[];
   columns: Column<Row>[];
-  search: {
+  /** None, with no filters either, for a record's own short list, in a card. */
+  search?: {
     label: string;
     placeholder: string;
     of: (row: Row) => { texts: (string | null)[]; numbers: (string | null)[] };
   };
-  filters: Filter<Row>[];
+  filters?: Filter<Row>[];
   icon: LucideIcon;
   /** What it says while there is no record at all. */
-  empty: { title: string; description: string };
+  empty?: { title: string; description: string };
 }) {
-  const { columns, search, filters } = props;
+  const { columns, search, filters = [] } = props;
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, string | null>>({});
   const [page, setPage] = useState(0);
@@ -94,7 +101,7 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
   const classOf = (id: string) => columns.find((column) => column.id === id)?.className;
   const rows = props.rows.filter(
     (row) =>
-      holds(search.of(row)) &&
+      (!search || holds(search.of(row))) &&
       filters.every((filter) => {
         const value = valueOf(filter);
         return value === null || filter.holds(row, value);
@@ -123,35 +130,37 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
     state: { pagination: { pageIndex, pageSize } },
   });
   const shown = table.getRowModel().rows;
-  if (props.rows.length === 0) {
+  if (props.rows.length === 0 && props.empty) {
     return <EmptyState icon={props.icon} {...props.empty} />;
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-full sm:w-64">
-          <SearchBox
-            label={search.label}
-            placeholder={search.placeholder}
-            value={query}
-            onChange={(value) => {
-              setQuery(value);
-              setPage(0);
-            }}
-          />
+      {search && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-64">
+            <SearchBox
+              label={search.label}
+              placeholder={search.placeholder}
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(0);
+              }}
+            />
+          </div>
+          {filters.map((filter) => (
+            <FilterButton
+              key={filter.id}
+              filter={filter}
+              value={valueOf(filter)}
+              onPick={(value) => {
+                setPicked({ ...picked, [filter.id]: value });
+                setPage(0);
+              }}
+            />
+          ))}
         </div>
-        {filters.map((filter) => (
-          <FilterButton
-            key={filter.id}
-            filter={filter}
-            value={valueOf(filter)}
-            onPick={(value) => {
-              setPicked({ ...picked, [filter.id]: value });
-              setPage(0);
-            }}
-          />
-        ))}
-      </div>
+      )}
       {shown.length === 0 ? (
         <EmptyState
           icon={props.icon}
@@ -159,7 +168,7 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
           description="Probá con otra búsqueda o sacá un filtro."
         />
       ) : (
-        <div className="ring-foreground/10 overflow-hidden rounded-xl ring-1">
+        <div className={search && "ring-foreground/10 overflow-hidden rounded-xl ring-1"}>
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((group) => (
@@ -208,29 +217,32 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
           </Table>
         </div>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground text-sm">
-          {rows.length} de {props.rows.length} {props.rows.length === 1 ? "registro" : "registros"}
-        </span>
-        {lastPage > 0 && (
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={pageIndex === 0}
-              onClick={() => setPage(pageIndex - 1)}
-            >
-              Anterior
-            </Button>
-            <Button
-              variant="outline"
-              disabled={pageIndex === lastPage}
-              onClick={() => setPage(pageIndex + 1)}
-            >
-              Siguiente
-            </Button>
-          </div>
-        )}
-      </div>
+      {(search ?? lastPage > 0) && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-muted-foreground text-sm">
+            {rows.length} de {props.rows.length}{" "}
+            {props.rows.length === 1 ? "registro" : "registros"}
+          </span>
+          {lastPage > 0 && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={pageIndex === 0}
+                onClick={() => setPage(pageIndex - 1)}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                disabled={pageIndex === lastPage}
+                onClick={() => setPage(pageIndex + 1)}
+              >
+                Siguiente
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

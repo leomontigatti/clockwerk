@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-
+import { Optional } from "#/components/records/parts.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   Combobox,
   ComboboxContent,
@@ -8,7 +8,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "#/components/ui/combobox.tsx";
-import { Field, FieldError, FieldLabel } from "#/components/ui/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "#/components/ui/field.tsx";
 import { searcher } from "#/lib/search-text.ts";
 
 /** A field that finds one record among all there are. */
@@ -24,8 +24,11 @@ export function RecordCombobox(props: {
   onPick: (id: string | null) => void;
   problem?: string | null;
   autoFocus?: boolean;
-  /** Under the list, whatever it holds. */
-  footer?: ReactNode;
+  optional?: boolean;
+  /** Said under it. */
+  hint?: string;
+  /** Starts a new record, from the line at the list's end. */
+  onCreate?: () => void;
 }) {
   const { records } = props;
   let { none } = props;
@@ -34,7 +37,10 @@ export function RecordCombobox(props: {
   }
   return (
     <Field invalid={Boolean(props.problem)}>
-      <FieldLabel>{props.label}</FieldLabel>
+      <FieldLabel>
+        {props.label}
+        {props.optional && <Optional />}
+      </FieldLabel>
       <Combobox<string>
         value={props.value}
         onValueChange={props.onPick}
@@ -60,10 +66,18 @@ export function RecordCombobox(props: {
               </ComboboxItem>
             ))}
           </ComboboxList>
-          {props.footer}
+          {props.onCreate && (
+            <div className="text-muted-foreground flex shrink-0 items-center justify-center gap-1 border-t px-3 py-1 text-sm">
+              ¿No está en la lista?
+              <Button variant="link" size="sm" className="px-1 underline" onClick={props.onCreate}>
+                Crear uno nuevo
+              </Button>
+            </div>
+          )}
         </ComboboxContent>
       </Combobox>
       {props.problem && <FieldError>{props.problem}</FieldError>}
+      {props.hint && <FieldDescription>{props.hint}</FieldDescription>}
     </Field>
   );
 }

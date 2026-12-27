@@ -1,13 +1,14 @@
 import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import * as z from "zod";
 
-import { listInput, optionalText, requiredText } from "#/lib/input.ts";
-import { quoteText, vehicleLabel } from "#/lib/quote-text.ts";
-import { defaultValidDays, quoteStatuses, quoteTotal, validUntil } from "#/lib/quotes.ts";
+import { listInput } from "#/lib/input.ts";
+import { quoteText } from "#/lib/quote-text.ts";
+import { quoteContent, quoteStatuses, quoteTotal, validUntil } from "#/lib/quotes.ts";
 import type { QuoteStatus } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
+import { vehicleName } from "#/lib/vehicles.ts";
 
-import { customerExists } from "#/organization/customers.ts";
+import { customerExists, setCustomerOf } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { addToQueue } from "#/organization/outbox.ts";
@@ -25,39 +26,55 @@ import {
 // message, and never again after. What became of it can still be said, and it can be
 // copied into a new draft.
 
-const lineSchema = z.object({
-  description: requiredText,
-  partNumber: optionalText,
-  quantity: z.number().int().min(1).max(1000),
-  /** In centavos; null while there is no price for it. */
-  unitPrice: z.number().int().min(0).max(10_000_000_000).nullable().default(null),
-});
-
 const contentSchema = z.object({
   /** Whom it is for; one with only a conversation is for that conversation's customer. */
   customerId: z.string().nullable().default(null),
   conversationId: z.string().nullable().default(null),
   vehicleId: z.string().nullable().default(null),
-  validDays: z.number().int().min(1).max(365).default(defaultValidDays),
-  lines: z.array(lineSchema).max(100).default([]),
+  ...quoteContent.shape,
 });
-
-export type NewQuoteInput = z.input<typeof contentSchema>;
 
 type Content = z.output<typeof contentSchema>;
 
+const newQuoteSchema = contentSchema.extend({
+  /**
+   * The customer its conversation becomes of, in place of whoever it was, and whom the quote is
+   * then for, whatever `customerId` says; null to leave the conversation as it is.
+   */
+  linkTo: z.string().nullable().default(null),
+});
+
+export type NewQuoteInput = z.input<typeof newQuoteSchema>;
+
 export function createQuote(database: Database, acting: Acting, input: NewQuoteInput) {
-  const parsed = contentSchema.safeParse(input);
+  const parsed = newQuoteSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
+  const { linkTo, ...content } = parsed.data;
+  const { conversationId } = content;
   return database.transaction((tx) => {
-    const refused = refusalOf(tx, parsed.data);
-    return refused ?? ({ ok: true, ...addDraft(tx, acting, parsed.data) } as const);
+    if (linkTo === null || conversationId === null) {
+      const refused = refusalOf(tx, content);
+      return refused ?? ({ ok: true, ...addDraft(tx, acting, content) } as const);
+    }
+    // Asked as that customer's before linking: a refusal leaves the conversation as it was.
+    const refused = refusalOf(tx, { ...content, customerId: linkTo, conversationId: null });
+    if (refused) {
+      return refused;
+    }
+    const linked = setCustomerOf(tx, conversationId, linkTo);
+    return linked.ok
+      ? ({ ok: true, ...addDraft(tx, acting, { ...content, customerId: null }) } as const)
+      : linked;
   });
 }
 
-const quoteSchema = contentSchema.extend({ quoteId: z.string() });
+const quoteSchema = contentSchema.extend({
+  quoteId: z.string(),
+  /** The `revision` it was written over: what another member changed since is not lost. */
+  revision: z.string(),
+});
 
 export type QuoteInput = z.input<typeof quoteSchema>;
 
@@ -67,21 +84,25 @@ export function updateQuote(database: Database, input: QuoteInput) {
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { quoteId, ...content } = parsed.data;
+  const { quoteId, revision, ...content } = parsed.data;
   return database.transaction((tx) => {
-    const status = statusOf(tx, quoteId);
-    if (status !== "draft") {
-      return { ok: false, reason: status === undefined ? "notFound" : "alreadySent" } as const;
+    const [found] = quoteRows(tx, { quoteId });
+    if (found?.quote.status !== "draft") {
+      return { ok: false, reason: found ? "alreadySent" : "notFound" } as const;
     }
     const refused = refusalOf(tx, content);
     if (refused) {
       return refused;
     }
+    if (revisionOf(found) !== revision) {
+      return { ok: false, reason: "changed" } as const;
+    }
     const { lines, ...values } = content;
     tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
     tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
     addLines(tx, quoteId, lines);
-    return { ok: true } as const;
+    const [changed = found] = quoteRows(tx, { quoteId });
+    return { ok: true, revision: revisionOf(changed) } as const;
   });
 }
 
@@ -326,26 +347,27 @@ export function listQuotes(database: Database, input: QuoteListInput) {
   }
   const { search, limit, ...asked } = parsed.data;
   const holds = searcher(search);
-  const found = quoteRows(database, asked).filter((row) =>
+  const rows = quoteRows(database, asked);
+  const lines = linesOf(
+    database,
+    rows.map((row) => row.quote.id),
+  );
+  const found = rows.filter((row) =>
     holds({
       texts: [
         String(row.quote.number),
         row.customer?.name ?? null,
         row.conversation?.name ?? null,
-        row.vehicle && vehicleLabel(row.vehicle),
+        row.vehicle && vehicleName(row.vehicle),
+        ...(lines.get(row.quote.id) ?? []).flatMap((line) => [line.description, line.partNumber]),
       ],
       numbers: [row.conversation?.phone ?? null],
     }),
   );
-  const shown = found.slice(0, limit);
-  const lines = linesOf(
-    database,
-    shown.map((row) => row.quote.id),
-  );
   return {
     ok: true,
     hasMore: found.length > limit,
-    quotes: shown.map((row) => summaryOf(row, lines.get(row.quote.id) ?? [])),
+    quotes: found.slice(0, limit).map((row) => summaryOf(row, lines.get(row.quote.id) ?? [])),
   } as const;
 }
 
@@ -366,6 +388,8 @@ export function readQuote(database: Database, quoteId: string) {
       validDays: found.quote.validDays,
       revision: revisionOf(found),
       lines,
+      /** What the customer was told; null while a draft. */
+      sentText: found.message?.text ?? null,
     },
     destinations,
     unready: found.quote.status === "draft" ? unreadyReason(found, destinations, lines) : null,
@@ -428,6 +452,7 @@ function summaryOf(row: QuoteRow, lines: Content["lines"]) {
     sentAt,
     validUntil: sentAt === null ? null : validUntil(sentAt, validDays),
     total: quoteTotal(lines),
+    parts: lines.map(({ description, partNumber }) => ({ description, partNumber })),
     customer: row.customer && { id: row.customer.id, name: row.customer.name },
     conversation: row.conversation && {
       id: row.conversation.id,

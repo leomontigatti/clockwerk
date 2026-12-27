@@ -58,6 +58,14 @@ still run.
   a conversation, link a customer and unlink them, beside it when wide and under `Ver la ficha` when
   not, and go to the conversation, or link one that is nobody's, from the customer's
   `Acciones`.
+- **Quotes** (`src/routes/_app/presupuestos/`, `src/components/quotes/`,
+  `src/hooks/use-quote-draft.ts`): with the fake grimstroke connected, create one from
+  `/presupuestos`, one from a customer's page and one beside a conversation; write its lines, reload
+  and find them saved; see the message, send it, and find it in the conversation and its status on
+  the quote; mark the answer and undo it; duplicate it and delete the copy. See why a quote cannot be
+  sent when a price is missing, and when its customer has no conversation. Make a draft's vehicle
+  another customer's and leave the draft without one. Write in the same draft from two windows, and
+  see neither lose what the other wrote. Search the list by a part.
 - **The office computer** (`src/routes/_app/whatsapp/`, `src/components/pair-grimstroke.tsx`,
   `src/hooks/use-grimstroke.ts`): as an admin, create a code on `/whatsapp`, pair the fake
   grimstroke with it, and see the page and the sidebar turn to connected without a reload; stop the

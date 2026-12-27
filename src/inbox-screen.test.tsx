@@ -102,6 +102,9 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
       address: "https://clockwerk.test/grimstroke/an-id",
     }),
 }));
+vi.mock("#/server/quotes.functions.ts", () => ({
+  getQuotes: () => Promise.resolve({ ok: true, hasMore: false, quotes: [] }),
+}));
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
 vi.mock("#/server/media-store.ts", () => ({}));
 vi.mock("#/server/with-organization.ts", () => ({}));

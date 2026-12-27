@@ -14,6 +14,7 @@ afterEach(() => {
 
 type Organization = Awaited<ReturnType<typeof setUpTestOrganization>>;
 type NewQuote = Parameters<Organization["createQuote"]>[1];
+type QuoteChange = Parameters<Organization["updateQuote"]>[1];
 
 const pads = { description: "Pastillas de freno", quantity: 2, unitPrice: 2_500_000 };
 const disc = { description: "Disco", partNumber: "D-1", quantity: 1, unitPrice: 3_000_050 };
@@ -54,6 +55,12 @@ async function send(organization: Organization, quoteId: string, conversationId:
   return organization.sendQuote(staffCaller, { quoteId, conversationId, revision });
 }
 
+/** Changes it as a member does, having just read it. */
+async function change(organization: Organization, input: Omit<QuoteChange, "revision">) {
+  const { revision } = (await read(organization, input.quoteId)).quote;
+  return organization.updateQuote(staffCaller, { ...input, revision });
+}
+
 const numbers = async (organization: Organization, of: Parameters<Organization["quotes"]>[1]) => {
   const found = await organization.quotes(staffCaller, of);
   return found.ok ? found.quotes.map(({ number }) => number) : found.reason;
@@ -71,6 +78,8 @@ async function setUpDraft() {
   const quoteId = await addQuote(at.organization, { conversationId, lines: [pads, disc] });
   return { ...at, conversationId, quoteId };
 }
+
+const refused = { ok: false, reason: "anotherCustomersVehicle" };
 
 describe("a draft quote", () => {
   it("is numbered from 1, adds up its lines, and holds 7 days by default", async () => {
@@ -100,15 +109,58 @@ describe("a draft quote", () => {
     const noRecipient = { ok: false, reason: "noRecipient" };
     expect(await organization.createQuote(staffCaller, { lines: [pads] })).toEqual(noRecipient);
     const quoteId = await addQuote(organization, { customerId, lines: [pads] });
-    expect(await organization.updateQuote(staffCaller, { quoteId, lines: [disc] })).toEqual(
-      noRecipient,
-    );
+    expect(await change(organization, { quoteId, lines: [disc] })).toEqual(noRecipient);
 
     expect(await numbers(organization, {})).toEqual([1]);
     expect((await read(organization, quoteId)).quote).toMatchObject({
       customer: { id: customerId },
       lines: [pads],
     });
+  });
+
+  it("is not changed over what another member changed since it was read", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const { organization, conversationId, quoteId } = await setUpDraft();
+    const { revision } = (await read(organization, quoteId)).quote;
+    vi.setSystemTime(2000);
+    const input = { quoteId, conversationId };
+    const first = await organization.updateQuote(staffCaller, {
+      ...input,
+      revision,
+      lines: [disc],
+    });
+    const before = await read(organization, quoteId);
+    expect(first).toEqual({ ok: true, revision: before.quote.revision });
+
+    vi.setSystemTime(3000);
+    expect(
+      await organization.updateQuote(staffCaller, { ...input, revision, lines: [pads] }),
+    ).toEqual({ ok: false, reason: "changed" });
+    expect(await read(organization, quoteId)).toEqual(before);
+  });
+
+  it("makes its conversation a customer's as it is created, or neither", async () => {
+    const at = await setUpPairedOrganization();
+    const { organization } = at;
+    const conversationId = await bringChat(at, "Ana WhatsApp");
+    const linkTo = await addAna(organization);
+    const others = await addKa(organization, await addAna(organization));
+    const owner = async () => {
+      const found = await organization.conversation(staffCaller, { conversationId });
+      return found.ok ? found.conversation.customer : found.reason;
+    };
+
+    expect(
+      await organization.createQuote(staffCaller, { conversationId, linkTo, vehicleId: others }),
+    ).toEqual(refused);
+    expect(await owner()).toBeNull();
+    expect(await numbers(organization, {})).toEqual([]);
+
+    const vehicleId = await addKa(organization, linkTo);
+    const customerId = await addAna(organization);
+    await addQuote(organization, { customerId, conversationId, linkTo, vehicleId });
+    expect(await owner()).toMatchObject({ id: linkTo });
+    expect(await numbers(organization, { customerId: linkTo })).toEqual([1]);
   });
 
   it("is refused for one customer in another's conversation", async () => {
@@ -141,9 +193,30 @@ describe("a draft quote", () => {
   });
 });
 
-describe("a quoted vehicle", () => {
-  const refused = { ok: false, reason: "anotherCustomersVehicle" };
+describe("the quotes' list", () => {
+  it("names each quote's parts, and finds it by one, by its description or its part number", async () => {
+    const organization = await setUpTestOrganization();
+    const customerId = await addAna(organization);
+    await addQuote(organization, { customerId, lines: [pads, disc] });
+    await addQuote(organization, { customerId, lines: [pads] });
 
+    expect(await organization.quotes(staffCaller, { search: "disco" })).toMatchObject({
+      quotes: [
+        {
+          number: 1,
+          parts: [
+            { description: pads.description, partNumber: null },
+            { description: disc.description, partNumber: "D-1" },
+          ],
+        },
+      ],
+    });
+    expect(await numbers(organization, { search: "d-1" })).toEqual([1]);
+    expect(await numbers(organization, { search: "pastillas ana" })).toEqual([2, 1]);
+  });
+});
+
+describe("a quoted vehicle", () => {
   it("is one of its customer's, or of its conversation's customer's", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
@@ -160,9 +233,7 @@ describe("a quoted vehicle", () => {
       expect(await organization.createQuote(staffCaller, { ...whom, vehicleId: others })).toEqual(
         refused,
       );
-      expect(
-        await organization.updateQuote(staffCaller, { ...whom, quoteId, vehicleId: others }),
-      ).toEqual(refused);
+      expect(await change(organization, { ...whom, quoteId, vehicleId: others })).toEqual(refused);
       expect(await read(organization, quoteId)).toEqual(before);
     }
     expect(
@@ -267,6 +338,7 @@ describe("sending a quote", () => {
     expect((await read(organization, quoteId)).quote).toMatchObject({
       status: "sent",
       sentAt: Date.parse("2027-01-28T15:00:00Z"),
+      sentText: computer.asked[0]?.text,
     });
   });
 
@@ -290,9 +362,10 @@ describe("sending a quote", () => {
     const { organization, conversationId, quoteId } = await setUpDraft();
     await send(organization, quoteId, conversationId);
     const before = await read(organization, quoteId);
-    expect(
-      await organization.updateQuote(staffCaller, { quoteId, conversationId, lines: [disc] }),
-    ).toEqual({ ok: false, reason: "alreadySent" });
+    expect(await change(organization, { quoteId, conversationId, lines: [disc] })).toEqual({
+      ok: false,
+      reason: "alreadySent",
+    });
     expect(await read(organization, quoteId)).toEqual(before);
 
     const copy = await organization.duplicateQuote(staffCaller, quoteId);
@@ -396,7 +469,7 @@ describe("sending a quote", () => {
     const { organization, conversationId, quoteId } = await setUpDraft();
     const customerId = await addAna(organization, conversationId);
     const vehicleId = await addKa(organization, customerId);
-    await organization.updateQuote(staffCaller, {
+    await change(organization, {
       quoteId,
       conversationId,
       vehicleId,
@@ -421,7 +494,7 @@ describe("sending a quote", () => {
     const { organization, conversationId, quoteId } = await setUpDraft();
     const { revision } = (await read(organization, quoteId)).quote;
     vi.setSystemTime(2000);
-    await organization.updateQuote(staffCaller, { quoteId, conversationId, lines: [disc] });
+    await change(organization, { quoteId, conversationId, lines: [disc] });
     const before = await read(organization, quoteId);
 
     expect(

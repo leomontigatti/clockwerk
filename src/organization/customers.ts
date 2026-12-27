@@ -168,16 +168,19 @@ export function linkConversation(database: Database, input: LinkConversationInpu
     return { ok: false, reason: "invalidInput" } as const;
   }
   const { conversationId, customerId } = parsed.data;
-  return database.transaction((tx) => {
-    if (
-      !conversationExists(tx, conversationId) ||
-      (customerId !== null && !customerExists(tx, customerId))
-    ) {
-      return { ok: false, reason: "notFound" } as const;
-    }
-    tx.update(conversation).set({ customerId }).where(eq(conversation.id, conversationId)).run();
-    return { ok: true } as const;
-  });
+  return database.transaction((tx) => setCustomerOf(tx, conversationId, customerId));
+}
+
+/** Makes a conversation this customer's, or nobody's; it changes nothing when either is not there. */
+export function setCustomerOf(writer: Writer, conversationId: string, customerId: string | null) {
+  if (
+    !conversationExists(writer, conversationId) ||
+    (customerId !== null && !customerExists(writer, customerId))
+  ) {
+    return { ok: false, reason: "notFound" } as const;
+  }
+  writer.update(conversation).set({ customerId }).where(eq(conversation.id, conversationId)).run();
+  return { ok: true } as const;
 }
 
 export function customerExists(writer: Writer, id: string) {
