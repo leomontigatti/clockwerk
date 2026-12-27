@@ -3,7 +3,7 @@
 Accepted, 2026-12-25.
 
 The inbox has to show a message as it arrives and what became of each reply. The
-organization's object holds one WebSocket per open inbox, at `/api/en-vivo`, and
+organization's object holds one WebSocket per open signed-in page, at `/api/en-vivo`, and
 says only that something changed. The browser then reads what is on screen again
 through the server functions it already uses, with TanStack Query.
 
@@ -11,9 +11,10 @@ This is mirana's design
 ([its ADR-0016](https://github.com/leomontigatti/mirana/blob/main/docs/adr/0016-live-updates-by-signal.md)),
 with less of it:
 
-- **No topics.** Only the inbox is live, and every member sees all of it, so one
-  signal says enough. A second live screen that is costly to read again is the
-  reason to add them.
+- **No topics.** Every signed-in screen is live, and every member sees all of it, so
+  one signal says enough. The customers' and vehicles' lists are read whole again on
+  each one: a shop's fit in one read. A list that no longer does is the reason to add
+  topics.
 - **No socket is closed when a member loses access.** The signal carries nothing,
   and every read is authorized. No screen deactivates a member yet.
 

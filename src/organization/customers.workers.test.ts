@@ -170,6 +170,21 @@ describe("a customer's vehicles", () => {
 });
 
 describe("a customer's conversations", () => {
+  it("lists each customer with what a delivery and an invoice need, and whether they have a conversation", async () => {
+    const at = await setUpPairedOrganization();
+    const conversationId = await bringChat(at, "Ana WhatsApp");
+    const known = { deliveryAddress: "Calle Falsa 123", ivaCondition: "exempt" } as const;
+    await addCustomer(at.organization, { ...ana, ...known, conversationId });
+    await addCustomer(at.organization, { name: "Beto Ejemplo" });
+
+    expect(await at.organization.customers(staffCaller, {})).toMatchObject({
+      customers: [
+        { ...known, conversations: 1 },
+        { deliveryAddress: null, ivaCondition: null, conversations: 0 },
+      ],
+    });
+  });
+
   it("links a conversation from either side, and unlinking deletes neither", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;

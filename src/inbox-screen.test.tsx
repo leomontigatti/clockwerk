@@ -59,6 +59,7 @@ const summary = vi.hoisted(() => (id: string, name: string | undefined) => ({
   name,
   phone: null,
   visibility: "active",
+  customer: null,
 }));
 
 vi.mock("#/server/inbox.functions.ts", () => ({

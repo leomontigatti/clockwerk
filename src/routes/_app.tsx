@@ -4,6 +4,7 @@ import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { HydrationMark } from "#/components/hydration-mark.tsx";
 import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
+import { useLiveUpdates } from "#/hooks/use-live-updates.ts";
 import { ReplyDraftsContext, useKeptReplyDrafts } from "#/hooks/use-reply-draft.ts";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
 import { getViewer } from "#/server/account.functions.ts";
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/_app")({
 function AppShell() {
   const { viewer } = Route.useRouteContext();
   useSessionGuard(viewer.userId);
+  useLiveUpdates();
   const grimstroke = useLiveGrimstroke(Route.useLoaderData().grimstroke);
   const replyDrafts = useKeptReplyDrafts();
 

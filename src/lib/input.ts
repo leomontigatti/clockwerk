@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-// What the inputs of the organization object's calls share.
+// What the inputs of the organization's calls share, for the object and for the forms that write them.
 
 /** A line of text that must be there. */
 export const requiredText = z.string().trim().min(1).max(200);

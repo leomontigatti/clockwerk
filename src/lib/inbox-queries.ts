@@ -1,10 +1,11 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import type { visibilityNames } from "#/lib/conversations.ts";
+import { liveKey } from "#/lib/live-updates.ts";
 import { getConversation, getConversations } from "#/server/inbox.functions.ts";
 
-/** What the live channel reads again (`useLiveUpdates`): every query of the inbox starts with it. */
-export const inboxKey = ["inbox"];
+/** Every query of the inbox starts with it. */
+export const inboxKey = [...liveKey, "inbox"];
 
 export const pageSize = 50;
 

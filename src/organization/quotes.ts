@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import * as z from "zod";
 
+import { listInput, optionalText, requiredText } from "#/lib/input.ts";
 import { quoteText, vehicleLabel } from "#/lib/quote-text.ts";
 import { defaultValidDays, quoteStatuses, quoteTotal, validUntil } from "#/lib/quotes.ts";
 import type { QuoteStatus } from "#/lib/quotes.ts";
@@ -8,7 +9,6 @@ import { searcher } from "#/lib/search-text.ts";
 
 import { customerExists } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import { listInput, optionalText, requiredText } from "#/organization/input.ts";
 import type { Acting } from "#/organization/members.ts";
 import { addToQueue } from "#/organization/outbox.ts";
 import {
