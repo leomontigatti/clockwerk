@@ -7,9 +7,14 @@ import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
 import {
+  copiedUiFiles,
+  copiedUiRules,
+  ruleSourceFiles,
+  ruleSourceRules,
   sharedRules,
   testFiles,
   testRules,
+  uiRules,
   untypedFiles,
   untypedRules,
 } from "./scripts/lint-rules.ts";
@@ -144,11 +149,13 @@ export default defineConfig({
     jsPlugins: [
       "./scripts/oxlint-object-plugin.mjs",
       "./scripts/oxlint-tests-plugin.mjs",
+      "./scripts/oxlint-ui-rules.mjs",
       "@nkzw/oxlint-config/quality/index.js",
     ],
     options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: "error" },
     rules: {
       ...sharedRules,
+      ...uiRules,
       "no-restricted-imports": [
         "error",
         { paths: [effectImports], patterns: [objectStorageImports] },
@@ -198,6 +205,18 @@ export default defineConfig({
         rules: { "typescript/consistent-type-assertions": "off" },
       },
       { files: untypedFiles, rules: untypedRules },
+      { files: copiedUiFiles, rules: copiedUiRules },
+      { files: ruleSourceFiles, rules: ruleSourceRules },
+      {
+        // The one place a date is written for a person.
+        files: ["src/lib/dates.ts"],
+        rules: { "ui/no-raw-date-format": "off" },
+      },
+      {
+        // The browser submits the sign-in form, so its fields hold their own values.
+        files: ["src/components/sign-in-forms.tsx"],
+        rules: { "ui/no-uncontrolled-input": "off" },
+      },
       {
         // The one place the app logs, and the command-line programs, whose output is
         // what they print.

@@ -93,6 +93,9 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
   icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
 - **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
   `node_modules/@ui-sdk/react/docs/components/` before using it, and import it from its own entry.
+- **What lint holds for every screen** is the `ui` rules in `scripts/oxlint-ui-rules.mjs`, a copy from
+  stack: a date a person reads is written by `src/lib/dates.ts`; no em dash in copy; no key handler of our
+  own; a form takes `method="post"` and `noValidate`; a dialog stays mounted and opens with `open`.
 - The look is mirana's: its tokens are in `src/styles.css`.
 
 ## React
