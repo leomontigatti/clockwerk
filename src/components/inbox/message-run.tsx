@@ -22,6 +22,7 @@ import {
 import { Bubble, BubbleContent, BubbleGroup, BubbleReactions } from "#/components/ui/bubble.tsx";
 import { ImageZoom } from "#/components/ui/image-zoom.tsx";
 import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
+import { WhatsAppText } from "#/components/whatsapp-text.tsx";
 import { timeOf } from "#/lib/dates.ts";
 import { unsupportedLabel } from "#/lib/inbox-copy.ts";
 import type { ShownMessage } from "#/lib/inbox-queries.ts";
@@ -42,7 +43,7 @@ function Said({ message, children }: { message: ShownMessage; children: ReactNod
 function Text({ message }: { message: ShownMessage }) {
   return message.text === null ? null : (
     <Said message={message}>
-      {message.text}
+      <WhatsAppText text={message.text} />
       {message.truncated && <span className="opacity-70"> … Sigue en el teléfono</span>}
     </Said>
   );

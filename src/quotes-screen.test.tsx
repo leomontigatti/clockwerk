@@ -353,7 +353,7 @@ describe("sending", () => {
     server.getQuote.mockResolvedValue(opened({ vehicle: { ...ka, model: "Ka Viral" } }));
     await open();
 
-    expect(await screen.findByText("Ford Ka Viral 2009")).toBeDefined();
+    expect(await screen.findByText(/Ford Ka Viral 2009/)).toBeDefined();
   });
 
   it("can drop a vehicle that became another customer's, which keeps it from going", async () => {
