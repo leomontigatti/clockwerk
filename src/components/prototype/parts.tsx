@@ -1,33 +1,18 @@
-import {
-  CarIcon,
-  CheckIcon,
-  CopyIcon,
-  PlusIcon,
-  SearchIcon,
-  SendIcon,
-  Trash2Icon,
-  TriangleAlertIcon,
-  UserIcon,
-  XIcon,
-} from "lucide-react";
+import { PlusIcon, SearchIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import {
-  chatOf,
   customerOf,
-  newQuote,
   noCustomer,
   noVehicle,
   saveCustomer,
   saveQuote,
   saveVehicle,
   useWorld,
-  whyNotSent,
 } from "#/components/prototype/data.ts";
 import type { Customer, Quote, Vehicle } from "#/components/prototype/data.ts";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFooter } from "#/components/ui/dialog.tsx";
@@ -40,9 +25,8 @@ import { phoneKey } from "#/lib/phones.ts";
 import { quoteText } from "#/lib/quote-text.ts";
 import { pesos, quoteTotal } from "#/lib/quotes.ts";
 import type { QuoteLine, QuoteStatus } from "#/lib/quotes.ts";
-import { searcher } from "#/lib/search-text.ts";
 
-// PROTOTYPE: what the three variants share. Where each part goes is the variant's.
+// PROTOTYPE: the parts the screens share.
 
 /** Marks a pattern no screen of the app has yet. */
 export const New = () => (
@@ -99,14 +83,6 @@ export const IconButton = (props: {
     </TooltipTrigger>
     <TooltipContent>{props.tooltip ?? props.label}</TooltipContent>
   </Tooltip>
-);
-
-/** A label over its value. */
-export const Detail = (props: { label: string; children: ReactNode }) => (
-  <div className="flex min-w-0 flex-col gap-0.5">
-    <dt className="text-muted-foreground text-xs">{props.label}</dt>
-    <dd className="text-sm wrap-anywhere">{props.children}</dd>
-  </div>
 );
 
 export function SearchBox(props: {
@@ -305,59 +281,6 @@ function FormEnd(props: {
   );
 }
 
-/** Finds a record to link, or makes a new one. */
-export function Picker(props: {
-  kind: "customer" | "vehicle";
-  except?: string[];
-  onPick: (id: string) => void;
-  onNew: () => void;
-  onCancel: () => void;
-}) {
-  const { customers, vehicles } = useWorld();
-  const [search, setSearch] = useState("");
-  const isCustomer = props.kind === "customer";
-  const holds = searcher(search);
-  const options = isCustomer
-    ? customers.map(({ id, name, phone }) => ({ id, name, note: phone }))
-    : vehicles.map((one) => ({ id: one.id, name: nameOf(one), note: one.licencePlate }));
-  const found = options.filter(
-    ({ id, name, note }) =>
-      !props.except?.includes(id) && holds({ texts: [name, note], numbers: [note] }),
-  );
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border p-2">
-      <div className="flex gap-1">
-        <SearchBox
-          label={isCustomer ? "Buscar cliente" : "Buscar vehículo"}
-          placeholder={isCustomer ? "Nombre o teléfono" : "Marca, modelo o patente"}
-          value={search}
-          onChange={setSearch}
-        />
-        <Button variant="ghost" size="icon" aria-label="Cancelar" onClick={props.onCancel}>
-          <XIcon aria-hidden />
-        </Button>
-      </div>
-      <div className="flex max-h-48 flex-col overflow-y-auto">
-        {found.map(({ id, name, note }) => (
-          <Button
-            key={id}
-            variant="ghost"
-            className="justify-start"
-            onClick={() => props.onPick(id)}
-          >
-            {isCustomer ? <UserIcon aria-hidden /> : <CarIcon aria-hidden />}
-            <span className="truncate">{name}</span>
-            <span className="text-muted-foreground ms-auto font-normal">{note}</span>
-          </Button>
-        ))}
-        <Button variant="ghost" className="justify-start" onClick={props.onNew}>
-          <PlusIcon aria-hidden /> {isCustomer ? "Crear un cliente nuevo" : "Crear uno nuevo"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 const priceText = (unitPrice: number | null) => (unitPrice === null ? "" : String(unitPrice / 100));
 
 function useLines(quote: Quote) {
@@ -371,36 +294,31 @@ function useLines(quote: Quote) {
   };
 }
 
-/** The lines as a table to type in, or stacked, where there is little width. */
-export function LineEditor({ quote, stacked = false }: { quote: Quote; stacked?: boolean }) {
+/** The lines as a table to type in. */
+export function LineEditor({ quote }: { quote: Quote }) {
   const { set, remove, add } = useLines(quote);
   const columns = "sm:grid-cols-[1fr_5.5rem_3rem_6.5rem_5.5rem_2rem]";
   return (
     <div className="flex flex-col gap-2">
-      {!stacked && (
-        <div
-          aria-hidden
-          className={`text-muted-foreground hidden gap-2 text-xs sm:grid ${columns}`}
-        >
-          <span>Repuesto</span>
-          <span>Código</span>
-          <span>Cant.</span>
-          <span>Precio c/u</span>
-          <span className="text-end">Subtotal</span>
-        </div>
-      )}
+      <div aria-hidden className={`text-muted-foreground hidden gap-2 text-xs sm:grid ${columns}`}>
+        <span>Repuesto</span>
+        <span>Código</span>
+        <span>Cant.</span>
+        <span>Precio c/u</span>
+        <span className="text-end">Subtotal</span>
+      </div>
       {quote.lines.map((one, index) => {
         const name = `Repuesto ${index + 1}`;
         return (
           <div
             // The lines have no id: their place is what names them.
             key={`${quote.id}-${String(index)}`}
-            className={`grid grid-cols-[1fr_4rem_1fr_2rem] items-center gap-2 ${stacked ? "rounded-lg border p-2" : columns}`}
+            className={`grid grid-cols-[1fr_4rem_1fr_2rem] items-center gap-2 ${columns}`}
           >
             <Input
               aria-label={`${name}: descripción`}
               placeholder="Qué repuesto es"
-              className={stacked ? "col-span-full" : "max-sm:col-span-full"}
+              className="max-sm:col-span-full"
               value={one.description}
               onValueChange={(description) => set(index, { description })}
             />
@@ -425,11 +343,9 @@ export function LineEditor({ quote, stacked = false }: { quote: Quote; stacked?:
                 set(index, { unitPrice: text === "" ? null : Math.round(Number(text) * 100) || 0 })
               }
             />
-            {!stacked && (
-              <span className="hidden text-end text-sm tabular-nums sm:block">
-                {one.unitPrice === null ? "–" : pesos(one.quantity * one.unitPrice)}
-              </span>
-            )}
+            <span className="hidden text-end text-sm tabular-nums sm:block">
+              {one.unitPrice === null ? "–" : pesos(one.quantity * one.unitPrice)}
+            </span>
             <IconButton
               icon={Trash2Icon}
               label={`Quitar ${name.toLowerCase()}`}
@@ -545,67 +461,6 @@ export function MessagePreview({ quote }: { quote: Quote }) {
         .map((part, index) =>
           index % 2 === 1 ? <strong key={part}>{part}</strong> : <span key={part}>{part}</span>,
         )}
-    </div>
-  );
-}
-
-/** What can be done with a quote now, and why it cannot be sent when it cannot. */
-export function QuoteActions(props: { quote: Quote; onDuplicated: (id: string) => void }) {
-  const { quote } = props;
-  const from = useWorld();
-  const mark = (status: QuoteStatus) => saveQuote({ ...quote, status });
-  const why = whyNotSent(from, quote);
-  if (quote.status === "draft") {
-    return (
-      <div className="flex flex-col gap-2">
-        {why !== null && (
-          <Alert variant="warning">
-            <TriangleAlertIcon aria-hidden />
-            <AlertTitle>Todavía no se puede enviar</AlertTitle>
-            <AlertDescription>{why}</AlertDescription>
-          </Alert>
-        )}
-        <Button
-          className="self-start"
-          data-agent-confirm="Le manda el presupuesto al cliente"
-          disabled={why !== null}
-          onClick={() => saveQuote({ ...quote, chat: chatOf(from, quote), status: "sent" })}
-        >
-          <SendIcon aria-hidden /> Enviar por WhatsApp
-        </Button>
-        {why === null && (
-          <p className="text-muted-foreground text-xs">
-            Le llega a {chatOf(from, quote)}. Una vez enviado no se puede cambiar, solo duplicar.
-          </p>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      {quote.status === "sent" ? (
-        <>
-          <Button onClick={() => mark("accepted")}>
-            <CheckIcon aria-hidden /> Aceptado
-          </Button>
-          <Button variant="outline" onClick={() => mark("rejected")}>
-            <XIcon aria-hidden /> Rechazado
-          </Button>
-        </>
-      ) : (
-        <Button variant="ghost" onClick={() => mark("sent")}>
-          Deshacer
-        </Button>
-      )}
-      <Button
-        variant="outline"
-        onClick={() => {
-          const { customerId, chat, vehicleId, validDays, lines } = quote;
-          props.onDuplicated(newQuote({ customerId, chat, vehicleId, validDays, lines }));
-        }}
-      >
-        <CopyIcon aria-hidden /> Duplicar
-      </Button>
     </div>
   );
 }

@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 import { quoteTotal } from "#/lib/quotes.ts";
 import type { QuoteLine, QuoteStatus } from "#/lib/quotes.ts";
 
-// PROTOTYPE of issue 4's screens: three variants, by `?variant=`, on the conversations, the
-// customers, the vehicles and the quotes. All of this is made up, in memory, and gone on reload.
+// PROTOTYPE of issue 4's screens, on the conversations, the customers, the vehicles and the
+// quotes: design A, which the owner chose. All of this is made up, in memory, and gone on reload.
 
 export interface Customer {
   id: string;
@@ -251,11 +251,25 @@ export function saveVehicle(vehicle: Vehicle) {
 
 export function saveQuote(quote: Quote) {
   change({ quotes: put(world.quotes, quote) });
+  linkQuoted(quote);
+}
+
+/** A quoted vehicle is its customer's. */
+function linkQuoted(quote: Quote) {
+  const customerId = quote.customerId ?? chatOwner(world, quote.chat);
+  if (customerId !== null && quote.vehicleId !== null) {
+    linkVehicle(quote.vehicleId, customerId, true);
+  }
 }
 
 export function linkChat(name: string, customerId: string | null) {
   const others = world.chats.filter((chat) => chat.name !== name);
   change({ chats: [...others, { name, customerId }] });
+  for (const quote of world.quotes) {
+    if (quote.chat === name && quote.customerId === null) {
+      linkQuoted(quote);
+    }
+  }
 }
 
 export function linkVehicle(vehicleId: string, customerId: string, linked: boolean) {

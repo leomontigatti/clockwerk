@@ -16,7 +16,6 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
-import { useVariant } from "#/components/prototype/switcher.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -135,7 +134,6 @@ function OfficeComputerLink() {
 /** The app's menu: beside every screen or, on a phone, a sheet its header's button opens. */
 export function AppSidebar({ viewer }: { viewer: Viewer }) {
   useMenuClosesOnNavigation();
-  const variant = useVariant();
   return (
     <Sidebar variant="inset" role="complementary" className="fixed h-svh">
       <SidebarHeader>
@@ -151,14 +149,12 @@ export function AppSidebar({ viewer }: { viewer: Viewer }) {
               </NavLink>
               <NavLink to="/clientes">
                 <UsersIcon aria-hidden />
-                <span>{variant === "C" ? "Clientes y vehículos" : "Clientes"}</span>
+                <span>Clientes</span>
               </NavLink>
-              {variant === "A" && (
-                <NavLink to="/vehiculos">
-                  <CarIcon aria-hidden />
-                  <span>Vehículos</span>
-                </NavLink>
-              )}
+              <NavLink to="/vehiculos">
+                <CarIcon aria-hidden />
+                <span>Vehículos</span>
+              </NavLink>
               <NavLink to="/presupuestos">
                 <FileTextIcon aria-hidden />
                 <span>Presupuestos</span>

@@ -7,10 +7,7 @@ import { ConversationHeader } from "#/components/inbox/conversation-header.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
 import { ReplyBox } from "#/components/inbox/reply-box.tsx";
 import { WaitingNotice } from "#/components/inbox/waiting-notice.tsx";
-import { useVariant } from "#/components/prototype/switcher.tsx";
 import { BesideA } from "#/components/prototype/variant-a.tsx";
-import { BesideB } from "#/components/prototype/variant-b.tsx";
-import { StripC } from "#/components/prototype/variant-c.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
 import {
@@ -35,7 +32,6 @@ export function OpenConversation({ conversationId }: { conversationId: string })
   const [starts, setStarts] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
-  const variant = useVariant();
   const { data } = useQuery(conversationQuery(conversationId, limit));
   useMarkRead(conversationId, data?.unreadIds ?? []);
 
@@ -69,7 +65,6 @@ export function OpenConversation({ conversationId }: { conversationId: string })
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <ConversationHeader conversation={data.conversation} />
-        {variant === "C" && <StripC key={chat} chat={chat} />}
         <MessageScrollerProvider autoScroll>
           <div className="flex min-h-0 flex-1 flex-col">
             <MessageScroller>
@@ -120,8 +115,7 @@ export function OpenConversation({ conversationId }: { conversationId: string })
           </div>
         </MessageScrollerProvider>
       </div>
-      {variant === "A" && <BesideA key={chat} chat={chat} />}
-      {variant === "B" && <BesideB chat={chat} />}
+      <BesideA key={chat} chat={chat} />
     </div>
   );
 }
