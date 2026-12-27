@@ -63,6 +63,13 @@ function read({ validDays, lines }: Written) {
   return { content: parsed.data ?? null, wrong };
 }
 
+/** Makes the browser ask before it closes or reloads the page, until what it returns is called. */
+function holdPage() {
+  const hold = (event: BeforeUnloadEvent) => event.preventDefault();
+  window.addEventListener("beforeunload", hold);
+  return () => window.removeEventListener("beforeunload", hold);
+}
+
 /**
  * What is being written in a draft, which saves itself: soon after each change, one save at a time,
  * and on leaving the page. While nothing written waits to be saved, what others change shows; what
@@ -115,24 +122,23 @@ export function useQuoteDraft(open: OpenQuote) {
     }
     // One whose conversation became another customer's keeps its customer, and not the conversation.
     const lostChat = quote.customerId !== null && destinations.length === 0;
-    saving.mutate(
-      {
+    return saving
+      .mutateAsync({
         quoteId: quote.id,
         revision: mine.revision,
         customerId: quote.customerId,
         conversationId: lostChat ? null : (quote.conversation?.id ?? null),
         vehicleId: written.vehicleId,
         ...content,
-      },
-      {
-        onSuccess: ({ revision }) =>
+      })
+      .then(
+        ({ revision }) =>
           setMine(
             (now) =>
               now && (now.written === written ? { ...now, isSaved: true } : { ...now, revision }),
           ),
-        onError: () => setFailed(written),
-      },
-    );
+        () => setFailed(written),
+      );
   }
 
   const saveNow = useEffectEvent(save);
@@ -141,20 +147,21 @@ export function useQuoteDraft(open: OpenQuote) {
     if (!canSave) {
       return;
     }
-    const timer = setTimeout(() => saveNow(), 500);
+    const timer = setTimeout(() => void saveNow(), 500);
     return () => clearTimeout(timer);
   }, [canSave, written]);
-  useEffect(() => () => saveNow(), []);
+  useEffect(
+    () => () => {
+      const saved = saveNow();
+      if (saved) {
+        void saved.finally(holdPage());
+      }
+    },
+    [],
+  );
 
-  // Closing or reloading the page would lose it: the browser asks first.
-  useEffect(() => {
-    if (!isWaiting) {
-      return;
-    }
-    const hold = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", hold);
-    return () => window.removeEventListener("beforeunload", hold);
-  }, [isWaiting]);
+  // Closing or reloading the page would lose it.
+  useEffect(() => (isWaiting ? holdPage() : undefined), [isWaiting]);
 
   function edit(change: Partial<Written>) {
     const next = { ...written, ...change };

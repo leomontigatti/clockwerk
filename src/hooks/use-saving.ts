@@ -25,6 +25,10 @@ export function useSaving<Input, Answer extends { ok: boolean }>(
       return answer;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: liveKey }),
-    onError: (error) => log.warn("records", what, { error: errorClass(error) }),
+    onError: (error) => {
+      log.warn("records", what, { error: errorClass(error) });
+      // What was refused was written over something that is no longer so.
+      void queryClient.invalidateQueries({ queryKey: liveKey });
+    },
   });
 }

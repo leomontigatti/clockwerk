@@ -157,7 +157,8 @@ describe("a draft quote", () => {
     expect(await numbers(organization, {})).toEqual([]);
 
     const vehicleId = await addKa(organization, linkTo);
-    await addQuote(organization, { conversationId, linkTo, vehicleId });
+    const customerId = await addAna(organization);
+    await addQuote(organization, { customerId, conversationId, linkTo, vehicleId });
     expect(await owner()).toMatchObject({ id: linkTo });
     expect(await numbers(organization, { customerId: linkTo })).toEqual([1]);
   });

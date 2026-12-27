@@ -173,6 +173,8 @@ const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => fireEvent.click(button(name));
 const field = (name: string) => screen.getByRole("textbox", { name });
 const write = (name: string, value: string) => fireEvent.input(field(name), { target: { value } });
+/** Whether the browser would ask before closing the page. */
+const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 const saved = () => server.saveQuote.mock.calls.map(([{ data }]) => data);
 
 describe("a draft's lines", () => {
@@ -241,6 +243,7 @@ describe("a draft's lines", () => {
     write("Repuesto 1: cantidad", "35");
     await act(() => router.navigate({ to: "/presupuestos" }));
     expect(saved()).toHaveLength(1);
+    expect(isHeld()).toBe(true);
 
     await act(async () => arrive());
     await waitFor(() =>
@@ -249,11 +252,11 @@ describe("a draft's lines", () => {
         { revision: "r2", lines: [{ quantity: 35 }] },
       ]),
     );
+    await waitFor(() => expect(isHeld()).toBe(false));
   });
 
   it("hold the browser from closing the page until they are saved", async () => {
     await open();
-    const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     expect(isHeld()).toBe(false);
     write("Repuesto 1: cantidad", "3");
     expect(isHeld()).toBe(true);
@@ -273,7 +276,6 @@ describe("a draft's lines", () => {
       server.getQuote.mockResolvedValue(
         opened({ revision: "r2", lines: [{ ...plug, quantity: 9 }] }),
       );
-      await signal();
       const choose = await screen.findByRole("button", { name: choice });
       expect(field("Repuesto 1: cantidad")).toHaveProperty("value", "3");
       expect(button("Enviar")).toHaveProperty("disabled", true);

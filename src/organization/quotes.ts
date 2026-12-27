@@ -37,7 +37,10 @@ const contentSchema = z.object({
 type Content = z.output<typeof contentSchema>;
 
 const newQuoteSchema = contentSchema.extend({
-  /** The customer its conversation becomes of, in place of whoever it was; null to leave it. */
+  /**
+   * The customer its conversation becomes of, in place of whoever it was, and whom the quote is
+   * then for, whatever `customerId` says; null to leave the conversation as it is.
+   */
   linkTo: z.string().nullable().default(null),
 });
 
@@ -61,7 +64,9 @@ export function createQuote(database: Database, acting: Acting, input: NewQuoteI
       return refused;
     }
     const linked = setCustomerOf(tx, conversationId, linkTo);
-    return linked.ok ? ({ ok: true, ...addDraft(tx, acting, content) } as const) : linked;
+    return linked.ok
+      ? ({ ok: true, ...addDraft(tx, acting, { ...content, customerId: null }) } as const)
+      : linked;
   });
 }
 
