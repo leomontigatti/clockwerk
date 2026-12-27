@@ -18,6 +18,7 @@ import {
   untypedFiles,
   untypedRules,
 } from "./scripts/lint-rules.ts";
+import { productionBuild } from "./scripts/production-build.ts";
 import typeAssertionAllowlist from "./scripts/type-assertion-allowlist.json" with { type: "json" };
 import { devPort } from "./scripts/worktree-port.ts";
 
@@ -131,6 +132,7 @@ export default defineConfig({
   plugins: process.env.VITEST
     ? []
     : [
+        productionBuild(),
         sqlAsText,
         cloudflare({
           viteEnvironment: { name: "ssr" },
