@@ -3,6 +3,10 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/inter";
 
+/* Agent guides copied from dependencies: the classes in their examples are not the app's. */
+@source not "../.agents/skills";
+@source not "../.claude/skills";
+
 @custom-variant dark (&:is(.dark *));
 /* The states shadcn.io's components are styled by, as its own `style` item defines them. */
 @custom-variant data-open {

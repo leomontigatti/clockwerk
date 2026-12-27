@@ -29,6 +29,16 @@ fails on a version that differs. The run moves this project to the newest releas
 releasing stack to its own repository. A shared package that breaks here stays at its old version
 as an exception in `stack.json`, with what breaks and the issue opened for the fix.
 
+## Copied guides
+
+Four agent guides are copies of the ones our dependencies ship, kept as published, so every check
+skips them: `react-router` and `router-query` (`@tanstack/react-router`), `react-start`
+(`@tanstack/react-start`) and `fallow`. Where one disagrees with this repository's docs, the docs
+win. The `skills` CLI writes them to `.agents/skills/`, links them in `.claude/skills/` and records
+them in `skills-lock.json`. A copy does not follow its package: each PR that moves one copies them
+again, by step 5 of § The week's PR. To add one:
+`DISABLE_TELEMETRY=1 pnpm exec skills add ./node_modules/<package> -s <skill> -a codex -a claude-code -y`.
+
 ## What a check is
 
 The files that decide what may merge: everything under `.github/`, `.vite-hooks/` and `scripts/`, the
@@ -74,17 +84,24 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
    `pnpm update <package>@<range>` resolves the newest version old enough,
    `pnpm list --depth 0 --json` prints it, and `pnpm add -E <package>@<version>` (`-D` for a dev
    dependency) writes it back exact.
-5. **Regenerate the runtime types** with `pnpm types:generate` when `cf` or a `@cloudflare/*`
-   package moved: they follow the workerd those bring.
+5. **Regenerate what follows a package**:
+   - the runtime types, with `pnpm types:generate`, when `cf` or a `@cloudflare/*` package moved:
+     they follow the workerd those bring;
+   - the copied guides (§ Copied guides), always, with
+     `DISABLE_TELEMETRY=1 pnpm exec skills experimental_install --force --no-frozen-lockfile -a codex -a claude-code`.
+     It copies every entry of `skills-lock.json` again from `node_modules`; one whose package did
+     not move comes out unchanged. Read the diff of each that changed: it is instructions agents
+     will follow here.
 6. **Leave new skill grants denied.** When `pnpm permissions list` shows a package asking to provide
    skills that `permissions` in `pnpm-workspace.yaml` does not name, add a `skills: false` entry for
    it and name it in the PR.
 7. **Validate. Fix what breaks, or hold the package back**: return it to its old version and add it
    to `update.ignoreDeps`, which `pnpm update` skips, under a comment naming what breaks and the
    issue opened for the fix. A package whose fix needs a change to a check is held back too.
+   Either way, step 5 runs again.
    When a shared package breaks, in step 1's install or later, the release of stack step 1 moved to
    goes back whole instead: each exception step 2 dropped comes back first, with the version or file
-   it held, then `pnpm stack:sync --to <the old one>`, `pnpm install` and `pnpm types:generate`. The
+   it held, then `pnpm stack:sync --to <the old one>`, `pnpm install` and step 5 again. The
    release waits for § stack's PR like one step 1 left.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
@@ -102,7 +119,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
      newer than the pinned one and no open PR moves UI SDK; name an open one in the result.
 10. **Open the PR** titled `build(deps): update the dependencies for the week of <date>`, or none
     when `git diff --merge-base origin/main` is empty after step 9. Above `## Review`, list the packages that moved (from, to), the release of stack,
-    what was held back, the skill grants denied, the audit's findings, and the majors waiting with
+    what was held back, the skill grants denied, each copied guide that changed with any
+    new or widened instruction in it, the audit's findings, and the majors waiting with
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
 11. **Babysit and merge it** with the `babysit-pr` skill, once it meets every condition of
@@ -121,14 +139,16 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 Once the week's PR has merged, or when there was none, for a release step 1 or 7 left waiting:
 
-1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`.
+1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`. Steps 5 and 6
+   of the week's PR apply here too.
 2. Read the release's notes and what changed in between, and fix what breaks here. A shared file is
    never edited here: when one breaks this project, except it in `stack.json` with its reason and an
    issue.
 3. Validate. When a shared version moves by a major and reaches the screen, drive the flows in
    [verification.md](verification.md) § Feature map.
 4. Open the PR titled `build(deps): update stack to <release>`. Above `## Review`, list the versions
-   that moved, each changed check script or workflow and what it changes, and the files removed. When
+   that moved, each changed check script or workflow and what it changes, the files removed, and each copied
+   guide that changed with any new or widened instruction in it. When
    the tree cannot pass, open no PR: leave an issue with what breaks and where.
 5. Babysit it to ready, and leave the merge to the owner.
 

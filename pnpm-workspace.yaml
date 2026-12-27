@@ -31,8 +31,8 @@ update:
   ignoreDeps: []
 
 # The agent skills these packages ship stay unlinked: a package's skills are
-# approved all or none, most are of no use here, and the ones that are get
-# installed one by one.
+# approved all or none, and most are of no use here. The useful ones are copied one
+# by one into `.agents/skills` (docs/agents/dependency-updates.md, "Copied guides").
 permissions:
   # Its skill teaches the commands docs/agents/verification.md already gives.
   "@playwright/cli":
