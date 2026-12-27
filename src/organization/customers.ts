@@ -59,7 +59,7 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
       linkVehiclesQuotedIn(tx, conversationId);
     }
     if (vehicleId !== null) {
-      tx.insert(customerVehicle).values({ customerId: id, vehicleId }).run();
+      tx.insert(customerVehicle).values({ customerId: id, vehicleId }).onConflictDoNothing().run();
     }
     return { ok: true, customerId: id } as const;
   });

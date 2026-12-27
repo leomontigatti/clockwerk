@@ -183,6 +183,21 @@ describe("a quoted vehicle", () => {
     expect(await customersOf(organization, others)).toEqual([customerId]);
   });
 
+  it("is linked once to a customer created from both it and the conversation", async () => {
+    const at = await setUpPairedOrganization();
+    const { organization } = at;
+    const conversationId = await bringChat(at, "Ana WhatsApp");
+    const vehicleId = await addKa(organization);
+    await addQuote(organization, { conversationId, vehicleId });
+
+    const customerId = await addCustomer(organization, {
+      name: "Ana Ejemplo",
+      conversationId,
+      vehicleId,
+    });
+    expect(await customersOf(organization, vehicleId)).toEqual([customerId]);
+  });
+
   it("stays nobody's when the quote is refused", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
