@@ -113,6 +113,7 @@ const boundaryModules = {
     "#/lib/session-change.ts",
     "#/lib/voice-note.ts",
     "#/server/account.functions.ts",
+    "#/server/customers.functions.ts",
     "#/server/grimstroke.functions.ts",
     "#/server/inbox.functions.ts",
     "#/server/media-store.ts",

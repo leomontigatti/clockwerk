@@ -15,8 +15,12 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppConversacionesRouteRouteImport } from './routes/_app/conversaciones/route'
 import { Route as ApiEnVivoRouteImport } from './routes/api/en-vivo'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
+import { Route as AppClientesIndexRouteImport } from './routes/_app/clientes/index'
+import { Route as AppClientesIdRouteImport } from './routes/_app/clientes/$id'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppConversacionesConversationIdRouteImport } from './routes/_app/conversaciones/$conversationId'
+import { Route as AppVehiculosIndexRouteImport } from './routes/_app/vehiculos/index'
+import { Route as AppVehiculosIdRouteImport } from './routes/_app/vehiculos/$id'
 import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiMensajesMessageIdArchivoRouteImport } from './routes/api/mensajes/$messageId/archivo'
@@ -50,6 +54,16 @@ const ApiSetupRoute = ApiSetupRouteImport.update({
   path: '/api/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppClientesIndexRoute = AppClientesIndexRouteImport.update({
+  id: '/clientes/',
+  path: '/clientes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClientesIdRoute = AppClientesIdRouteImport.update({
+  id: '/clientes/$id',
+  path: '/clientes/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppConversacionesIndexRoute = AppConversacionesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -61,6 +75,16 @@ const AppConversacionesConversationIdRoute =
     path: '/$conversationId',
     getParentRoute: () => AppConversacionesRouteRoute,
   } as any)
+const AppVehiculosIndexRoute = AppVehiculosIndexRouteImport.update({
+  id: '/vehiculos/',
+  path: '/vehiculos/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVehiculosIdRoute = AppVehiculosIdRouteImport.update({
+  id: '/vehiculos/$id',
+  path: '/vehiculos/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWhatsappIndexRoute = AppWhatsappIndexRouteImport.update({
   id: '/whatsapp/',
   path: '/whatsapp/',
@@ -84,9 +108,13 @@ export interface FileRoutesByFullPath {
   '/conversaciones': typeof AppConversacionesRouteRouteWithChildren
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
+  '/clientes/$id': typeof AppClientesIdRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
+  '/vehiculos/$id': typeof AppVehiculosIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/clientes/': typeof AppClientesIndexRoute
   '/conversaciones/': typeof AppConversacionesIndexRoute
+  '/vehiculos/': typeof AppVehiculosIndexRoute
   '/whatsapp/': typeof AppWhatsappIndexRoute
   '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
@@ -95,9 +123,13 @@ export interface FileRoutesByTo {
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
   '/': typeof AppIndexRoute
+  '/clientes/$id': typeof AppClientesIdRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
+  '/vehiculos/$id': typeof AppVehiculosIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/clientes': typeof AppClientesIndexRoute
   '/conversaciones': typeof AppConversacionesIndexRoute
+  '/vehiculos': typeof AppVehiculosIndexRoute
   '/whatsapp': typeof AppWhatsappIndexRoute
   '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
@@ -109,9 +141,13 @@ export interface FileRoutesById {
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/clientes/$id': typeof AppClientesIdRoute
   '/_app/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
+  '/_app/vehiculos/$id': typeof AppVehiculosIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_app/clientes/': typeof AppClientesIndexRoute
   '/_app/conversaciones/': typeof AppConversacionesIndexRoute
+  '/_app/vehiculos/': typeof AppVehiculosIndexRoute
   '/_app/whatsapp/': typeof AppWhatsappIndexRoute
   '/api/mensajes/$messageId/archivo': typeof ApiMensajesMessageIdArchivoRoute
 }
@@ -123,9 +159,13 @@ export interface FileRouteTypes {
     | '/conversaciones'
     | '/api/en-vivo'
     | '/api/setup'
+    | '/clientes/$id'
     | '/conversaciones/$conversationId'
+    | '/vehiculos/$id'
     | '/api/auth/$'
+    | '/clientes/'
     | '/conversaciones/'
+    | '/vehiculos/'
     | '/whatsapp/'
     | '/api/mensajes/$messageId/archivo'
   fileRoutesByTo: FileRoutesByTo
@@ -134,9 +174,13 @@ export interface FileRouteTypes {
     | '/api/en-vivo'
     | '/api/setup'
     | '/'
+    | '/clientes/$id'
     | '/conversaciones/$conversationId'
+    | '/vehiculos/$id'
     | '/api/auth/$'
+    | '/clientes'
     | '/conversaciones'
+    | '/vehiculos'
     | '/whatsapp'
     | '/api/mensajes/$messageId/archivo'
   id:
@@ -147,9 +191,13 @@ export interface FileRouteTypes {
     | '/api/en-vivo'
     | '/api/setup'
     | '/_app/'
+    | '/_app/clientes/$id'
     | '/_app/conversaciones/$conversationId'
+    | '/_app/vehiculos/$id'
     | '/api/auth/$'
+    | '/_app/clientes/'
     | '/_app/conversaciones/'
+    | '/_app/vehiculos/'
     | '/_app/whatsapp/'
     | '/api/mensajes/$messageId/archivo'
   fileRoutesById: FileRoutesById
@@ -207,6 +255,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/clientes/': {
+      id: '/_app/clientes/'
+      path: '/clientes'
+      fullPath: '/clientes/'
+      preLoaderRoute: typeof AppClientesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clientes/$id': {
+      id: '/_app/clientes/$id'
+      path: '/clientes/$id'
+      fullPath: '/clientes/$id'
+      preLoaderRoute: typeof AppClientesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/conversaciones/': {
       id: '/_app/conversaciones/'
       path: '/'
@@ -220,6 +282,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/conversaciones/$conversationId'
       preLoaderRoute: typeof AppConversacionesConversationIdRouteImport
       parentRoute: typeof AppConversacionesRouteRoute
+    }
+    '/_app/vehiculos/': {
+      id: '/_app/vehiculos/'
+      path: '/vehiculos'
+      fullPath: '/vehiculos/'
+      preLoaderRoute: typeof AppVehiculosIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/vehiculos/$id': {
+      id: '/_app/vehiculos/$id'
+      path: '/vehiculos/$id'
+      fullPath: '/vehiculos/$id'
+      preLoaderRoute: typeof AppVehiculosIdRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/whatsapp/': {
       id: '/_app/whatsapp/'
@@ -264,12 +340,20 @@ const AppConversacionesRouteRouteWithChildren =
 interface AppRouteChildren {
   AppConversacionesRouteRoute: typeof AppConversacionesRouteRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
+  AppClientesIdRoute: typeof AppClientesIdRoute
+  AppVehiculosIdRoute: typeof AppVehiculosIdRoute
+  AppClientesIndexRoute: typeof AppClientesIndexRoute
+  AppVehiculosIndexRoute: typeof AppVehiculosIndexRoute
   AppWhatsappIndexRoute: typeof AppWhatsappIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppConversacionesRouteRoute: AppConversacionesRouteRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
+  AppClientesIdRoute: AppClientesIdRoute,
+  AppVehiculosIdRoute: AppVehiculosIdRoute,
+  AppClientesIndexRoute: AppClientesIndexRoute,
+  AppVehiculosIndexRoute: AppVehiculosIndexRoute,
   AppWhatsappIndexRoute: AppWhatsappIndexRoute,
 }
 

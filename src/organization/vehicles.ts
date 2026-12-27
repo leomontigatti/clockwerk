@@ -1,34 +1,21 @@
 import { asc, eq } from "drizzle-orm";
 import * as z from "zod";
 
+import { listInput } from "#/lib/input.ts";
 import { searcher } from "#/lib/search-text.ts";
+import { vehicleFields } from "#/lib/vehicles.ts";
 
 import { customerExists } from "#/organization/customers.ts";
 import type { ListInput } from "#/organization/customers.ts";
 import type { Database } from "#/organization/database.ts";
-import { listInput, optionalText, requiredText } from "#/organization/input.ts";
 import { customer, vehicle } from "#/organization/schema.ts";
 
 // The cars and trucks parts are bought for.
 
-/** What is written on a plate or a chassis, however it was spaced. */
-const code = optionalText.transform((text) => text?.replaceAll(/[\s-]/g, "").toUpperCase() || null);
-
-const fields = z.object({
-  /** Whose it is. */
-  customerId: z.string(),
-  brand: requiredText,
-  model: requiredText,
-  year: z.number().int().min(1900).max(2100).nullable().default(null),
-  vin: code,
-  licencePlate: code,
-  engine: optionalText,
-});
-
-export type NewVehicleInput = z.input<typeof fields>;
+export type NewVehicleInput = z.input<typeof vehicleFields>;
 
 export function createVehicle(database: Database, input: NewVehicleInput) {
-  const parsed = fields.safeParse(input);
+  const parsed = vehicleFields.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
@@ -41,7 +28,7 @@ export function createVehicle(database: Database, input: NewVehicleInput) {
   });
 }
 
-const vehicleSchema = fields.extend({ vehicleId: z.string() });
+const vehicleSchema = vehicleFields.extend({ vehicleId: z.string() });
 
 export type VehicleInput = z.input<typeof vehicleSchema>;
 

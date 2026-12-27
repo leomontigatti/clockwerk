@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { EmptyState } from "#/components/empty-state.tsx";
 import { ConversationHeader } from "#/components/inbox/conversation-header.tsx";
+import { ConversationRecord } from "#/components/inbox/conversation-record.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
 import { ReplyBox } from "#/components/inbox/reply-box.tsx";
 import { WaitingNotice } from "#/components/inbox/waiting-notice.tsx";
@@ -59,57 +60,60 @@ export function OpenConversation({ conversationId }: { conversationId: string })
     );
   }
   return (
-    <>
-      <ConversationHeader conversation={data.conversation} />
-      <MessageScrollerProvider autoScroll>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <MessageScroller>
-            <MessageScrollerViewport className="[scrollbar-width:none]">
-              {/* Outside the messages, whose first is what the scroller keeps the reader's place by. */}
-              {data.hasEarlier && (
-                <div className="flex flex-col items-center gap-2 pt-6">
-                  <Button variant="outline" size="sm" onClick={() => void showEarlier()}>
-                    Ver mensajes anteriores
-                  </Button>
-                  {failed && (
-                    <p role="alert" className="text-destructive text-sm">
-                      No pudimos traerlos. Probá de nuevo.
-                    </p>
-                  )}
-                </div>
-              )}
-              <MessageScrollerContent className="gap-6 px-4 py-6">
-                {/* A day's name goes with its first messages: the scroller keeps the reader's place
-                    by what was first, so that must outlast the earlier ones coming above it. */}
-                {daysOf(data.messages, starts).flatMap(({ at, history, runs }) =>
-                  runs.map((run, index) => (
-                    <MessageScrollerItem
-                      key={run[0].id}
-                      messageId={String(run[0].id)}
-                      className="flex flex-col gap-6"
-                    >
-                      {index === 0 && (
-                        <Marker variant="separator">
-                          <MarkerContent>
-                            {dayLabel(at, data.readAt)}
-                            {history && " · Importado del teléfono"}
-                          </MarkerContent>
-                        </Marker>
-                      )}
-                      <MessageRun messages={run} />
-                    </MessageScrollerItem>
-                  )),
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ConversationHeader conversation={data.conversation} />
+        <MessageScrollerProvider autoScroll>
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MessageScroller>
+              <MessageScrollerViewport className="[scrollbar-width:none]">
+                {/* Outside the messages, whose first is what the scroller keeps the reader's place by. */}
+                {data.hasEarlier && (
+                  <div className="flex flex-col items-center gap-2 pt-6">
+                    <Button variant="outline" size="sm" onClick={() => void showEarlier()}>
+                      Ver mensajes anteriores
+                    </Button>
+                    {failed && (
+                      <p role="alert" className="text-destructive text-sm">
+                        No pudimos traerlos. Probá de nuevo.
+                      </p>
+                    )}
+                  </div>
                 )}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton />
-          </MessageScroller>
-        </div>
-        <div className="flex flex-col gap-2 p-3 pt-0">
-          <WaitingNotice />
-          <ReplyBox conversationId={conversationId} />
-        </div>
-      </MessageScrollerProvider>
-    </>
+                <MessageScrollerContent className="gap-6 px-4 py-6">
+                  {/* A day's name goes with its first messages: the scroller keeps the reader's place
+                    by what was first, so that must outlast the earlier ones coming above it. */}
+                  {daysOf(data.messages, starts).flatMap(({ at, history, runs }) =>
+                    runs.map((run, index) => (
+                      <MessageScrollerItem
+                        key={run[0].id}
+                        messageId={String(run[0].id)}
+                        className="flex flex-col gap-6"
+                      >
+                        {index === 0 && (
+                          <Marker variant="separator">
+                            <MarkerContent>
+                              {dayLabel(at, data.readAt)}
+                              {history && " · Importado del teléfono"}
+                            </MarkerContent>
+                          </Marker>
+                        )}
+                        <MessageRun messages={run} />
+                      </MessageScrollerItem>
+                    )),
+                  )}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton />
+            </MessageScroller>
+          </div>
+          <div className="flex flex-col gap-2 p-3 pt-0">
+            <WaitingNotice />
+            <ReplyBox conversationId={conversationId} />
+          </div>
+        </MessageScrollerProvider>
+      </div>
+      <ConversationRecord conversation={data.conversation} />
+    </div>
   );
 }

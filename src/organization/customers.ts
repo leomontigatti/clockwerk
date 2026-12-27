@@ -1,34 +1,18 @@
 import { asc, eq, sql } from "drizzle-orm";
 import * as z from "zod";
 
-import { ivaConditions } from "#/lib/customers.ts";
+import { customerFields } from "#/lib/customers.ts";
+import { listInput } from "#/lib/input.ts";
 import { digitsOf, phoneKey } from "#/lib/phones.ts";
 import { searcher } from "#/lib/search-text.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
-import { listInput, optionalText, requiredText } from "#/organization/input.ts";
 import { conversation, customer, vehicle } from "#/organization/schema.ts";
 
 // Who buys, and what is theirs: their vehicles and their conversations. Unlinking a
 // conversation removes the link and nothing else.
 
-const fields = z.object({
-  name: requiredText,
-  phone: optionalText.refine((phone) => phone === null || /\d/.test(phone)),
-  email: z
-    .literal("")
-    .transform(() => null)
-    .or(z.email())
-    .nullable()
-    .default(null),
-  deliveryAddress: optionalText,
-  legalName: optionalText,
-  taxId: optionalText,
-  ivaCondition: z.enum(ivaConditions).nullable().default(null),
-  fiscalAddress: optionalText,
-});
-
-const newCustomerSchema = fields.extend({
+const newCustomerSchema = customerFields.extend({
   /** The conversation the new customer is made from, theirs at once. */
   conversationId: z.string().nullable().default(null),
 });
@@ -56,7 +40,7 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
   });
 }
 
-const customerSchema = fields.extend({ customerId: z.string() });
+const customerSchema = customerFields.extend({ customerId: z.string() });
 
 export type CustomerInput = z.input<typeof customerSchema>;
 
@@ -91,9 +75,15 @@ export function listCustomers(database: Database, input: ListInput) {
       id: customer.id,
       name: customer.name,
       phone: customer.phone,
+      deliveryAddress: customer.deliveryAddress,
       legalName: customer.legalName,
       taxId: customer.taxId,
+      ivaCondition: customer.ivaCondition,
       vehicles: database.$count(vehicle, sql`${vehicle.customerId} = ${customer.id}`),
+      conversations: database.$count(
+        conversation,
+        sql`${conversation.customerId} = ${customer.id}`,
+      ),
     })
     .from(customer)
     .all()

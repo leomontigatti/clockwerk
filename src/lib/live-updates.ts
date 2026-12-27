@@ -24,3 +24,6 @@ const longestRetryMs = 30_000;
 export function reconnectDelayMs(failures: number) {
   return Math.min(longestRetryMs, firstRetryMs * 2 ** Math.max(0, failures - 1));
 }
+
+/** What every live query's key starts with: a signal reads again those on screen (`useLiveUpdates`). */
+export const liveKey = ["live"];

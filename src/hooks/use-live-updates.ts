@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { inboxKey } from "#/lib/inbox-queries.ts";
 import {
   answerMs,
+  liveKey,
   livePath,
   livePing,
   livePong,
@@ -12,7 +12,7 @@ import {
 } from "#/lib/live-updates.ts";
 
 /**
- * Keeps the inbox current (docs/adr/0003-live-updates-by-signal.md): holds a WebSocket to
+ * Keeps the signed-in screens current (docs/adr/0003-live-updates-by-signal.md): holds a WebSocket to
  * the organization's object, and reads what is on screen again when it says something
  * changed, and when it opens or a hidden tab shows, since signals may have been missed.
  * A connection can die with no "close": one that stops answering is replaced.
@@ -42,11 +42,11 @@ export function useLiveUpdates() {
         // started over, and may miss the change: once it ends, all is read again.
         const kept = queryClient
           .getQueryCache()
-          .findAll({ queryKey: inboxKey, fetchStatus: "fetching" })
+          .findAll({ queryKey: liveKey, fetchStatus: "fetching" })
           .filter((query) => query.state.data === undefined || !query.isActive());
         changed = kept.length > 0;
         await Promise.allSettled([
-          queryClient.invalidateQueries({ queryKey: inboxKey }),
+          queryClient.invalidateQueries({ queryKey: liveKey }),
           ...kept.map((query) => query.fetch()),
         ]);
       }
@@ -57,7 +57,7 @@ export function useLiveUpdates() {
     function startOver() {
       const reads = queryClient
         .getQueryCache()
-        .findAll({ queryKey: inboxKey, fetchStatus: "fetching" });
+        .findAll({ queryKey: liveKey, fetchStatus: "fetching" });
       for (const query of reads) {
         void query.cancel({ silent: true });
         query.fetch().catch(() => {}); // The query keeps its error, and the screen shows it.

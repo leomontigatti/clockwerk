@@ -13,7 +13,26 @@ import { componentsSeen, unnamedControls } from "#/test-support/unnamed-controls
 
 // Every control has a name, or neither a screen reader nor the assistant can find it.
 // The server is the edge these screens are cut from: it answers what each one sets.
-const server = vi.hoisted(() => ({ viewer: {}, signIn: {}, fails: false }));
+const server = vi.hoisted(() => ({
+  viewer: {},
+  signIn: {},
+  fails: false,
+  customer: {
+    id: "one",
+    name: "Ana Ejemplo",
+    phone: null,
+    deliveryAddress: null,
+    conversations: 1,
+  },
+  vehicle: {
+    id: "one",
+    brand: "Ford",
+    model: "Ka",
+    year: null,
+    vin: null,
+    customer: { id: "one", name: "Ana Ejemplo" },
+  },
+}));
 vi.mock("#/server/account.functions.ts", () => ({
   getViewer: () =>
     server.fails ? Promise.reject(new Error("down")) : Promise.resolve(server.viewer),
@@ -38,10 +57,30 @@ vi.mock("#/server/inbox.functions.ts", () => ({
   getConversation: () =>
     Promise.resolve({
       ok: true,
-      conversation: { id: "one", name: "Ana Ejemplo", phone: null, visibility: "active" },
+      conversation: {
+        id: "one",
+        name: "Ana Ejemplo",
+        phone: null,
+        visibility: "active",
+        customer: null,
+      },
       hasEarlier: false,
       messages: [],
     }),
+}));
+vi.mock("#/server/customers.functions.ts", () => ({
+  getCustomers: () => Promise.resolve({ ok: true, hasMore: false, customers: [server.customer] }),
+  getCustomer: () =>
+    Promise.resolve({
+      ok: true,
+      customer: server.customer,
+      vehicles: [server.vehicle],
+      conversations: [{ id: "one", name: "Ana Ejemplo", phone: null }],
+    }),
+  getVehicles: () => Promise.resolve({ ok: true, hasMore: false, vehicles: [server.vehicle] }),
+  getVehicle: () =>
+    Promise.resolve({ ok: true, vehicle: server.vehicle, customer: server.vehicle.customer }),
+  getSimilarCustomers: () => Promise.resolve({ ok: true, customers: [] }),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({
   getSignIn: () => Promise.resolve(server.signIn),
@@ -99,6 +138,36 @@ const screens = [
     viewer: signedIn,
     signIn: devSignIn,
     shows: ["Respuesta", "Enviar", "Grabar un mensaje de voz", "Opciones de la conversación"],
+  },
+  {
+    screen: "the customers",
+    path: "/clientes",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo cliente", "Buscar cliente", "Filtrar por Condición de IVA", "Ana Ejemplo"],
+  },
+  {
+    screen: "one customer",
+    path: "/clientes/one",
+    route: "/clientes/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Acciones", "Editar", "Nuevo vehículo", "Ford Ka"],
+  },
+  {
+    screen: "the vehicles",
+    path: "/vehiculos",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo vehículo", "Buscar vehículo", "Filtrar por Marca", "Ford Ka"],
+  },
+  {
+    screen: "one vehicle",
+    path: "/vehiculos/one",
+    route: "/vehiculos/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Editar", "Ana Ejemplo"],
   },
   {
     screen: "the WhatsApp page",

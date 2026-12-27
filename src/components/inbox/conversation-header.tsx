@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 
 import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
+import { ConversationRecordButton } from "#/components/inbox/conversation-record.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -25,7 +26,7 @@ import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { changeVisibility } from "#/server/inbox.functions.ts";
 
-type Summary = Pick<ConversationSummary, "id" | "name" | "phone" | "visibility">;
+type Summary = Pick<ConversationSummary, "id" | "name" | "phone" | "visibility" | "customer">;
 type Visibility = (typeof visibilityNames)[number];
 
 export function ConversationHeader({ conversation }: { conversation: Summary }) {
@@ -48,6 +49,7 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
           <Badge variant="secondary">{visibility === "ignored" ? "Ignorada" : "Oculta"}</Badge>
         )}
       </h2>
+      <ConversationRecordButton conversation={conversation} />
       <VisibilityMenu id={conversation.id} visibility={visibility} />
     </header>
   );

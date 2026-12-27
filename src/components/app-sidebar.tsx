@@ -2,12 +2,14 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
 import {
+  CarIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
   StoreIcon,
+  UsersIcon,
 } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -143,6 +145,14 @@ export function AppSidebar({ viewer }: { viewer: Viewer }) {
               <NavLink to="/conversaciones">
                 <MessagesSquareIcon aria-hidden />
                 <span>Conversaciones</span>
+              </NavLink>
+              <NavLink to="/clientes">
+                <UsersIcon aria-hidden />
+                <span>Clientes</span>
+              </NavLink>
+              <NavLink to="/vehiculos">
+                <CarIcon aria-hidden />
+                <span>Vehículos</span>
               </NavLink>
               <NavLink to="/whatsapp">
                 <MessageCircleIcon aria-hidden />

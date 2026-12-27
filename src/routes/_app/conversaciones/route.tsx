@@ -1,7 +1,6 @@
 import { Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 
 import { ConversationList } from "#/components/inbox/conversation-list.tsx";
-import { useLiveUpdates } from "#/hooks/use-live-updates.ts";
 import { conversationsQuery, pageSize } from "#/lib/inbox-queries.ts";
 
 // The inbox: the list, and beside it the conversation that is open. A phone shows one of the two.
@@ -15,7 +14,6 @@ export const Route = createFileRoute("/_app/conversaciones")({
 });
 
 function Inbox() {
-  useLiveUpdates();
   const isOpen = useParams({ strict: false }).conversationId !== undefined;
   return (
     <div className="flex h-svh min-h-0 md:h-[calc(100svh-1rem)]">
