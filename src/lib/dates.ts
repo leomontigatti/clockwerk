@@ -24,6 +24,9 @@ const isoDay = new Intl.DateTimeFormat("sv-SE", { timeZone });
 
 export const timeOf = (at: number) => time.format(at);
 
+/** "3 de marzo de 2027". */
+export const dateLabel = (at: number) => fullDate.format(at);
+
 export const dayOf = (at: number) => isoDay.format(at);
 
 /** The day of `at` as one says it on the day of `now`: "Hoy", "Ayer", "Lunes", "3 de marzo". */
