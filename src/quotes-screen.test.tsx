@@ -31,6 +31,11 @@ const customers = vi.hoisted(() => ({
   saveNewVehicle: vi.fn(),
   saveConversationCustomer: vi.fn(),
 }));
+/** Whose the conversation is. */
+interface Chat {
+  customer: { id: string; name: string } | null;
+}
+const chat = vi.hoisted((): Chat => ({ customer: null }));
 vi.mock("#/server/quotes.functions.ts", () => server);
 vi.mock("#/server/customers.functions.ts", () => customers);
 vi.mock("#/server/inbox.functions.ts", () => ({
@@ -49,7 +54,7 @@ vi.mock("#/server/inbox.functions.ts", () => ({
         name: "Marcos",
         phone: null,
         visibility: "active",
-        customer: null,
+        customer: chat.customer,
       },
       hasEarlier: false,
       unreadIds: [],
@@ -134,6 +139,7 @@ beforeEach(() => {
   for (const call of [...Object.values(server), ...Object.values(customers)]) {
     call.mockReset();
   }
+  chat.customer = null;
   server.getQuote.mockResolvedValue(opened());
   server.getQuotes.mockResolvedValue({ ok: true, hasMore: false, quotes: [opened().quote] });
   server.saveNewQuote.mockResolvedValue({ ok: true, quoteId: "new", number: 2 });
@@ -433,6 +439,26 @@ describe("a new quote", () => {
     await waitFor(() =>
       expect(server.saveNewQuote.mock.calls).toEqual([
         [{ data: { conversationId: "chat", linkTo: "lucia", vehicleId: null } }],
+      ]),
+    );
+  });
+
+  it("leaves the conversation with whom another member made it of, when nobody was picked", async () => {
+    chat.customer = lucia;
+    await open("/conversaciones/chat");
+    fireEvent.click(await screen.findByRole("button", { name: "Nuevo presupuesto" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: /Vehículo/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ford Ka 2009" }));
+    server.saveNewQuote.mockResolvedValueOnce({ ok: false, reason: "anotherCustomersVehicle" });
+    chat.customer = { id: "x", name: "Otro" };
+    press("Crear presupuesto");
+    await waitFor(() => expect(screen.queryByText(/^Lucía Muestra/)).toBeNull());
+    press("Crear presupuesto");
+
+    await waitFor(() =>
+      expect(server.saveNewQuote.mock.calls).toEqual([
+        [{ data: { conversationId: "chat", linkTo: null, vehicleId: "ka" } }],
+        [{ data: { conversationId: "chat", linkTo: null, vehicleId: null } }],
       ]),
     );
   });

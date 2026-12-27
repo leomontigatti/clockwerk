@@ -53,14 +53,29 @@ export const QuoteWizard = (props: {
   </Dialog>
 );
 
+/** Whom the new quote is for, and which vehicle. */
+function useChoice({ customerId: known, vehicleId: start, conversation }: QuoteStart) {
+  const owner = conversation?.customer?.id ?? null;
+  // Until one is picked here it is the conversation's, who can become somebody else meanwhile.
+  const [picked, setPicked] = useState<{ customerId: string | null } | null>(null);
+  const customerId = picked ? picked.customerId : (known ?? owner);
+  /** With whose it is: another customer's quote does not take it. */
+  const [vehicle, setVehicle] = useState({ id: start ?? null, customerId });
+  return {
+    customerId,
+    /** The conversation becomes the customer's who was picked, and the quote is for them. */
+    linkTo: picked && customerId !== owner ? customerId : null,
+    vehicleId: vehicle.customerId === customerId ? vehicle.id : null,
+    pickCustomer: (id: string | null) => setPicked({ customerId: id }),
+    pickVehicle: (id: string | null) => setVehicle({ id, customerId }),
+  };
+}
+
 function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   const { conversation } = from;
   const navigate = useNavigate();
   const { data: customers } = useQuery(customersQuery());
-  const [customerId, setCustomerId] = useState(
-    from.customerId ?? conversation?.customer?.id ?? null,
-  );
-  const [vehicleId, setVehicleId] = useState(from.vehicleId ?? null);
+  const { customerId, linkTo, vehicleId, ...choice } = useChoice(from);
   const [step, setStep] = useState(customerId === null ? 0 : 1);
   const [creating, setCreating] = useState<"customer" | "vehicle" | null>(null);
   const [noCustomer, setNoCustomer] = useState(false);
@@ -71,21 +86,17 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
       data: conversation
         ? {
             conversationId: conversation.id,
-            // The conversation becomes its customer's, and the quote is for whoever that is.
-            linkTo: customerId === conversation.customer?.id ? null : customerId,
+            linkTo,
             vehicleId,
           }
         : { customerId, vehicleId },
     }),
   );
 
-  function pickCustomer(picked: string | null) {
-    if (picked !== customerId) {
-      setVehicleId(null);
-    }
-    setCustomerId(picked);
+  function pickCustomer(id: string | null) {
+    choice.pickCustomer(id);
     setNoCustomer(false);
-    if (picked !== null) {
+    if (id !== null) {
       setStep(1);
     }
   }
@@ -131,7 +142,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         isCustomerFixed
         start={{ customerId }}
         onClose={() => setCreating(null)}
-        onSaved={setVehicleId}
+        onSaved={choice.pickVehicle}
       />
     );
   }
@@ -182,7 +193,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
             <VehicleCombobox
               customerId={customerId}
               value={vehicleId}
-              onPick={setVehicleId}
+              onPick={choice.pickVehicle}
               onCreate={() => setCreating("vehicle")}
             />
           )}
