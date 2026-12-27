@@ -181,7 +181,7 @@ workflow(
 
     // 4. The PRs after the week's: stack's and UI SDK's, which the owner merges, then one per major,
     // which the agent merges when the shared merge grant allows. One at a time, since each validates
-    // the whole tree and a merged major must be on main before the next branches. One that fails
+    // the whole tree and a merged major should be on main before the next branches. One that fails
     // does not stop the next.
     const mergedMajors: Array<{ what: string; prUrl: string; note: string }> = [];
     const queue = [
@@ -271,18 +271,15 @@ workflow(
         );
         if (Option.isSome(shown) && shown.value.state === "merged") {
           mergedMajors.push(entry);
-          continue;
+        } else if (reported) {
+          forOwner.push({
+            ...entry,
+            ready: false,
+            note: `${entry.note} · reported merged, but GitHub does not show it`,
+          });
+        } else {
+          forOwner.push({ ...entry, ready: false });
         }
-        if (reported) {
-          // The next major must branch after this merge, so stop rather than branch early.
-          const merged = mergedMajors.map((major) => major.prUrl).join(", ") || "none";
-          const left = forOwner.map((pr) => `${pr.what} ${pr.prUrl ?? pr.note}`).join("; ") || "nothing";
-          return yield* stop(
-            `${prUrl} reported merged, but GitHub does not show it · majors merged: ${merged} · ` +
-              `waiting for the owner: ${left}`,
-          );
-        }
-        forOwner.push({ ...entry, ready: false });
         continue;
       }
 

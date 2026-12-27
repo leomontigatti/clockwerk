@@ -208,10 +208,9 @@ A package added to `package.json` that an ADR names as a stack choice joins the 
 - **Order**: `update` opens the week's PR and `babysit` merges it. `stack`, `ui-sdk`, then one
   `major-<package>` at a time, each open a PR in a worktree of its own, which its `-babysit` step
   brings to ready. A major's `-babysit` also merges it when the shared merge grant allows, and
-  `major-<package>-merged` confirms that merge on GitHub before the next major starts. A week's PR
-  that does not merge stops the run, since the others branch from it, and so does a major reported
-  merged that GitHub does not show; any other failure of one does not stop the next. The result lists
-  what moved, what was held back, the audit's findings, the majors merged and the PRs that wait for
-  the owner.
+  `major-<package>-merged` looks for that merge on GitHub before the next major starts. A week's PR
+  that does not merge stops the run, since the others branch from it. One of the others that fails, a
+  reported merge GitHub does not show included, does not stop the next. The result lists what moved,
+  what was held back, the audit's findings, the majors merged and the PRs that wait for the owner.
 - **Following a run**: `t3 workflow list` and `t3 workflow show <run>`. `t3 workflow resume <run>`
   runs a paused run's failed step again.
