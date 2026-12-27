@@ -73,6 +73,19 @@ export function LineEditor({ draft }: { draft: ReturnType<typeof useQuoteDraft> 
 
 /** What became of what was written: the draft saves itself. */
 function SavingNotice({ draft }: { draft: ReturnType<typeof useQuoteDraft> }) {
+  if (draft.isBehind) {
+    return (
+      <div role="alert" className="text-destructive flex flex-wrap items-center gap-2 text-sm">
+        Sin guardar: alguien más cambió este presupuesto mientras escribías.
+        <Button variant="outline" size="sm" onClick={draft.takeTheirs}>
+          Ver lo nuevo
+        </Button>
+        <Button variant="outline" size="sm" onClick={draft.keepMine}>
+          Guardar lo mío
+        </Button>
+      </div>
+    );
+  }
   if (draft.isFailed) {
     return (
       <p role="alert" className="text-destructive flex items-center gap-2 text-sm">

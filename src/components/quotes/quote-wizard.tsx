@@ -19,7 +19,6 @@ import { customersQuery, vehiclesQuery } from "#/lib/customer-queries.ts";
 import { contactLabel, phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 import { vehicleName } from "#/lib/vehicles.ts";
-import { saveConversationCustomer } from "#/server/customers.functions.ts";
 import { saveNewQuote } from "#/server/quotes.functions.ts";
 
 /** What is known of a new quote where it is started. */
@@ -67,22 +66,18 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   const [noCustomer, setNoCustomer] = useState(false);
   const customer = customers?.find(({ id }) => id === customerId);
 
-  const saving = useSaving("could not create a quote", async () => {
-    // The conversation becomes its customer's, and the quote is for whoever that is.
-    if (conversation && customerId !== null && customerId !== conversation.customer?.id) {
-      const linked = await saveConversationCustomer({
-        data: { conversationId: conversation.id, customerId },
-      });
-      if (!linked.ok) {
-        return linked;
-      }
-    }
-    return saveNewQuote({
+  const saving = useSaving("could not create a quote", () =>
+    saveNewQuote({
       data: conversation
-        ? { conversationId: conversation.id, vehicleId }
+        ? {
+            conversationId: conversation.id,
+            // The conversation becomes its customer's, and the quote is for whoever that is.
+            linkTo: customerId === conversation.customer?.id ? null : customerId,
+            vehicleId,
+          }
         : { customerId, vehicleId },
-    });
-  });
+    }),
+  );
 
   function pickCustomer(picked: string | null) {
     if (picked !== customerId) {

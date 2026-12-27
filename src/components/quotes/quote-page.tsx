@@ -55,7 +55,12 @@ function DraftPage({ open }: { open: OpenQuote }) {
   const isSettled = !draft.isWaiting && draft.wrong.size === 0;
   const lines = draft.content?.lines ?? [];
   const total = draft.content && quoteTotal(lines);
-  const vehicle = vehicles?.find(({ id }) => id === draft.written.vehicleId) ?? null;
+  // The quote's own as it was read with it: what is sent is what the message shows.
+  const { vehicleId } = draft.written;
+  const vehicle =
+    quote.vehicle?.id === vehicleId
+      ? quote.vehicle
+      : (vehicles?.find(({ id }) => id === vehicleId) ?? null);
   return (
     <RecordPage
       title={<Heading number={quote.number} />}

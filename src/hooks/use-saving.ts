@@ -6,14 +6,17 @@ import { errorClass, log } from "#/lib/log.ts";
 
 /**
  * A change to the organization's records, one at a time: `call` makes it, and once it is made the
- * screens read again, before `isPending` ends. A refusal is an error like any other.
+ * screens read again, before `isPending` ends. A refusal is an error like any other. Those with the
+ * same `inOrder` go one after the other, also from a screen that was left.
  */
 export function useSaving<Input, Answer extends { ok: boolean }>(
   what: string,
   call: (input: Input) => Promise<Answer>,
+  inOrder?: string,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
+    scope: inOrder === undefined ? undefined : { id: inOrder },
     mutationFn: async (input: Input) => {
       const answer = await call(input);
       if (!isAccepted(answer)) {

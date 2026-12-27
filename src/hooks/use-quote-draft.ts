@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useSaving } from "#/hooks/use-saving.ts";
 import type { OpenQuote } from "#/lib/quote-queries.ts";
@@ -65,7 +65,8 @@ function read({ validDays, lines }: Written) {
 
 /**
  * What is being written in a draft, which saves itself: soon after each change, one save at a time,
- * and on leaving the page. While nothing written waits to be saved, what others change shows.
+ * and on leaving the page. While nothing written waits to be saved, what others change shows; what
+ * they changed while it waited is not saved over until staff say so.
  */
 export function useQuoteDraft(open: OpenQuote) {
   const { quote, destinations } = open;
@@ -76,8 +77,20 @@ export function useQuoteDraft(open: OpenQuote) {
     revision: string;
   } | null>(null);
   const [failed, setFailed] = useState<Written | null>(null);
-  const saving = useSaving("could not save a quote", (input: QuoteInput) =>
-    saveQuote({ data: input }),
+  /** The last save made here: what was written meanwhile goes over it, not over what it replaced. */
+  const last = useRef<{ over: string; revision: string } | null>(null);
+  const saving = useSaving(
+    "could not save a quote",
+    async (input: QuoteInput) => {
+      const over = input.revision;
+      const revision = last.current?.over === over ? last.current.revision : over;
+      const answer = await saveQuote({ data: { ...input, revision } });
+      if (answer.ok) {
+        last.current = { over, revision: answer.revision };
+      }
+      return answer;
+    },
+    `quote ${quote.id}`,
   );
 
   const isKept = (written: Written) => {
@@ -97,7 +110,7 @@ export function useQuoteDraft(open: OpenQuote) {
   const isWaiting = mine?.isSaved === false;
 
   function save() {
-    if (!isWaiting || content === null) {
+    if (!mine || mine.isSaved || content === null) {
       return;
     }
     // One whose conversation became another customer's keeps its customer, and not the conversation.
@@ -105,14 +118,18 @@ export function useQuoteDraft(open: OpenQuote) {
     saving.mutate(
       {
         quoteId: quote.id,
+        revision: mine.revision,
         customerId: quote.customerId,
         conversationId: lostChat ? null : (quote.conversation?.id ?? null),
         vehicleId: written.vehicleId,
         ...content,
       },
       {
-        onSuccess: () =>
-          setMine((now) => (now?.written === written ? { ...now, isSaved: true } : now)),
+        onSuccess: ({ revision }) =>
+          setMine(
+            (now) =>
+              now && (now.written === written ? { ...now, isSaved: true } : { ...now, revision }),
+          ),
         onError: () => setFailed(written),
       },
     );
@@ -129,14 +146,25 @@ export function useQuoteDraft(open: OpenQuote) {
   }, [canSave, written]);
   useEffect(() => () => saveNow(), []);
 
+  // Closing or reloading the page would lose it: the browser asks first.
+  useEffect(() => {
+    if (!isWaiting) {
+      return;
+    }
+    const hold = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", hold);
+    return () => window.removeEventListener("beforeunload", hold);
+  }, [isWaiting]);
+
   function edit(change: Partial<Written>) {
     const next = { ...written, ...change };
     setMine({
       written: next,
       isSaved: !saving.isPending && isKept(next),
-      revision: quote.revision,
+      revision: isWaiting ? mine.revision : quote.revision,
     });
   }
+  const isFailed = isWaiting && failed === written;
   // One line to write in, always.
   const lines = written.lines.length === 0 ? [blankLine] : written.lines;
   return {
@@ -146,8 +174,16 @@ export function useQuoteDraft(open: OpenQuote) {
     content,
     /** Whether something written is not saved yet, and whether it could not be. */
     isWaiting,
-    isFailed: isWaiting && failed === written,
+    isFailed,
+    /** Whether that is because another member changed the draft meanwhile. */
+    isBehind: isFailed && mine.revision !== quote.revision,
     save,
+    /** Saves it over what they changed. */
+    keepMine: () => {
+      setMine(mine && { ...mine, revision: quote.revision });
+      setFailed(null);
+    },
+    takeTheirs: () => setMine(null),
     edit,
     editLine: (place: number, change: Partial<WrittenLine>) =>
       edit({ lines: lines.map((line, at) => (at === place ? { ...line, ...change } : line)) }),

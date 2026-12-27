@@ -8,7 +8,7 @@ import type { QuoteStatus } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
 import { vehicleName } from "#/lib/vehicles.ts";
 
-import { customerExists } from "#/organization/customers.ts";
+import { customerExists, setCustomerOf } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { addToQueue } from "#/organization/outbox.ts";
@@ -34,22 +34,42 @@ const contentSchema = z.object({
   ...quoteContent.shape,
 });
 
-export type NewQuoteInput = z.input<typeof contentSchema>;
-
 type Content = z.output<typeof contentSchema>;
 
+const newQuoteSchema = contentSchema.extend({
+  /** The customer its conversation becomes of, in place of whoever it was; null to leave it. */
+  linkTo: z.string().nullable().default(null),
+});
+
+export type NewQuoteInput = z.input<typeof newQuoteSchema>;
+
 export function createQuote(database: Database, acting: Acting, input: NewQuoteInput) {
-  const parsed = contentSchema.safeParse(input);
+  const parsed = newQuoteSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
+  const { linkTo, ...content } = parsed.data;
+  const { conversationId } = content;
   return database.transaction((tx) => {
-    const refused = refusalOf(tx, parsed.data);
-    return refused ?? ({ ok: true, ...addDraft(tx, acting, parsed.data) } as const);
+    if (linkTo === null || conversationId === null) {
+      const refused = refusalOf(tx, content);
+      return refused ?? ({ ok: true, ...addDraft(tx, acting, content) } as const);
+    }
+    // Asked as that customer's before linking: a refusal leaves the conversation as it was.
+    const refused = refusalOf(tx, { ...content, customerId: linkTo, conversationId: null });
+    if (refused) {
+      return refused;
+    }
+    const linked = setCustomerOf(tx, conversationId, linkTo);
+    return linked.ok ? ({ ok: true, ...addDraft(tx, acting, content) } as const) : linked;
   });
 }
 
-const quoteSchema = contentSchema.extend({ quoteId: z.string() });
+const quoteSchema = contentSchema.extend({
+  quoteId: z.string(),
+  /** The `revision` it was written over: what another member changed since is not lost. */
+  revision: z.string(),
+});
 
 export type QuoteInput = z.input<typeof quoteSchema>;
 
@@ -59,21 +79,25 @@ export function updateQuote(database: Database, input: QuoteInput) {
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { quoteId, ...content } = parsed.data;
+  const { quoteId, revision, ...content } = parsed.data;
   return database.transaction((tx) => {
-    const status = statusOf(tx, quoteId);
-    if (status !== "draft") {
-      return { ok: false, reason: status === undefined ? "notFound" : "alreadySent" } as const;
+    const [found] = quoteRows(tx, { quoteId });
+    if (found?.quote.status !== "draft") {
+      return { ok: false, reason: found ? "alreadySent" : "notFound" } as const;
     }
     const refused = refusalOf(tx, content);
     if (refused) {
       return refused;
     }
+    if (revisionOf(found) !== revision) {
+      return { ok: false, reason: "changed" } as const;
+    }
     const { lines, ...values } = content;
     tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
     tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
     addLines(tx, quoteId, lines);
-    return { ok: true } as const;
+    const [changed = found] = quoteRows(tx, { quoteId });
+    return { ok: true, revision: revisionOf(changed) } as const;
   });
 }
 

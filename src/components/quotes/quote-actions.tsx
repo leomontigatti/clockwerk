@@ -104,10 +104,12 @@ export function SendButton(props: { open: OpenQuote; canSend: boolean; actions: 
   const { open, canSend, actions } = props;
   const { quote, destinations } = open;
   const [picked, setPicked] = useState<string | null>(null);
+  /** What staff read when they were asked: a draft changed since does not go. */
+  const [revision, setRevision] = useState(quote.revision);
   const to = destinations.find(({ id }) => id === picked) ?? destinations[0];
   const items = destinations.map((one) => ({ value: one.id, label: contactLabel(one) }));
   return (
-    <AlertDialog>
+    <AlertDialog onOpenChange={() => setRevision(quote.revision)}>
       <AlertDialogTrigger render={<Button disabled={!canSend || actions.isPending} />}>
         <SendIcon aria-hidden /> Enviar
       </AlertDialogTrigger>
@@ -136,7 +138,7 @@ export function SendButton(props: { open: OpenQuote; canSend: boolean; actions: 
           <AlertDialogAction
             data-agent-confirm="Le manda el presupuesto al cliente"
             disabled={!canSend || !to}
-            onClick={() => to && actions.send({ conversationId: to.id, revision: quote.revision })}
+            onClick={() => to && actions.send({ conversationId: to.id, revision })}
           >
             Enviar por WhatsApp
           </AlertDialogAction>

@@ -14,7 +14,10 @@ const server = vi.hoisted(() => ({
   getQuotes: vi.fn(),
   getQuote: vi.fn(),
   saveNewQuote: vi.fn(),
-  saveQuote: vi.fn<(call: { data: QuoteInput }) => Promise<{ ok: boolean }>>(),
+  saveQuote:
+    vi.fn<
+      (call: { data: QuoteInput }) => Promise<{ ok: boolean; revision?: string; reason?: string }>
+    >(),
   removeQuote: vi.fn(),
   copyQuote: vi.fn(),
   sendQuoteMessage: vi.fn(),
@@ -135,8 +138,8 @@ beforeEach(() => {
   server.getQuotes.mockResolvedValue({ ok: true, hasMore: false, quotes: [opened().quote] });
   server.saveNewQuote.mockResolvedValue({ ok: true, quoteId: "new", number: 2 });
   server.copyQuote.mockResolvedValue({ ok: true, quoteId: "copy", number: 2 });
+  server.saveQuote.mockResolvedValue({ ok: true, revision: "r2" });
   for (const call of [
-    server.saveQuote,
     server.removeQuote,
     server.sendQuoteMessage,
     server.saveQuoteAnswer,
@@ -225,6 +228,62 @@ describe("a draft's lines", () => {
     await waitFor(() => expect(saved()).toMatchObject([{ lines: [{ quantity: 3 }] }]));
   });
 
+  it("are saved in order, on leaving while a save is on its way", async () => {
+    const router = await open();
+    let arrive = () => {};
+    server.saveQuote.mockReturnValueOnce(
+      new Promise((resolve) => {
+        arrive = () => resolve({ ok: true, revision: "r2" });
+      }),
+    );
+    write("Repuesto 1: cantidad", "3");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    write("Repuesto 1: cantidad", "35");
+    await act(() => router.navigate({ to: "/presupuestos" }));
+    expect(saved()).toHaveLength(1);
+
+    await act(async () => arrive());
+    await waitFor(() =>
+      expect(saved()).toMatchObject([
+        { revision: "r1", lines: [{ quantity: 3 }] },
+        { revision: "r2", lines: [{ quantity: 35 }] },
+      ]),
+    );
+  });
+
+  it("hold the browser from closing the page until they are saved", async () => {
+    await open();
+    const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(isHeld()).toBe(false);
+    write("Repuesto 1: cantidad", "3");
+    expect(isHeld()).toBe(true);
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    await waitFor(() => expect(isHeld()).toBe(false));
+  });
+
+  it.each([
+    { choice: "Guardar lo mío", shown: "3", sent: ["r1", "r2"] },
+    { choice: "Ver lo nuevo", shown: "9", sent: ["r1"] },
+  ])(
+    "changed by another member meanwhile, are not saved until asked: $choice",
+    async ({ choice, shown, sent }) => {
+      await open();
+      server.saveQuote.mockResolvedValueOnce({ ok: false, reason: "changed" });
+      write("Repuesto 1: cantidad", "3");
+      server.getQuote.mockResolvedValue(
+        opened({ revision: "r2", lines: [{ ...plug, quantity: 9 }] }),
+      );
+      await signal();
+      const choose = await screen.findByRole("button", { name: choice });
+      expect(field("Repuesto 1: cantidad")).toHaveProperty("value", "3");
+      expect(button("Enviar")).toHaveProperty("disabled", true);
+      fireEvent.click(choose);
+
+      await waitFor(() => expect(saved().map(({ revision }) => revision)).toEqual(sent));
+      expect(field("Repuesto 1: cantidad")).toHaveProperty("value", shown);
+    },
+  );
+
   it("show what another member changed, and are not saved over it", async () => {
     await open();
     press("Agregar repuesto");
@@ -268,7 +327,28 @@ describe("sending", () => {
     );
   });
 
-  it("is not offered with a vehicle that became another customer's, until it is without one", async () => {
+  it("sends the draft as it was when asked, not as another member left it since", async () => {
+    await open();
+    press("Enviar");
+    await screen.findByRole("button", { name: "Enviar por WhatsApp" });
+    server.getQuote.mockResolvedValue(opened({ revision: "r2", total: 1 }));
+    await signal();
+    await screen.findByText(/por \$\s0,01/);
+    press("Enviar por WhatsApp");
+
+    await waitFor(() =>
+      expect(server.sendQuoteMessage.mock.calls).toMatchObject([[{ data: { revision: "r1" } }]]),
+    );
+  });
+
+  it("shows the vehicle as the draft was read with it, whatever the vehicles' list says", async () => {
+    server.getQuote.mockResolvedValue(opened({ vehicle: { ...ka, model: "Ka Viral" } }));
+    await open();
+
+    expect(await screen.findByText("Ford Ka Viral 2009")).toBeDefined();
+  });
+
+  it("can drop a vehicle that became another customer's, which keeps it from going", async () => {
     server.getQuote.mockResolvedValue(opened({}, { unready: "anotherCustomersVehicle" }));
     await open();
     expect(button("Enviar")).toHaveProperty("disabled", true);
@@ -336,23 +416,23 @@ describe("a new quote", () => {
     press("Crear presupuesto");
     await waitFor(() =>
       expect(server.saveNewQuote.mock.calls).toEqual([
-        [{ data: { conversationId: "chat", vehicleId: null } }],
+        [{ data: { conversationId: "chat", linkTo: null, vehicleId: null } }],
       ]),
     );
-    expect(customers.saveConversationCustomer).not.toHaveBeenCalled();
   });
 
-  it("links the conversation to the customer picked before it is created", async () => {
+  it("asks for the conversation to become the customer's who was picked", async () => {
     await open("/conversaciones/chat");
     fireEvent.click(await screen.findByRole("button", { name: "Nuevo presupuesto" }));
     fireEvent.click(await screen.findByRole("combobox", { name: /Cliente/ }));
     fireEvent.click(await screen.findByRole("option", { name: /Lucía/ }));
     press("Crear presupuesto");
 
-    await waitFor(() => expect(server.saveNewQuote).toHaveBeenCalledTimes(1));
-    expect(customers.saveConversationCustomer.mock.calls).toEqual([
-      [{ data: { conversationId: "chat", customerId: "lucia" } }],
-    ]);
+    await waitFor(() =>
+      expect(server.saveNewQuote.mock.calls).toEqual([
+        [{ data: { conversationId: "chat", linkTo: "lucia", vehicleId: null } }],
+      ]),
+    );
   });
 });
 
