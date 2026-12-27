@@ -100,7 +100,7 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
      `pnpm view @ui-sdk/react time --json` and the same for `@ui-sdk/core`. It waits when it is
      newer than the pinned one and no open PR moves UI SDK; name an open one in the result.
 10. **Open the PR** titled `build(deps): update the dependencies for the week of <date>`, or none
-    when `git diff origin/main` is empty after step 9. Above `## Review`, list the packages that moved (from, to), the release of stack,
+    when `git diff --merge-base origin/main` is empty after step 9. Above `## Review`, list the packages that moved (from, to), the release of stack,
     what was held back, the skill grants denied, the audit's findings, and the majors waiting with
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
