@@ -41,7 +41,9 @@ export const VehicleDialog = (
   </Dialog>
 );
 
-function VehicleForm({ start, onSaved, onClose }: Editing & { onClose: () => void }) {
+/** `isCustomerFixed` leaves out whose it is: `start` says it, and it is not to change here. */
+export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFixed?: boolean }) {
+  const { start, onSaved, onClose, isCustomerFixed } = props;
   const [written, setWritten] = useState<Written>(() => ({
     brand: start?.brand ?? "",
     model: start?.model ?? "",
@@ -140,7 +142,8 @@ function VehicleForm({ start, onSaved, onClose }: Editing & { onClose: () => voi
     >
       <DialogHeader title={isNew ? "Nuevo vehículo" : "Editar vehículo"} />
       {saving.isError && <NotSaved />}
-      {isNew ? (
+      {isCustomerFixed && fields}
+      {!isCustomerFixed && isNew && (
         <WizardSteps current={step}>
           <Step
             index={0}
@@ -158,7 +161,8 @@ function VehicleForm({ start, onSaved, onClose }: Editing & { onClose: () => voi
             </div>
           </Step>
         </WizardSteps>
-      ) : (
+      )}
+      {!isCustomerFixed && !isNew && (
         <>
           {whose}
           {fields}

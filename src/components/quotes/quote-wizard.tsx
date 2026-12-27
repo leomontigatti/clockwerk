@@ -1,0 +1,253 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { PlusIcon } from "lucide-react";
+import { useState } from "react";
+
+import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
+import { CustomerForm } from "#/components/records/customer-form.tsx";
+import { NotSaved, Optional } from "#/components/records/parts.tsx";
+import { RecordCombobox } from "#/components/records/record-combobox.tsx";
+import { HeaderButton } from "#/components/records/record-page.tsx";
+import { VehicleForm } from "#/components/records/vehicle-dialog.tsx";
+import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
+import { useDialog } from "#/hooks/use-dialog.ts";
+import { useSaving } from "#/hooks/use-saving.ts";
+import { customersQuery, vehiclesQuery } from "#/lib/customer-queries.ts";
+import { contactLabel, phoneLabel } from "#/lib/inbox-copy.ts";
+import type { ConversationSummary } from "#/lib/inbox-queries.ts";
+import { vehicleName } from "#/lib/vehicles.ts";
+import { saveConversationCustomer } from "#/server/customers.functions.ts";
+import { saveNewQuote } from "#/server/quotes.functions.ts";
+
+/** What is known of a new quote where it is started. */
+interface QuoteStart {
+  customerId?: string;
+  vehicleId?: string;
+  /** With a conversation, it needs no customer. */
+  conversation?: Pick<ConversationSummary, "id" | "name" | "phone" | "customer">;
+}
+
+/** Asks whom it is for and which vehicle, but for what `from` already says. */
+export function NewQuoteButton({ from = {} }: { from?: QuoteStart }) {
+  const asking = useDialog();
+  return (
+    <>
+      <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={asking.show} />
+      <QuoteWizard from={from} {...asking.shown} />
+    </>
+  );
+}
+
+/** A new quote's first two answers, a step at a time; its parts are then written on its page. */
+export const QuoteWizard = (props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  from: QuoteStart;
+}) => (
+  <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <DialogContent size="xl">
+      <Wizard from={props.from} onClose={() => props.onOpenChange(false)} />
+    </DialogContent>
+  </Dialog>
+);
+
+function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
+  const { conversation } = from;
+  const navigate = useNavigate();
+  const { data: customers } = useQuery(customersQuery());
+  const [customerId, setCustomerId] = useState(
+    from.customerId ?? conversation?.customer?.id ?? null,
+  );
+  const [vehicleId, setVehicleId] = useState(from.vehicleId ?? null);
+  const [step, setStep] = useState(customerId === null ? 0 : 1);
+  const [creating, setCreating] = useState<"customer" | "vehicle" | null>(null);
+  const [noCustomer, setNoCustomer] = useState(false);
+  const customer = customers?.find(({ id }) => id === customerId);
+
+  const saving = useSaving("could not create a quote", async () => {
+    // The conversation becomes its customer's, and the quote is for whoever that is.
+    if (conversation && customerId !== null && customerId !== conversation.customer?.id) {
+      const linked = await saveConversationCustomer({
+        data: { conversationId: conversation.id, customerId },
+      });
+      if (!linked.ok) {
+        return linked;
+      }
+    }
+    return saveNewQuote({
+      data: conversation
+        ? { conversationId: conversation.id, vehicleId }
+        : { customerId, vehicleId },
+    });
+  });
+
+  function pickCustomer(picked: string | null) {
+    if (picked !== customerId) {
+      setVehicleId(null);
+    }
+    setCustomerId(picked);
+    setNoCustomer(false);
+    if (picked !== null) {
+      setStep(1);
+    }
+  }
+
+  function goOn() {
+    if (customerId === null && !conversation) {
+      setNoCustomer(true);
+    } else if (step === 0) {
+      setStep(1);
+    } else {
+      saving.mutate(undefined, {
+        onSuccess: ({ quoteId }) => {
+          onClose();
+          void navigate({ to: "/presupuestos/$id", params: { id: quoteId } });
+        },
+      });
+    }
+  }
+
+  if (creating === "customer") {
+    return (
+      <>
+        <DialogHeader title="Nuevo cliente" />
+        <CustomerForm
+          start={
+            conversation && {
+              name: conversation.name,
+              phone: conversation.phone && phoneLabel(conversation.phone),
+            }
+          }
+          onCancel={() => setCreating(null)}
+          onSaved={(created) => {
+            setCreating(null);
+            pickCustomer(created);
+          }}
+        />
+      </>
+    );
+  }
+  if (creating === "vehicle" && customerId !== null) {
+    return (
+      <VehicleForm
+        isCustomerFixed
+        start={{ customerId }}
+        onClose={() => setCreating(null)}
+        onSaved={setVehicleId}
+      />
+    );
+  }
+  return (
+    <form
+      method="post"
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        goOn();
+      }}
+    >
+      <DialogHeader
+        title="Nuevo presupuesto"
+        description="Los repuestos y sus precios se cargan después, en el presupuesto."
+      />
+      {saving.isError && <NotSaved />}
+      <WizardSteps current={step}>
+        <Step
+          index={0}
+          title="Cliente"
+          current={step}
+          answer={
+            customerId === null
+              ? "Sin cliente"
+              : [customer?.name, customer?.phone].filter(Boolean).join(" · ")
+          }
+          onEdit={() => setStep(0)}
+        >
+          <CustomerCombobox
+            autoFocus
+            value={customerId}
+            onPick={pickCustomer}
+            onCreate={() => setCreating("customer")}
+            problem={noCustomer ? "Elegí para quién es." : null}
+            optional={conversation !== undefined}
+            hint={
+              conversation &&
+              `La conversación con ${contactLabel(conversation)} queda vinculada a este cliente.`
+            }
+          />
+        </Step>
+        <Step index={1} title="Vehículo" current={step} answer="" onEdit={() => setStep(1)}>
+          {customerId === null ? (
+            <NoCustomerYet />
+          ) : (
+            <VehicleCombobox
+              customerId={customerId}
+              value={vehicleId}
+              onPick={setVehicleId}
+              onCreate={() => setCreating("vehicle")}
+            />
+          )}
+        </Step>
+      </WizardSteps>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>
+          Cancelar
+        </Button>
+        {step === 0 ? (
+          <Button key="next" type="submit">
+            Siguiente
+          </Button>
+        ) : (
+          <Button key="create" type="submit" disabled={saving.isPending}>
+            Crear presupuesto
+          </Button>
+        )}
+      </DialogFooter>
+    </form>
+  );
+}
+
+const NoCustomerYet = () => (
+  <Field>
+    <FieldLabel>
+      Vehículo
+      <Optional />
+    </FieldLabel>
+    <FieldDescription>
+      Un vehículo siempre es de un cliente: para elegirlo, primero elegí el cliente.
+    </FieldDescription>
+  </Field>
+);
+
+/** Finds one of the customer's vehicles, or starts a new one. */
+function VehicleCombobox(props: {
+  customerId: string;
+  value: string | null;
+  onPick: (vehicleId: string | null) => void;
+  onCreate: () => void;
+}) {
+  const { customerId, ...field } = props;
+  const { data, isError } = useQuery(vehiclesQuery());
+  return (
+    <RecordCombobox
+      {...field}
+      autoFocus
+      optional
+      label="Vehículo"
+      placeholder="Buscar por marca, modelo o patente"
+      none="Ningún vehículo de este cliente coincide con la búsqueda."
+      records={data
+        ?.filter(({ customer }) => customer.id === customerId)
+        .map((vehicle) => ({
+          id: vehicle.id,
+          name: vehicleName(vehicle),
+          note: vehicle.licencePlate,
+        }))}
+      isError={isError}
+    />
+  );
+}

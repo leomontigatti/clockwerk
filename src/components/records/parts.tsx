@@ -21,13 +21,15 @@ export const IconButton = (props: {
   /** When the label, for a screen reader, says more than the eye needs. */
   tooltip?: string;
   disabled?: boolean;
+  /** Red, for what takes something away. */
+  destructive?: boolean;
   onClick: () => void;
 }) => (
   <Tooltip>
     <TooltipTrigger
       render={
         <Button
-          variant="ghost"
+          variant={props.destructive ? "destructive" : "ghost"}
           size="icon-sm"
           aria-label={props.label}
           disabled={props.disabled}

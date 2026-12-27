@@ -17,7 +17,7 @@ import { SidebarTrigger } from "#/components/ui/sidebar.tsx";
  * the title, the record's `status` beside it, and the `actions` on the whole page at its end.
  */
 export function PageHeader(props: {
-  title: string;
+  title: ReactNode;
   parent?: { label: string; to: LinkProps["to"] };
   status?: ReactNode;
   actions?: ReactNode;

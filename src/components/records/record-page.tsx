@@ -40,9 +40,24 @@ export const ListPage = (props: { title: string; action: ReactNode; children: Re
 );
 
 /** An action of the page: on a phone, its icon alone, with a tooltip. */
-export const HeaderButton = (props: { icon: LucideIcon; label: string; onClick: () => void }) => (
+export const HeaderButton = (props: {
+  icon: LucideIcon;
+  label: string;
+  variant?: "default" | "outline";
+  disabled?: boolean;
+  onClick: () => void;
+}) => (
   <Tooltip>
-    <TooltipTrigger render={<Button aria-label={props.label} onClick={props.onClick} />}>
+    <TooltipTrigger
+      render={
+        <Button
+          variant={props.variant}
+          aria-label={props.label}
+          disabled={props.disabled}
+          onClick={props.onClick}
+        />
+      }
+    >
       <props.icon aria-hidden /> <span className="max-sm:hidden">{props.label}</span>
     </TooltipTrigger>
     <TooltipContent className="sm:hidden">{props.label}</TooltipContent>
@@ -75,35 +90,44 @@ export const completeness = [
 
 const listed = new Intl.ListFormat("es");
 
-/** A record's page: what it lacks above it, and its cards. */
+/** What an incomplete record still needs, above its page. */
+export const IncompleteAlert = ({ what, lacks }: { what: string; lacks: string[] }) =>
+  lacks.length > 0 && (
+    <Alert variant="warning">
+      <TriangleAlertIcon aria-hidden />
+      <AlertTitle>{what} incompleto</AlertTitle>
+      <AlertDescription>
+        {lacks.length > 1 ? "Faltan" : "Falta"} {listed.format(lacks)}.
+      </AlertDescription>
+    </Alert>
+  );
+
+/** A record's page: its header, an `alert`, and its cards in a wide column and a narrow one. */
 export const RecordPage = (props: {
-  title: string;
+  title: ReactNode;
   parent: { label: string; to: LinkProps["to"] };
-  /** What kind of record it is, and what it still needs. */
-  what: string;
-  lacks: string[];
+  status?: ReactNode;
+  alert?: ReactNode;
   actions?: ReactNode;
+  /** The narrow column, at the end; on a phone, first unless `mainFirst`. */
+  side: ReactNode;
+  mainFirst?: boolean;
   children: ReactNode;
 }) => (
   <>
     <PageHeader
       title={props.title}
       parent={props.parent}
-      status={props.lacks.length > 0 && <CompletenessBadge lacks={props.lacks} />}
+      status={props.status}
       actions={props.actions}
     />
     <div className="flex flex-col gap-4 p-4 pb-20">
-      {props.lacks.length > 0 && (
-        <Alert variant="warning">
-          <TriangleAlertIcon aria-hidden />
-          <AlertTitle>{props.what} incompleto</AlertTitle>
-          <AlertDescription>
-            {props.lacks.length > 1 ? "Faltan" : "Falta"} {listed.format(props.lacks)}.
-          </AlertDescription>
-        </Alert>
-      )}
+      {props.alert}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
-        {props.children}
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">{props.children}</div>
+        <div className={`flex flex-col gap-4 lg:order-none ${props.mainFirst ? "" : "-order-1"}`}>
+          {props.side}
+        </div>
       </div>
     </div>
   </>

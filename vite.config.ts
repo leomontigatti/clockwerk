@@ -117,6 +117,7 @@ const boundaryModules = {
     "#/server/grimstroke.functions.ts",
     "#/server/inbox.functions.ts",
     "#/server/media-store.ts",
+    "#/server/quotes.functions.ts",
     "#/server/sign-in.functions.ts",
     "#/server/with-organization.ts",
     "#/styles.css?url",

@@ -2,7 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CarIcon, CircleAlertIcon, PlusIcon, TagIcon, UsersIcon } from "lucide-react";
 
-import { DataTable } from "#/components/records/data-table.tsx";
+import { DataTable, optionsOf } from "#/components/records/data-table.tsx";
 import type { Column } from "#/components/records/data-table.tsx";
 import { RecordLink, orMissing } from "#/components/records/parts.tsx";
 import {
@@ -42,12 +42,6 @@ const columns: Column<Vehicle>[] = [
     cell: (vehicle) => <CompletenessBadge lacks={vehicleLacks(vehicle)} />,
   },
 ];
-
-/** Each value once, in order, as a filter's options. */
-const optionsOf = (options: { value: string; label: string }[]) =>
-  [...new Map(options.map((option) => [option.value, option])).values()].toSorted((one, other) =>
-    one.label.localeCompare(other.label, "es"),
-  );
 
 export function VehicleList() {
   const { data: vehicles } = useSuspenseQuery(vehiclesQuery());

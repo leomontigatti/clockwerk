@@ -17,6 +17,20 @@ const server = vi.hoisted(() => ({
   viewer: {},
   signIn: {},
   fails: false,
+  quote: {
+    id: "one",
+    number: 1,
+    status: "draft",
+    createdAt: 1,
+    sentAt: null,
+    total: 100,
+    parts: [{ description: "Bujía", partNumber: null }],
+    lines: [{ description: "Bujía", partNumber: null, quantity: 1, unitPrice: 100 }],
+    customer: { id: "one", name: "Ana Ejemplo" },
+    conversation: null,
+    vehicle: null,
+    message: null,
+  },
   customer: {
     id: "one",
     name: "Ana Ejemplo",
@@ -81,6 +95,19 @@ vi.mock("#/server/customers.functions.ts", () => ({
   getVehicle: () =>
     Promise.resolve({ ok: true, vehicle: server.vehicle, customer: server.vehicle.customer }),
   getSimilarCustomers: () => Promise.resolve({ ok: true, customers: [] }),
+}));
+vi.mock("#/server/quotes.functions.ts", () => ({
+  getQuotes: () => Promise.resolve({ ok: true, hasMore: false, quotes: [server.quote] }),
+  getQuote: () =>
+    Promise.resolve({
+      ok: true,
+      quote: { ...server.quote, customerId: "one", validDays: 7, revision: "1", sentText: null },
+      destinations: [
+        { id: "one", name: "Ana Ejemplo", phone: null },
+        { id: "two", name: "Ana de noche", phone: null },
+      ],
+      unready: null,
+    }),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({
   getSignIn: () => Promise.resolve(server.signIn),
@@ -168,6 +195,21 @@ const screens = [
     viewer: signedIn,
     signIn: devSignIn,
     shows: ["Editar", "Ana Ejemplo"],
+  },
+  {
+    screen: "the quotes",
+    path: "/presupuestos",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo presupuesto", "Buscar presupuesto", "Filtrar por Estado"],
+  },
+  {
+    screen: "one draft quote",
+    path: "/presupuestos/one",
+    route: "/presupuestos/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Acciones", "Enviar", "Repuesto 1: descripción", "Eliminar repuesto 1", "Válido por"],
   },
   {
     screen: "the WhatsApp page",

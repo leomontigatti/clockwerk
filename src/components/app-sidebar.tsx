@@ -4,6 +4,7 @@ import { Button as ButtonPart } from "@ui-sdk/react/button";
 import {
   CarIcon,
   ChevronsUpDownIcon,
+  FileTextIcon,
   LogOutIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
@@ -153,6 +154,10 @@ export function AppSidebar({ viewer }: { viewer: Viewer }) {
               <NavLink to="/vehiculos">
                 <CarIcon aria-hidden />
                 <span>Vehículos</span>
+              </NavLink>
+              <NavLink to="/presupuestos">
+                <FileTextIcon aria-hidden />
+                <span>Presupuestos</span>
               </NavLink>
               <NavLink to="/whatsapp">
                 <MessageCircleIcon aria-hidden />

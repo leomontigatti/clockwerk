@@ -141,6 +141,29 @@ describe("a draft quote", () => {
   });
 });
 
+describe("the quotes' list", () => {
+  it("names each quote's parts, and finds it by one, by its name or its number", async () => {
+    const organization = await setUpTestOrganization();
+    const customerId = await addAna(organization);
+    await addQuote(organization, { customerId, lines: [pads, disc] });
+    await addQuote(organization, { customerId, lines: [pads] });
+
+    expect(await organization.quotes(staffCaller, { search: "disco" })).toMatchObject({
+      quotes: [
+        {
+          number: 1,
+          parts: [
+            { description: pads.description, partNumber: null },
+            { description: disc.description, partNumber: "D-1" },
+          ],
+        },
+      ],
+    });
+    expect(await numbers(organization, { search: "d-1" })).toEqual([1]);
+    expect(await numbers(organization, { search: "pastillas ana" })).toEqual([2, 1]);
+  });
+});
+
 describe("a quoted vehicle", () => {
   const refused = { ok: false, reason: "anotherCustomersVehicle" };
 
@@ -267,6 +290,7 @@ describe("sending a quote", () => {
     expect((await read(organization, quoteId)).quote).toMatchObject({
       status: "sent",
       sentAt: Date.parse("2027-01-28T15:00:00Z"),
+      sentText: computer.asked[0]?.text,
     });
   });
 

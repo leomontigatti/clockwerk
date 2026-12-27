@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { LinkIcon, PanelRightIcon, UnlinkIcon, UsersIcon } from "lucide-react";
+import { LinkIcon, PanelRightIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
 import { CustomerForm } from "#/components/records/customer-form.tsx";
-import { VehicleItems } from "#/components/records/customer-page.tsx";
+import { VehicleItems } from "#/components/records/vehicle-items.tsx";
+import { QuoteItems } from "#/components/quotes/quote-table.tsx";
+import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
 import { IconButton, NotSaved, RecordLink } from "#/components/records/parts.tsx";
 import { LinkedItem } from "#/components/records/record-page.tsx";
@@ -16,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
+import { quotesQuery } from "#/lib/quote-queries.ts";
 import { phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 
@@ -66,6 +69,10 @@ function Record({ conversation }: { conversation: Conversation }) {
     enabled: customer !== null,
   });
   const vehicles = data?.vehicles ?? [];
+  const quoting = useDialog();
+  const { data: quoted } = useQuery(
+    quotesQuery(customer ? { customerId: customer.id } : { conversationId: conversation.id }),
+  );
   return (
     <div className="flex flex-col gap-5 overflow-y-auto p-4">
       <RecordPart title="Cliente">
@@ -102,6 +109,13 @@ function Record({ conversation }: { conversation: Conversation }) {
           <VehicleItems vehicles={vehicles} />
         </RecordPart>
       )}
+      <RecordPart title="Presupuestos">
+        {quoted && quoted.quotes.length > 0 && <QuoteItems {...quoted} />}
+        <Button size="sm" variant="outline" className="self-start" onClick={quoting.show}>
+          <PlusIcon aria-hidden /> Nuevo presupuesto
+        </Button>
+      </RecordPart>
+      <QuoteWizard from={{ conversation }} {...quoting.shown} />
       <Dialog {...linking.shown}>
         <DialogContent size="xl">
           <LinkCustomer
