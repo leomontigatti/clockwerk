@@ -7,6 +7,7 @@ import { RecordCombobox } from "#/components/prototype/record-combobox.tsx";
 import { Step, WizardSteps } from "#/components/prototype/wizard-steps.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
 
 // PROTOTYPE: a new quote's first two answers, a step at a time, as mirana books an appointment.
 // An answered step folds into its answer; the parts are then written on the quote's page.
@@ -32,6 +33,17 @@ export function QuoteWizard(props: {
   );
 }
 
+const NoCustomerYet = () => (
+  <Field>
+    <FieldLabel>
+      Vehículo <span className="text-muted-foreground font-normal">(opcional)</span>
+    </FieldLabel>
+    <FieldDescription>
+      Un vehículo siempre es de un cliente: para elegirlo, primero elegí el cliente.
+    </FieldDescription>
+  </Field>
+);
+
 function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   const world = useWorld();
   const navigate = useNavigate();
@@ -44,10 +56,11 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   const customer = world.customers.find(({ id }) => id === customerId);
   const vehicle = world.vehicles.find(({ id }) => id === vehicleId);
 
-  const vehicleOwner = world.customers.find(({ id }) => id === vehicle?.customerId);
-
   const pickCustomer = (id: string | null) => {
     setCustomerId(id);
+    if (id !== vehicle?.customerId) {
+      setVehicleId(null);
+    }
     setProblem(null);
     if (id !== null) {
       setStep(1);
@@ -87,7 +100,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         ) : (
           <VehicleForm
             {...form}
-            start={{ customerId }}
+            start={{ customerId: customerId ?? "" }}
             onSaved={(id) => {
               setCreating(null);
               setVehicleId(id);
@@ -134,19 +147,18 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
           answer={vehicle ? nameOf(vehicle) : ""}
           onEdit={() => setStep(1)}
         >
-          <RecordCombobox
-            kind="vehicle"
-            value={vehicleId}
-            owner={customer}
-            onPick={setVehicleId}
-            onCreate={() => setCreating("vehicle")}
-            optional
-            hint={
-              vehicleOwner && vehicleOwner.id !== customerId
-                ? `Es de ${vehicleOwner.name}, y lo sigue siendo.`
-                : undefined
-            }
-          />
+          {customer ? (
+            <RecordCombobox
+              kind="vehicle"
+              value={vehicleId}
+              owner={customer}
+              onPick={setVehicleId}
+              onCreate={() => setCreating("vehicle")}
+              optional
+            />
+          ) : (
+            <NoCustomerYet />
+          )}
         </Step>
       </WizardSteps>
       <DialogFooter>

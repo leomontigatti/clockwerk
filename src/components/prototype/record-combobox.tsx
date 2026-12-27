@@ -5,10 +5,8 @@ import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
-  ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
-  ComboboxLabel,
   ComboboxList,
 } from "#/components/ui/combobox.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#/components/ui/field.tsx";
@@ -34,35 +32,23 @@ export function RecordCombobox(props: {
   value: string | null;
   onPick: (id: string | null) => void;
   onCreate: () => void;
-  except?: string[];
-  /** Whose vehicles go first, apart from the rest. */
-  owner?: { id: string; name: string } | null;
+  /** Whose vehicles there are to pick from. */
+  owner?: { id: string } | null;
   optional?: boolean;
   hint?: string;
   problem?: string | null;
+  autoFocus?: boolean;
 }) {
   const { kind, owner } = props;
   const { customers, vehicles } = useWorld();
   const records =
     kind === "customer"
-      ? customers.map(({ id, name, phone }) => ({ id, name, note: phone, isFirst: false }))
-      : vehicles.map((one) => ({
-          id: one.id,
-          name: nameOf(one),
-          note: [one.licencePlate, customers.find(({ id }) => id === one.customerId)?.name]
-            .filter(Boolean)
-            .join(" · "),
-          isFirst: owner ? one.customerId === owner.id : false,
-        }));
-  const options = records.filter(({ id }) => !props.except?.includes(id));
-  const first = options.filter(({ isFirst }) => isFirst);
-  const groups =
-    first.length > 0
-      ? [
-          { label: `De ${owner?.name ?? ""}`, options: first },
-          { label: "Otros vehículos", options: options.filter(({ isFirst }) => !isFirst) },
-        ]
-      : [{ label: "", options }];
+      ? customers.map(({ id, name, phone }) => ({ id, name, note: phone }))
+      : vehicles.flatMap((one) =>
+          one.customerId === owner?.id
+            ? { id: one.id, name: nameOf(one), note: one.licencePlate }
+            : [],
+        );
   return (
     <Field invalid={Boolean(props.problem)}>
       <FieldLabel>
@@ -81,25 +67,20 @@ export function RecordCombobox(props: {
         }
       >
         <ComboboxInput
-          autoFocus
+          autoFocus={props.autoFocus ?? true}
           showClear={props.value !== null}
           placeholder={words[kind].search}
         />
         <ComboboxContent>
           <ComboboxEmpty>{words[kind].none}</ComboboxEmpty>
           <ComboboxList>
-            {groups.map((group) => (
-              <ComboboxGroup key={group.label}>
-                {group.label && <ComboboxLabel>{group.label}</ComboboxLabel>}
-                {group.options.map(({ id, name, note }) => (
-                  <ComboboxItem key={id} value={id} label={name} keywords={[note]}>
-                    <span className="flex flex-col">
-                      {name}
-                      {note && <span className="text-muted-foreground text-xs">{note}</span>}
-                    </span>
-                  </ComboboxItem>
-                ))}
-              </ComboboxGroup>
+            {records.map(({ id, name, note }) => (
+              <ComboboxItem key={id} value={id} label={name} keywords={[note]}>
+                <span className="flex flex-col">
+                  {name}
+                  {note && <span className="text-muted-foreground text-xs">{note}</span>}
+                </span>
+              </ComboboxItem>
             ))}
           </ComboboxList>
           <div className="text-muted-foreground flex shrink-0 items-center justify-center gap-1 border-t px-3 py-1 text-sm">

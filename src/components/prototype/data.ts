@@ -27,7 +27,7 @@ export interface Vehicle {
   licencePlate: string;
   engine: string;
   /** Whose it is. */
-  customerId: string | null;
+  customerId: string;
 }
 
 export interface Quote {
@@ -70,7 +70,7 @@ export const noVehicle: Vehicle = {
   vin: "",
   licencePlate: "",
   engine: "",
-  customerId: null,
+  customerId: "",
 };
 
 const line = (
@@ -252,39 +252,15 @@ export function saveVehicle(vehicle: Vehicle) {
 
 export function saveQuote(quote: Quote) {
   change({ quotes: put(world.quotes, quote) });
-  linkQuoted(quote);
 }
 
 export function deleteQuote(id: string) {
   change({ quotes: world.quotes.filter((quote) => quote.id !== id) });
 }
 
-/** A quoted vehicle that is nobody's becomes its customer's. */
-function linkQuoted(quote: Quote) {
-  const customerId = quote.customerId ?? chatOwner(world, quote.chat);
-  const vehicle = world.vehicles.find(({ id }) => id === quote.vehicleId);
-  if (customerId !== null && vehicle?.customerId === null) {
-    linkVehicle(vehicle.id, customerId);
-  }
-}
-
 export function linkChat(name: string, customerId: string | null) {
   const others = world.chats.filter((chat) => chat.name !== name);
   change({ chats: [...others, { name, customerId }] });
-  for (const quote of world.quotes) {
-    if (quote.chat === name && quote.customerId === null) {
-      linkQuoted(quote);
-    }
-  }
-}
-
-/** Whose the vehicle is from now on, in place of whoever's it was. */
-export function linkVehicle(vehicleId: string, customerId: string | null) {
-  change({
-    vehicles: world.vehicles.map((vehicle) =>
-      vehicle.id === vehicleId ? { ...vehicle, customerId } : vehicle,
-    ),
-  });
 }
 
 type From = Partial<Pick<Quote, "customerId" | "chat" | "vehicleId" | "lines" | "validDays">>;

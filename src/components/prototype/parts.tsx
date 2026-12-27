@@ -417,39 +417,43 @@ export function ValidDays({ quote }: { quote: Quote }) {
   );
 }
 
-/** What it is for: one of the customer's vehicles or, with none known, any. */
+/** What it is for: one of the customer's vehicles. */
 export function VehicleChoice({ quote }: { quote: Quote }) {
   const from = useWorld();
   const customer = customerOf(from, quote);
-  const theirs = from.vehicles.filter(
-    (one) => one.id === quote.vehicleId || (customer && one.customerId === customer.id),
-  );
   const items = [
     { value: "", label: "Sin vehículo" },
-    ...(theirs.length > 0 ? theirs : from.vehicles).map((one) => ({
-      value: one.id,
-      label: nameOf(one),
-    })),
+    ...from.vehicles.flatMap((one) =>
+      one.id === quote.vehicleId || one.customerId === customer?.id
+        ? { value: one.id, label: nameOf(one) }
+        : [],
+    ),
   ];
   return (
     <Field>
       <FieldLabel>
         Vehículo <span className="text-muted-foreground font-normal">(opcional)</span>
       </FieldLabel>
-      <Select
-        value={quote.vehicleId ?? ""}
-        onValueChange={(value) => saveQuote({ ...quote, vehicleId: value || null })}
-        items={items}
-      >
-        <SelectTrigger className="w-full" />
-        <SelectContent>
-          {items.map(({ value, label }) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {customer ? (
+        <Select
+          value={quote.vehicleId ?? ""}
+          onValueChange={(value) => saveQuote({ ...quote, vehicleId: value || null })}
+          items={items}
+        >
+          <SelectTrigger className="w-full" />
+          <SelectContent>
+            {items.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <FieldDescription>
+          Para elegirlo, primero vinculá la conversación a un cliente.
+        </FieldDescription>
+      )}
     </Field>
   );
 }

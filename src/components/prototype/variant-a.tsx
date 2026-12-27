@@ -45,7 +45,6 @@ import {
   customerOf,
   deleteQuote,
   linkChat,
-  linkVehicle,
   newQuote,
   saveQuote,
   useWorld,
@@ -65,14 +64,13 @@ import {
   Total,
   ValidDays,
   VehicleChoice,
-  VehicleForm,
   nameOf,
   partsOf,
   statusLabels,
   totalOf,
   useWhom,
 } from "#/components/prototype/parts.tsx";
-import { VehicleWizard } from "#/components/prototype/vehicle-wizard.tsx";
+import { VehicleDialog } from "#/components/prototype/vehicle-wizard.tsx";
 import { QuoteWizard } from "#/components/prototype/quote-wizard.tsx";
 import type { QuoteStart } from "#/components/prototype/quote-wizard.tsx";
 import { RecordCombobox } from "#/components/prototype/record-combobox.tsx";
@@ -121,67 +119,39 @@ import { quoteTotal } from "#/lib/quotes.ts";
 
 // The dialogs
 
-type Kind = "customer" | "vehicle";
-
-const words = {
-  customer: {
-    create: "Nuevo cliente",
-    edit: "Editar cliente",
-    link: "Vincular un cliente",
-  },
-  vehicle: {
-    create: "Nuevo vehículo",
-    edit: "Editar vehículo",
-    link: "Vincular un vehículo",
-  },
-};
-
 interface Shown {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-/** A customer's or a vehicle's form, over the page it was opened from. */
-function RecordDialog(
-  props: Shown & { onSaved?: (id: string) => void } & (
-      | { kind: "customer"; start?: Partial<Customer> }
-      | { kind: "vehicle"; start?: Partial<Vehicle> }
-    ),
-) {
-  const { open, onOpenChange } = props;
-  const close = () => onOpenChange(false);
-  const form = {
-    dialog: true,
-    onCancel: close,
-    onSaved: (id: string) => {
-      close();
-      props.onSaved?.(id);
-    },
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl">
-        <DialogHeader title={words[props.kind][props.start?.id ? "edit" : "create"]} />
-        {props.kind === "customer" ? (
-          <CustomerForm columns start={props.start} {...form} />
-        ) : (
-          <VehicleForm start={props.start} {...form} />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
+/** A customer's form, over the page it was opened from. */
+const CustomerDialog = (
+  props: Shown & { start?: Partial<Customer>; onSaved?: (id: string) => void },
+) => (
+  <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <DialogContent size="xl">
+      <DialogHeader title={props.start?.id ? "Editar cliente" : "Nuevo cliente"} />
+      <CustomerForm
+        columns
+        dialog
+        start={props.start}
+        onCancel={() => props.onOpenChange(false)}
+        onSaved={(id) => {
+          props.onOpenChange(false);
+          props.onSaved?.(id);
+        }}
+      />
+    </DialogContent>
+  </Dialog>
+);
 
 interface Picking {
-  kind: Kind;
-  except?: string[];
-  title?: string;
   /** What a new customer starts with. */
-  start?: Partial<Customer>;
+  start: Partial<Customer>;
   onPick: (id: string) => void;
 }
 
-/** Links a record: finds it, or creates it in the same dialog. */
+/** Links a customer: finds them, or creates them in the same dialog. */
 const PickDialog = ({ open, onOpenChange, ...picking }: Shown & Picking) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent size="xl">
@@ -191,39 +161,34 @@ const PickDialog = ({ open, onOpenChange, ...picking }: Shown & Picking) => (
 );
 
 function Pick(props: Picking & { onClose: () => void }) {
-  const { kind } = props;
   const [picked, setPicked] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const { customers, vehicles } = useWorld();
-  const ownerId = kind === "vehicle" && vehicles.find(({ id }) => id === picked)?.customerId;
-  const owner = customers.find(({ id }) => id === ownerId);
   const pick = (id: string) => {
     props.onClose();
     props.onPick(id);
   };
   if (creating) {
-    const form = { dialog: true, onSaved: pick, onCancel: () => setCreating(false) };
     return (
       <>
-        <DialogHeader title={words[kind].create} />
-        {kind === "customer" ? (
-          <CustomerForm columns start={props.start} {...form} />
-        ) : (
-          <VehicleForm {...form} />
-        )}
+        <DialogHeader title="Nuevo cliente" />
+        <CustomerForm
+          columns
+          dialog
+          start={props.start}
+          onSaved={pick}
+          onCancel={() => setCreating(false)}
+        />
       </>
     );
   }
   return (
     <>
-      <DialogHeader title={props.title ?? words[kind].link} />
+      <DialogHeader title="Vincular un cliente" />
       <RecordCombobox
-        kind={kind}
+        kind="customer"
         value={picked}
-        except={props.except}
         onPick={setPicked}
         onCreate={() => setCreating(true)}
-        hint={owner && `Deja de ser de ${owner.name}.`}
       />
       <DialogFooter>
         <Button variant="outline" onClick={props.onClose}>
@@ -391,8 +356,7 @@ export function CustomersA() {
         }}
         filters={customerFilters}
       />
-      <RecordDialog
-        kind="customer"
+      <CustomerDialog
         {...adding.shown}
         onSaved={(id) => void navigate({ to: "/clientes/$id", params: { id } })}
       />
@@ -419,7 +383,7 @@ const vehicleColumns: Column<VehicleRow>[] = [
     header: "Patente",
     cell: ({ licencePlate }) => orMissing(licencePlate, "Sin patente"),
   },
-  { id: "owner", header: "Cliente", cell: ({ owner }) => orMissing(owner, "Sin cliente") },
+  { id: "owner", header: "Cliente", cell: ({ owner }) => owner },
   {
     id: "status",
     header: "Estado",
@@ -433,6 +397,11 @@ export function VehiclesA() {
   const navigate = useNavigate();
   const adding = useDialog();
   const brands = [...new Set(vehicles.map(({ brand }) => brand))].toSorted();
+  const rows = vehicles.map((one) => ({
+    ...one,
+    owner: customers.find(({ id }) => id === one.customerId)?.name ?? "",
+  }));
+  const owners = [...new Set(rows.map(({ owner }) => owner))].toSorted();
   return (
     <ListPage
       title="Vehículos"
@@ -440,10 +409,7 @@ export function VehiclesA() {
     >
       <DataTable
         icon={CarIcon}
-        rows={vehicles.map((one) => ({
-          ...one,
-          owner: customers.find(({ id }) => id === one.customerId)?.name ?? "",
-        }))}
+        rows={rows}
         columns={vehicleColumns}
         search={{
           label: "Buscar vehículo",
@@ -472,12 +438,12 @@ export function VehiclesA() {
             id: "owner",
             label: "Cliente",
             icon: UsersIcon,
-            options: withOrWithout("cliente"),
-            holds: ({ owner }, value) => (owner !== "") === (value === "si"),
+            options: owners.map((value) => ({ value, label: value })),
+            holds: ({ owner }, value) => owner === value,
           },
         ]}
       />
-      <VehicleWizard
+      <VehicleDialog
         {...adding.shown}
         onSaved={(id) => void navigate({ to: "/vehiculos/$id", params: { id } })}
       />
@@ -808,7 +774,7 @@ function QuoteItems({ quotes }: { quotes: Quote[] }) {
 export function CustomerA({ id }: { id: string }) {
   const from = useWorld();
   const editing = useDialog();
-  const linking = useDialog();
+  const adding = useDialog();
   const customer = from.customers.find((one) => one.id === id);
   if (!customer) {
     return <Missing title="Clientes">No encontramos este cliente.</Missing>;
@@ -883,9 +849,7 @@ export function CustomerA({ id }: { id: string }) {
           </RecordCard>
           <RecordCard
             title="Vehículos"
-            action={
-              <IconButton icon={PlusIcon} label="Vincular un vehículo" onClick={linking.show} />
-            }
+            action={<IconButton icon={PlusIcon} label="Nuevo vehículo" onClick={adding.show} />}
           >
             {vehicles.length === 0 ? (
               <None>No tiene vehículos.</None>
@@ -901,22 +865,13 @@ export function CustomerA({ id }: { id: string }) {
                       </RowLink>
                     }
                     note={one.licencePlate}
-                    unlink={{
-                      label: `Desvincular ${nameOf(one)}`,
-                      onClick: () => linkVehicle(one.id, null),
-                    }}
                   />
                 ))}
               </ItemGroup>
             )}
           </RecordCard>
-          <RecordDialog kind="customer" start={customer} {...editing.shown} />
-          <PickDialog
-            kind="vehicle"
-            except={vehicles.map((one) => one.id)}
-            {...linking.shown}
-            onPick={(vehicleId) => linkVehicle(vehicleId, id)}
-          />
+          <CustomerDialog start={customer} {...editing.shown} />
+          <VehicleDialog start={{ customerId: id }} {...adding.shown} />
         </>
       }
     >
@@ -931,7 +886,6 @@ export function CustomerA({ id }: { id: string }) {
 export function VehicleA({ id }: { id: string }) {
   const { vehicles, customers, quotes } = useWorld();
   const editing = useDialog();
-  const linking = useDialog();
   const vehicle = vehicles.find((one) => one.id === id);
   if (!vehicle) {
     return <Missing title="Vehículos">No encontramos este vehículo.</Missing>;
@@ -943,21 +897,7 @@ export function VehicleA({ id }: { id: string }) {
       parent={{ label: "Vehículos", to: "/vehiculos" }}
       status={vehicleLacks(vehicle) && <CompletenessBadge lacks={vehicleLacks(vehicle)} />}
       alert={<IncompleteAlert what="Vehículo" lacks={vehicleLacks(vehicle)} />}
-      actions={
-        <>
-          <ActionsMenu>
-            <DropdownMenuItem value="link" onClick={linking.show}>
-              <LinkIcon aria-hidden /> {owner ? "Cambiar cliente" : "Vincular un cliente"}
-            </DropdownMenuItem>
-            {owner && (
-              <DropdownMenuItem value="unlink" onClick={() => linkVehicle(id, null)}>
-                <UnlinkIcon aria-hidden /> Desvincular cliente
-              </DropdownMenuItem>
-            )}
-          </ActionsMenu>
-          <NewQuoteButton from={{ vehicleId: id, customerId: vehicle.customerId }} />
-        </>
-      }
+      actions={<NewQuoteButton from={{ vehicleId: id, customerId: vehicle.customerId }} />}
       side={
         <>
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
@@ -966,7 +906,6 @@ export function VehicleA({ id }: { id: string }) {
                 {
                   icon: UsersIcon,
                   label: "Cliente",
-                  missing: "Sin cliente",
                   value: owner ? (
                     <RowLink to="/clientes/$id" params={{ id: owner.id }}>
                       {owner.name}
@@ -999,14 +938,7 @@ export function VehicleA({ id }: { id: string }) {
               ]}
             />
           </RecordCard>
-          <RecordDialog kind="vehicle" start={vehicle} {...editing.shown} />
-          <PickDialog
-            kind="customer"
-            title={owner && "Cambiar cliente"}
-            except={owner && [owner.id]}
-            {...linking.shown}
-            onPick={(customerId) => linkVehicle(id, customerId)}
-          />
+          <VehicleDialog start={vehicle} {...editing.shown} />
         </>
       }
     >
@@ -1274,7 +1206,6 @@ function Summary({ chat }: { chat: string }) {
       </SummaryPart>
       <QuoteWizard from={{ chat }} {...quoting.shown} />
       <PickDialog
-        kind="customer"
         start={{ name: chat, phone: "+54 9 11 0000-0101" }}
         {...linking.shown}
         onPick={(id) => linkChat(chat, id)}
