@@ -17,7 +17,7 @@ export function RecordCombobox(props: {
   placeholder: string;
   /** What it says when there is none to pick: none matches, or they are not here. */
   none: string;
-  /** Undefined until they are read; `note` is searched as a number too. */
+  /** Undefined until they are read; a phone is found in either text, however it is written. */
   records: { id: string; name: string; note: string | null }[] | undefined;
   isError: boolean;
   value: string | null;
@@ -40,7 +40,7 @@ export function RecordCombobox(props: {
         onValueChange={props.onPick}
         itemToLabel={(value) => records?.find(({ id }) => id === value)?.name ?? ""}
         filter={({ label, keywords = [] }, query) =>
-          searcher(query)({ texts: [label], numbers: keywords })
+          searcher(query)({ texts: [label], numbers: [label, ...keywords] })
         }
       >
         <ComboboxInput

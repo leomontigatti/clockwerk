@@ -23,10 +23,11 @@ const server = vi.hoisted(() => ({
   getConversation: vi.fn(),
   conversations: [
     { id: "free", name: "Lu por WhatsApp", customer: null },
+    { id: "unnamed", name: null, phone: "5491100000103", customer: null },
     { id: "taken", name: "Taller por WhatsApp", customer: { id: "taller", name: "Taller Prueba" } },
   ].map((one) => ({
-    ...one,
     phone: null,
+    ...one,
     visibility: "active",
     unread: 0,
     last: { kind: "text", text: "Hola", at: 1, deleted: false, status: null },
@@ -272,6 +273,22 @@ describe("a customer's page", () => {
     await waitFor(() =>
       expect(server.saveConversationCustomer.mock.calls).toEqual([
         [{ data: { conversationId: "free", customerId: "lucia" } }],
+      ]),
+    );
+  });
+});
+
+describe("finding a conversation to link", () => {
+  it("finds a contact with no name by the digits of their phone", async () => {
+    await open("/clientes/lucia");
+    press("Acciones");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Vincular una conversación" }));
+    const field = await screen.findByRole("combobox", { name: "Conversación" });
+    fireEvent.input(field, { target: { value: "1100000103" } });
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "+54 9 11 0000-0103",
       ]),
     );
   });
