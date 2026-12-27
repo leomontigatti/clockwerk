@@ -122,7 +122,13 @@ const fallbacks = [
 ];
 
 /** Paths with no screen of their own. */
-const noScreen = new Set(["/", "/api/auth/$", "/api/en-vivo", "/api/mensajes/$messageId/archivo"]);
+const noScreen = new Set([
+  "/",
+  "/api/auth/$",
+  "/api/en-vivo",
+  "/api/mensajes/$messageId/archivo",
+  "/api/setup",
+]);
 
 describe("every control has a name", () => {
   it.each([...screens, ...fallbacks])("on $screen", async ({ path, shows, ...answers }) => {

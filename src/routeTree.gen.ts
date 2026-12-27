@@ -14,6 +14,7 @@ import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppConversacionesRouteRouteImport } from './routes/_app/conversaciones/route'
 import { Route as ApiEnVivoRouteImport } from './routes/api/en-vivo'
+import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppConversacionesConversationIdRouteImport } from './routes/_app/conversaciones/$conversationId'
 import { Route as AppWhatsappIndexRouteImport } from './routes/_app/whatsapp/index'
@@ -42,6 +43,11 @@ const AppConversacionesRouteRoute = AppConversacionesRouteRouteImport.update({
 const ApiEnVivoRoute = ApiEnVivoRouteImport.update({
   id: '/api/en-vivo',
   path: '/api/en-vivo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSetupRoute = ApiSetupRouteImport.update({
+  id: '/api/setup',
+  path: '/api/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppConversacionesIndexRoute = AppConversacionesIndexRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/ingresar': typeof IngresarRoute
   '/conversaciones': typeof AppConversacionesRouteRouteWithChildren
   '/api/en-vivo': typeof ApiEnVivoRoute
+  '/api/setup': typeof ApiSetupRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/conversaciones/': typeof AppConversacionesIndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
   '/api/en-vivo': typeof ApiEnVivoRoute
+  '/api/setup': typeof ApiSetupRoute
   '/': typeof AppIndexRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/ingresar': typeof IngresarRoute
   '/_app/conversaciones': typeof AppConversacionesRouteRouteWithChildren
   '/api/en-vivo': typeof ApiEnVivoRoute
+  '/api/setup': typeof ApiSetupRoute
   '/_app/': typeof AppIndexRoute
   '/_app/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/ingresar'
     | '/conversaciones'
     | '/api/en-vivo'
+    | '/api/setup'
     | '/conversaciones/$conversationId'
     | '/api/auth/$'
     | '/conversaciones/'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
   to:
     | '/ingresar'
     | '/api/en-vivo'
+    | '/api/setup'
     | '/'
     | '/conversaciones/$conversationId'
     | '/api/auth/$'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/ingresar'
     | '/_app/conversaciones'
     | '/api/en-vivo'
+    | '/api/setup'
     | '/_app/'
     | '/_app/conversaciones/$conversationId'
     | '/api/auth/$'
@@ -146,6 +158,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   IngresarRoute: typeof IngresarRoute
   ApiEnVivoRoute: typeof ApiEnVivoRoute
+  ApiSetupRoute: typeof ApiSetupRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiMensajesMessageIdArchivoRoute: typeof ApiMensajesMessageIdArchivoRoute
 }
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       path: '/api/en-vivo'
       fullPath: '/api/en-vivo'
       preLoaderRoute: typeof ApiEnVivoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/setup': {
+      id: '/api/setup'
+      path: '/api/setup'
+      fullPath: '/api/setup'
+      preLoaderRoute: typeof ApiSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/conversaciones/': {
@@ -259,6 +279,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   IngresarRoute: IngresarRoute,
   ApiEnVivoRoute: ApiEnVivoRoute,
+  ApiSetupRoute: ApiSetupRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiMensajesMessageIdArchivoRoute: ApiMensajesMessageIdArchivoRoute,
 }

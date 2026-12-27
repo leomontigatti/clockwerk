@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { migrationProblems } from "./check-migrations.ts";
-import type { Migrations, Source } from "./check-migrations.ts";
+import type { Migrations } from "./check-migrations.ts";
 
 const entry = (idx: number) => ({
   idx,
@@ -14,7 +14,16 @@ const entry = (idx: number) => ({
 const journalOf = (entries: unknown[], dialect = "sqlite") =>
   JSON.stringify({ version: "7", dialect, entries }, null, 2);
 
-const source: Source = { directory: "migrations", generate: "pnpm generate" };
+// As drizzle writes it: an import and a line in the exported map for each migration.
+const bundleOf = (...indexes: number[]) =>
+  [
+    ...indexes.map((idx) => `import m000${idx} from './000${idx}_organization.sql';`),
+    "export default { journal, migrations: {",
+    ...indexes.map((idx) => `m000${idx},`),
+    "} }",
+  ].join("\n");
+
+const source = { directory: "migrations", generate: "pnpm generate" };
 
 const main: Migrations = {
   sql: {
@@ -89,5 +98,59 @@ describe("frozen migrations", () => {
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain("_journal.json");
     }
+  });
+
+  const added = { "0002_organization.sql": "CREATE TABLE c (id integer);" };
+  const journal = journalOf([entry(0), entry(1), entry(2)]);
+
+  test("reports a new migration without its SQL, its journal entry or its bundle import", () => {
+    const sql = { ...main.sql, ...added };
+    const bundle = bundleOf(0, 1);
+    for (const [current, missing] of [
+      [{ ...main, journal }, "0002_organization.sql"],
+      [{ ...main, sql }, "meta/_journal.json"],
+      [{ sql, journal, bundle }, "migrations.js"],
+    ] as const) {
+      const problems = migrationProblems(source, main, current);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(missing);
+    }
+  });
+
+  test("passes a new migration its bundle imports and exports", () => {
+    const sql = { ...main.sql, ...added };
+    expect(migrationProblems(source, main, { sql, journal, bundle: bundleOf(0, 1, 2) })).toEqual(
+      [],
+    );
+  });
+
+  test("reports a migration the bundle imports and does not export, one on main too", () => {
+    const sql = { ...main.sql, ...added };
+    for (const exported of ["m0002", "m0000"]) {
+      const bundle = bundleOf(0, 1, 2).replace(`${exported},\n`, "");
+      const problems = migrationProblems(source, main, { sql, journal, bundle });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(`000${exported.slice(-1)}_organization`);
+    }
+  });
+
+  test("reports a bundle on main that was deleted", () => {
+    const problems = migrationProblems(source, { ...main, bundle: bundleOf(0, 1) }, main);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("migrations.js");
+  });
+
+  test("reports a directory that holds no migrations, as a misspelled one does", () => {
+    const none: Migrations = { sql: {}, journal: undefined };
+    const problems = migrationProblems(source, none, none);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("scripts/checks.json");
+  });
+
+  test("checks the first migration of a project that has none on main", () => {
+    const none: Migrations = { sql: {}, journal: undefined };
+    const problems = migrationProblems(source, none, { sql: added, journal: undefined });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("meta/_journal.json");
   });
 });

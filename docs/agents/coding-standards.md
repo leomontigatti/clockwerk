@@ -25,10 +25,29 @@ What a screen looks like is checked in a browser, not asserted ([verification.md
 A PR never deletes or weakens a test that is on `main`: `pnpm check:test-edits`. The override is the
 `allow-test-edits` label, which only the owner adds.
 
+### Shared files
+
+The files under `files/` in [stack](https://github.com/leomontigatti/stack), most of `scripts/` and
+its tests among them, are copies, and `pnpm check:stack` fails on one edited here. Change it, or
+delete a low-signal test of it, in stack. A test audit leaves them out.
+
 ## Type assertions
 
 `value as T` is banned: narrow, or parse with Zod where data comes in. The files allowed one are listed
-in `vite.config.ts`, each with its reason. `as const` stays.
+in `scripts/type-assertion-allowlist.json`, each with its count. `as const` stays.
+
+The list only falls: `pnpm check:type-assertions` fails on a count that differs from its entry, and on an
+entry that is new or higher than on `origin/main`. To lower one, remove the assertions and run
+`pnpm check:type-assertions --write` in the same change.
+
+## Size and language
+
+- A source file under `src/` stays below about 5,500 tokens (22 KB), and `AGENTS.md`, `GLOSSARY.md` and
+  each `docs/agents/*.md` below 20,000 bytes: `pnpm check:file-tokens`. Split at a module boundary.
+- Comments, docs, test names and thrown errors are English. Spanish appears there only as data: the
+  copy in double quotes in code, in backticks in markdown. `pnpm check:comment-language`.
+
+What each check leaves out here is in `scripts/checks.json`, with the reason.
 
 ## Errors and logs
 
@@ -38,8 +57,9 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 ## clockwerk rules
 
 - **The organization's object is the boundary.** A server function reaches data only through
-  `withOrganization()`, which takes the organization and the caller from the verified session. Two
-  exceptions have no session: the dev sign-in, which seeds the dev organization, and grimstroke
+  `withOrganization()`, which takes the organization and the caller from the verified session. Three
+  exceptions have no session: the dev sign-in, which seeds the dev organization; the setup of a new
+  organization (`src/server/organization-setup.ts`), behind its own secret; and grimstroke
   (`src/server/grimstroke-route.ts`), whose address names the organization and whose code or token
   the object checks (`src/organization/grimstroke.ts`).
 - **The object authorizes every call** from its own member table: a public method is one

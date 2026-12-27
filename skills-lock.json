@@ -1,0 +1,25 @@
+{
+  "skills": {
+    "fallow": {
+      "computedHash": "71069bf609f108f14f8523503db944830863e26bf172099258b956d84fe788f1",
+      "source": "./node_modules/fallow",
+      "sourceType": "local"
+    },
+    "react-router": {
+      "computedHash": "f4db2ec87b86dd83ea5c8922d5d1b566f5d68627b49e7dec77d2d5d5f822cb24",
+      "source": "./node_modules/@tanstack/react-router",
+      "sourceType": "local"
+    },
+    "react-start": {
+      "computedHash": "757c0b3d44f3ab6d5f7c7e3143d4ed9ad2b478efbb587d2d9225518f530af8d5",
+      "source": "./node_modules/@tanstack/react-start",
+      "sourceType": "local"
+    },
+    "router-query": {
+      "computedHash": "b02168c6d8af487b6e0965401514de4c09ee08e829b5329fb998d3538f374cf6",
+      "source": "./node_modules/@tanstack/react-router",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}

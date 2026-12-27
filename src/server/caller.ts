@@ -26,6 +26,8 @@ export interface WorkerEnv {
    * takes the request's own (`src/server/auth.ts`).
    */
   BETTER_AUTH_URL?: string;
+  /** What `pnpm setup:organization` proves itself with; unset, setup is not served (`organization-setup.ts`). */
+  SETUP_SECRET?: string;
 }
 
 /**

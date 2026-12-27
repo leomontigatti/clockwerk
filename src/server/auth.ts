@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import * as schema from "#/server/auth-schema.ts";
@@ -153,6 +153,29 @@ export async function createCredentialUser(
     database.insert(schema.account).values({ ...credential, ...stamps }),
   ]);
   return { ok: true };
+}
+
+/** The id of the organization's user with this email; undefined when it has none. */
+export async function userIdByEmail(env: WorkerEnv, organizationId: string, email: string) {
+  const found = await drizzle(env.AUTH_DB)
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(
+      and(
+        eq(schema.user.organizationId, organizationId),
+        eq(schema.user.email, email.toLowerCase()),
+      ),
+    )
+    .get();
+  return found?.id;
+}
+
+/** Replaces the password a user signs in with. */
+export async function setPassword(env: WorkerEnv, userId: string, password: string) {
+  await drizzle(env.AUTH_DB)
+    .update(schema.account)
+    .set({ password: await hashPassword(password), updatedAt: new Date() })
+    .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, "credential")));
 }
 
 /** Whether any user belongs to the organization: what says that it exists. */

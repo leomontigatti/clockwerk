@@ -11,6 +11,7 @@ dist
 .tanstack
 .vite-hooks/_
 coverage
+test-results
 tmp/
 
 # subagent worktrees

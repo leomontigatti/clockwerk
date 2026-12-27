@@ -16,7 +16,7 @@ phone numbers and what they wrote.
 ```review-paths
 full tenancy: ^src/server/(caller|with-organization)\.ts$
 full tenancy: ^src/organization/(organization|members|database|schema)\.ts$
-full auth: ^src/server/(auth|auth-schema|sign-in\.functions|grimstroke-route|known-organization)\.ts$
+full auth: ^src/server/(auth|auth-schema|sign-in\.functions|organization-setup|grimstroke-route|known-organization)\.ts$
 full auth: ^src/organization/grimstroke\.ts$
 full auth: ^src/server/media-store\.ts$
 full messages: ^src/organization/(intake|outbox)\.ts$
