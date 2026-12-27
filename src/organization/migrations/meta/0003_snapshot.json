@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d36dac51-3b4c-4114-b1e4-43c776a85e68",
+  "id": "5473ec9d-257c-4399-a1ab-afe51cd055b6",
   "prevId": "5df4181c-bbae-4e23-a8cb-df6c7e1017fb",
   "tables": {
     "contact_alias": {
@@ -1135,7 +1135,7 @@
           "name": "customer_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "brand": {

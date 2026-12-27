@@ -15,7 +15,7 @@ const corsa = { brand: "Chevrolet", model: "Corsa" };
 
 async function addVehicle(
   organization: Organization,
-  input: Parameters<Organization["createVehicle"]>[1] = corsa,
+  input: Parameters<Organization["createVehicle"]>[1],
 ) {
   const created = await organization.createVehicle(staffCaller, input);
   if (!created.ok) {
@@ -110,56 +110,42 @@ describe("customers", () => {
 });
 
 describe("a customer's vehicles", () => {
-  it("is one customer's at a time, and unlinking deletes neither", async () => {
+  it("is one customer's at a time, and an edit can make it another's", async () => {
     const organization = await setUpTestOrganization();
     const customerId = await addCustomer(organization, ana);
+    const otherId = await addCustomer(organization, { ...ana, name: "Beto Ejemplo" });
     const vehicleId = await addVehicle(organization, { ...corsa, customerId });
     expect(await organization.customer(staffCaller, customerId)).toMatchObject({
       vehicles: [{ id: vehicleId }],
     });
 
-    const otherId = await addCustomer(organization, { ...ana, name: "Beto Ejemplo", vehicleId });
+    const change = (to: string) =>
+      organization.updateVehicle(staffCaller, { ...corsa, vehicleId, year: 2008, customerId: to });
+    expect(await change("none")).toEqual({ ok: false, reason: "notFound" });
     expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
-      customer: { id: otherId, name: "Beto Ejemplo" },
+      vehicle: { year: null },
+      customer: { id: customerId, name: ana.name },
     });
-    expect(await organization.customer(staffCaller, customerId)).toMatchObject({ vehicles: [] });
 
-    const link = (to: string | null) =>
-      organization.linkVehicle(staffCaller, { vehicleId, customerId: to });
-    expect(await link(customerId)).toEqual({ ok: true });
-    await organization.updateVehicle(staffCaller, { ...corsa, vehicleId, year: 2008 });
+    expect(await change(otherId)).toEqual({ ok: true });
     expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
       vehicle: { year: 2008 },
-      customer: { id: customerId },
+      customer: { id: otherId, name: "Beto Ejemplo" },
     });
     expect(await organization.customers(staffCaller, {})).toMatchObject({
       customers: [
-        { id: customerId, vehicles: 1 },
-        { id: otherId, vehicles: 0 },
+        { id: customerId, vehicles: 0 },
+        { id: otherId, vehicles: 1 },
       ],
-    });
-
-    expect(await link("none")).toEqual({ ok: false, reason: "notFound" });
-    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
-      customer: { id: customerId },
-    });
-    expect(await link(null)).toEqual({ ok: true });
-    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
-      vehicle: corsa,
-      customer: null,
-    });
-    expect(await organization.customer(staffCaller, customerId)).toMatchObject({
-      customer: ana,
-      vehicles: [],
     });
   });
 
   it("creates nothing when what it is to be linked to is not there", async () => {
     const organization = await setUpTestOrganization();
     const missing = { ok: false, reason: "notFound" };
-    for (const link of [{ vehicleId: "none" }, { conversationId: "none" }]) {
-      expect(await organization.createCustomer(staffCaller, { ...ana, ...link })).toEqual(missing);
-    }
+    expect(
+      await organization.createCustomer(staffCaller, { ...ana, conversationId: "none" }),
+    ).toEqual(missing);
     expect(await organization.createVehicle(staffCaller, { ...corsa, customerId: "none" })).toEqual(
       missing,
     );
@@ -172,7 +158,8 @@ describe("a customer's vehicles", () => {
     const organization = await setUpTestOrganization();
     const customerId = await addCustomer(organization, ana);
     await addVehicle(organization, { ...corsa, year: 2008, licencePlate: "aaa 000", customerId });
-    await addVehicle(organization, { brand: "Ford", model: "Ka" });
+    const otherId = await addCustomer(organization, { name: "Beto Prueba" });
+    await addVehicle(organization, { brand: "Ford", model: "Ka", customerId: otherId });
 
     for (const search of ["AAA000", "AAA-000", "corsa 2008", "ana corsa"]) {
       expect(await organization.vehicles(staffCaller, { search })).toMatchObject({

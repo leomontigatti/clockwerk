@@ -41,8 +41,8 @@ A person or company that buys. Has any number of `vehicle`s and `conversation`s.
 _Avoid_: client, contact (the other side of a `conversation`, who may be nobody's customer yet)
 
 **`vehicle`** — ui: "Vehículo"
-A car or truck parts are bought for. Belongs to one `customer` at most. In a `quote`, one that is
-nobody's becomes its `customer`'s, and any other stays with its own.
+A car or truck parts are bought for. Always one `customer`'s, and a `quote` is only for
+a vehicle of its `customer`.
 _Avoid_: car
 
 ## Quotes

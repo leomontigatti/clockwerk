@@ -6,7 +6,7 @@ import { defaultValidDays, quoteStatuses, quoteTotal, validUntil } from "#/lib/q
 import type { QuoteStatus } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
 
-import { customerExists, linkQuotedVehicles, vehicleExists } from "#/organization/customers.ts";
+import { customerExists } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { listInput, optionalText, requiredText } from "#/organization/input.ts";
 import type { Acting } from "#/organization/members.ts";
@@ -81,7 +81,6 @@ export function updateQuote(database: Database, input: QuoteInput) {
     tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
     tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
     addLines(tx, quoteId, lines);
-    linkQuotedVehicles(tx, eq(quote.id, quoteId));
     return { ok: true } as const;
   });
 }
@@ -99,14 +98,15 @@ export function deleteQuote(database: Database, quoteId: string) {
   });
 }
 
-/** A new draft with the content of a quote, whatever became of that one. */
+/** A new draft with the content of a quote, but for a vehicle that is no longer its customer's. */
 export function duplicateQuote(database: Database, acting: Acting, quoteId: string) {
   return database.transaction((tx) => {
-    const found = tx.select().from(quote).where(eq(quote.id, quoteId)).get();
+    const [found] = quoteRows(tx, { quoteId });
     if (!found) {
       return { ok: false, reason: "notFound" } as const;
     }
-    const { customerId, conversationId, vehicleId, validDays } = found;
+    const { customerId, conversationId, validDays } = found.quote;
+    const vehicleId = isAnothersVehicle(found) ? null : found.quote.vehicleId;
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
     const content = { customerId, conversationId, vehicleId, validDays, lines };
     return { ok: true, ...addDraft(tx, acting, content) } as const;
@@ -124,7 +124,6 @@ function addDraft(writer: Writer, acting: Acting, { lines, ...values }: Content)
     .returning({ quoteId: quote.id, number: quote.number })
     .get();
   addLines(writer, quoteId, lines);
-  linkQuotedVehicles(writer, eq(quote.id, quoteId));
   return { quoteId, number };
 }
 
@@ -150,15 +149,26 @@ function refusalOf(writer: Writer, { customerId, conversationId, vehicleId }: Co
           .from(conversation)
           .where(eq(conversation.id, conversationId))
           .get();
+  const quoted =
+    vehicleId === null
+      ? undefined
+      : writer
+          .select({ customerId: vehicle.customerId })
+          .from(vehicle)
+          .where(eq(vehicle.id, vehicleId))
+          .get();
   if (
     (conversationId !== null && !chat) ||
     (customerId !== null && !customerExists(writer, customerId)) ||
-    (vehicleId !== null && !vehicleExists(writer, vehicleId))
+    (vehicleId !== null && !quoted)
   ) {
     return { ok: false, reason: "notFound" } as const;
   }
-  return customerId !== null && (chat?.customerId ?? customerId) !== customerId
-    ? ({ ok: false, reason: "anotherCustomer" } as const)
+  if (customerId !== null && (chat?.customerId ?? customerId) !== customerId) {
+    return { ok: false, reason: "anotherCustomer" } as const;
+  }
+  return quoted && quoted.customerId !== (customerId ?? chat?.customerId)
+    ? ({ ok: false, reason: "anotherCustomersVehicle" } as const)
     : null;
 }
 
@@ -197,7 +207,7 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
     }
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
     const destinations = destinationsOf(tx, found.quote);
-    const unready = unreadyReason(destinations, lines);
+    const unready = unreadyReason(found, destinations, lines);
     if (unready !== null) {
       return { ok: false, reason: unready } as const;
     }
@@ -276,11 +286,15 @@ function destinationsOf(
 
 /** Why a draft cannot be sent yet; null when it can. The app never starts a chat. */
 function unreadyReason(
+  row: QuoteRow,
   destinations: readonly { id: string }[],
   lines: Content["lines"],
-): "noConversation" | "noLines" | "missingPrice" | null {
+): "noConversation" | "anotherCustomersVehicle" | "noLines" | "missingPrice" | null {
   if (destinations.length === 0) {
     return "noConversation";
+  }
+  if (isAnothersVehicle(row)) {
+    return "anotherCustomersVehicle";
   }
   if (lines.length === 0) {
     return "noLines";
@@ -350,7 +364,7 @@ export function readQuote(database: Database, quoteId: string) {
       lines,
     },
     destinations,
-    unready: found.quote.status === "draft" ? unreadyReason(destinations, lines) : null,
+    unready: found.quote.status === "draft" ? unreadyReason(found, destinations, lines) : null,
   } as const;
 }
 
@@ -392,9 +406,12 @@ function quoteRows(
     .all();
 }
 
+/** Whether its vehicle changed hands, or its conversation did, since it was written. */
+const isAnothersVehicle = ({ vehicle: quoted, customer: whom }: QuoteRow) =>
+  quoted !== null && quoted.customerId !== whom?.id;
+
 /** Changes with whatever its message is written from. */
-const revisionOf = (row: QuoteRow) =>
-  `${row.quote.updatedAt}-${row.vehicle ? vehicleLabel(row.vehicle) : ""}`;
+const revisionOf = (row: QuoteRow) => `${row.quote.updatedAt}-${row.vehicle?.updatedAt ?? 0}`;
 
 function summaryOf(row: QuoteRow, lines: Content["lines"]) {
   const { id, number, status, createdAt, sentAt, validDays } = row.quote;

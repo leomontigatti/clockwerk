@@ -96,8 +96,10 @@ export const vehicle = sqliteTable(
     id: text("id")
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
-    /** Whose it is; null while nobody's. */
-    customerId: text("customer_id").references(() => customer.id),
+    /** Whose it is. */
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customer.id),
     brand: text("brand").notNull(),
     model: text("model").notNull(),
     year: integer("year"),

@@ -1,5 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { ivaConditions } from "#/lib/customers.ts";
@@ -8,10 +7,10 @@ import { searcher } from "#/lib/search-text.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { listInput, optionalText, requiredText } from "#/organization/input.ts";
-import { conversation, customer, quote, vehicle } from "#/organization/schema.ts";
+import { conversation, customer, vehicle } from "#/organization/schema.ts";
 
-// Who buys, and what is theirs: their vehicles and their conversations. Unlinking removes
-// the link and nothing else.
+// Who buys, and what is theirs: their vehicles and their conversations. Unlinking a
+// conversation removes the link and nothing else.
 
 const fields = z.object({
   name: requiredText,
@@ -30,9 +29,8 @@ const fields = z.object({
 });
 
 const newCustomerSchema = fields.extend({
-  /** What the new customer is made from, linked to them at once. */
+  /** The conversation the new customer is made from, theirs at once. */
   conversationId: z.string().nullable().default(null),
-  vehicleId: z.string().nullable().default(null),
 });
 
 export type NewCustomerInput = z.input<typeof newCustomerSchema>;
@@ -42,12 +40,9 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { conversationId, vehicleId, ...values } = parsed.data;
+  const { conversationId, ...values } = parsed.data;
   return database.transaction((tx) => {
-    if (
-      (conversationId !== null && !conversationExists(tx, conversationId)) ||
-      (vehicleId !== null && !vehicleExists(tx, vehicleId))
-    ) {
+    if (conversationId !== null && !conversationExists(tx, conversationId)) {
       return { ok: false, reason: "notFound" } as const;
     }
     const { id } = tx.insert(customer).values(values).returning({ id: customer.id }).get();
@@ -56,10 +51,6 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
         .set({ customerId: id })
         .where(eq(conversation.id, conversationId))
         .run();
-      linkVehiclesQuotedIn(tx, conversationId);
-    }
-    if (vehicleId !== null) {
-      tx.update(vehicle).set({ customerId: id }).where(eq(vehicle.id, vehicleId)).run();
     }
     return { ok: true, customerId: id } as const;
   });
@@ -173,29 +164,6 @@ export function similarCustomers(database: Database, input: SimilarCustomersInpu
   return { ok: true, customers } as const;
 }
 
-const linkVehicleSchema = z.object({
-  vehicleId: z.string(),
-  /** Whose it is, in place of whoever it was; null for nobody's. */
-  customerId: z.string().nullable(),
-});
-
-export type LinkVehicleInput = z.input<typeof linkVehicleSchema>;
-
-export function linkVehicle(database: Database, input: LinkVehicleInput) {
-  const parsed = linkVehicleSchema.safeParse(input);
-  if (!parsed.success) {
-    return { ok: false, reason: "invalidInput" } as const;
-  }
-  const { vehicleId, customerId } = parsed.data;
-  return database.transaction((tx) => {
-    if (!vehicleExists(tx, vehicleId) || (customerId !== null && !customerExists(tx, customerId))) {
-      return { ok: false, reason: "notFound" } as const;
-    }
-    tx.update(vehicle).set({ customerId }).where(eq(vehicle.id, vehicleId)).run();
-    return { ok: true } as const;
-  });
-}
-
 const linkConversationSchema = z.object({
   conversationId: z.string(),
   /** Whose it is, in place of whoever it was; null for nobody's. */
@@ -218,46 +186,13 @@ export function linkConversation(database: Database, input: LinkConversationInpu
       return { ok: false, reason: "notFound" } as const;
     }
     tx.update(conversation).set({ customerId }).where(eq(conversation.id, conversationId)).run();
-    linkVehiclesQuotedIn(tx, conversationId);
     return { ok: true } as const;
   });
-}
-
-/** Makes these quotes' vehicles that are nobody's their customers'. */
-export function linkQuotedVehicles(writer: Writer, which: SQL | undefined) {
-  const customerId = sql<string>`coalesce(${quote.customerId}, ${conversation.customerId})`;
-  const links = writer
-    .selectDistinct({ customerId, vehicleId: sql<string>`${quote.vehicleId}` })
-    .from(quote)
-    .leftJoin(conversation, eq(conversation.id, quote.conversationId))
-    .where(and(which, isNotNull(customerId), isNotNull(quote.vehicleId)))
-    .all();
-  for (const link of links) {
-    writer
-      .update(vehicle)
-      .set({ customerId: link.customerId })
-      .where(and(eq(vehicle.id, link.vehicleId), isNull(vehicle.customerId)))
-      .run();
-  }
-}
-
-/** The same for the quotes that are for whoever the conversation's customer is. */
-export function linkVehiclesQuotedIn(writer: Writer, conversationId: string) {
-  linkQuotedVehicles(
-    writer,
-    and(eq(quote.conversationId, conversationId), isNull(quote.customerId)),
-  );
 }
 
 export function customerExists(writer: Writer, id: string) {
   return (
     writer.select({ id: customer.id }).from(customer).where(eq(customer.id, id)).get() !== undefined
-  );
-}
-
-export function vehicleExists(writer: Writer, id: string) {
-  return (
-    writer.select({ id: vehicle.id }).from(vehicle).where(eq(vehicle.id, id)).get() !== undefined
   );
 }
 

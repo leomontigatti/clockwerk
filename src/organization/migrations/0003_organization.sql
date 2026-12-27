@@ -51,7 +51,7 @@ CREATE TABLE `quote_line` (
 --> statement-breakpoint
 CREATE TABLE `vehicle` (
 	`id` text PRIMARY KEY NOT NULL,
-	`customer_id` text,
+	`customer_id` text NOT NULL,
 	`brand` text NOT NULL,
 	`model` text NOT NULL,
 	`year` integer,

@@ -15,7 +15,6 @@ import type {
 import {
   createCustomer,
   linkConversation,
-  linkVehicle,
   listCustomers,
   readCustomer,
   similarCustomers,
@@ -24,7 +23,6 @@ import {
 import type {
   CustomerInput,
   LinkConversationInput,
-  LinkVehicleInput,
   ListInput,
   NewCustomerInput,
   SimilarCustomersInput,
@@ -275,10 +273,6 @@ export class Organization extends DurableObject {
 
   updateVehicle(caller: Caller, input: VehicleInput) {
     return this.as(caller, "any", () => this.#told(updateVehicle(this.#database, input)));
-  }
-
-  linkVehicle(caller: Caller, input: LinkVehicleInput) {
-    return this.as(caller, "any", () => this.#told(linkVehicle(this.#database, input)));
   }
 
   linkConversation(caller: Caller, input: LinkConversationInput) {

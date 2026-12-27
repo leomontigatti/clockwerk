@@ -3,7 +3,6 @@ import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle
 import { messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import type { MessageStatus, messageKinds } from "#/lib/conversations.ts";
 
-import { linkVehiclesQuotedIn } from "#/organization/customers.ts";
 import type { Writer } from "#/organization/database.ts";
 import {
   contactAlias,
@@ -239,7 +238,6 @@ function mergeConversation(
       .where(and(eq(conversation.id, targetId), isNull(conversation.customerId)))
       .run();
   }
-  linkVehiclesQuotedIn(writer, targetId);
   seeAnswered(writer, targetId);
   // What staff chose for the contact holds under its new id: of two choices, the one that shows less.
   const showLess = visibilityNames.slice(0, visibilityNames.indexOf(old.visibility));

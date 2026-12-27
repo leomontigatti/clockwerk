@@ -15,6 +15,8 @@ import { customer, vehicle } from "#/organization/schema.ts";
 const code = optionalText.transform((text) => text?.replaceAll(/[\s-]/g, "").toUpperCase() || null);
 
 const fields = z.object({
+  /** Whose it is. */
+  customerId: z.string(),
   brand: requiredText,
   model: requiredText,
   year: z.number().int().min(1900).max(2100).nullable().default(null),
@@ -23,21 +25,15 @@ const fields = z.object({
   engine: optionalText,
 });
 
-const newVehicleSchema = fields.extend({
-  /** Whose it is, linked at once. */
-  customerId: z.string().nullable().default(null),
-});
-
-export type NewVehicleInput = z.input<typeof newVehicleSchema>;
+export type NewVehicleInput = z.input<typeof fields>;
 
 export function createVehicle(database: Database, input: NewVehicleInput) {
-  const parsed = newVehicleSchema.safeParse(input);
+  const parsed = fields.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { customerId } = parsed.data;
   return database.transaction((tx) => {
-    if (customerId !== null && !customerExists(tx, customerId)) {
+    if (!customerExists(tx, parsed.data.customerId)) {
       return { ok: false, reason: "notFound" } as const;
     }
     const { id } = tx.insert(vehicle).values(parsed.data).returning({ id: vehicle.id }).get();
@@ -49,20 +45,24 @@ const vehicleSchema = fields.extend({ vehicleId: z.string() });
 
 export type VehicleInput = z.input<typeof vehicleSchema>;
 
-/** Replaces all that is known of a vehicle. */
+/** Replaces all that is known of a vehicle, whose it is included. */
 export function updateVehicle(database: Database, input: VehicleInput) {
   const parsed = vehicleSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
   const { vehicleId, ...values } = parsed.data;
-  const changed = database
-    .update(vehicle)
-    .set(values)
-    .where(eq(vehicle.id, vehicleId))
-    .returning({ id: vehicle.id })
-    .get();
-  return changed ? ({ ok: true } as const) : ({ ok: false, reason: "notFound" } as const);
+  return database.transaction((tx) => {
+    const changed =
+      customerExists(tx, values.customerId) &&
+      tx
+        .update(vehicle)
+        .set(values)
+        .where(eq(vehicle.id, vehicleId))
+        .returning({ id: vehicle.id })
+        .get();
+    return changed ? ({ ok: true } as const) : ({ ok: false, reason: "notFound" } as const);
+  });
 }
 
 /** The vehicles with `search` in what is known of them, their customer's name included, by brand and model. */
@@ -76,7 +76,7 @@ export function listVehicles(database: Database, input: ListInput) {
   const found = database
     .select({ vehicle, customer: { id: customer.id, name: customer.name } })
     .from(vehicle)
-    .leftJoin(customer, eq(customer.id, vehicle.customerId))
+    .innerJoin(customer, eq(customer.id, vehicle.customerId))
     .orderBy(asc(vehicle.brand), asc(vehicle.model), asc(vehicle.year))
     .all()
     .map((row) => ({ ...row.vehicle, customer: row.customer }))
@@ -89,7 +89,7 @@ export function listVehicles(database: Database, input: ListInput) {
           engine,
           vin,
           licencePlate,
-          owner?.name ?? null,
+          owner.name,
         ],
         numbers: [],
       }),
@@ -105,7 +105,7 @@ export function readVehicle(database: Database, vehicleId: string) {
       customer: { id: customer.id, name: customer.name, phone: customer.phone },
     })
     .from(vehicle)
-    .leftJoin(customer, eq(customer.id, vehicle.customerId))
+    .innerJoin(customer, eq(customer.id, vehicle.customerId))
     .where(eq(vehicle.id, vehicleId))
     .get();
   return found ? ({ ok: true, ...found } as const) : ({ ok: false, reason: "notFound" } as const);
