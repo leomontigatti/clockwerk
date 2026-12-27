@@ -8,6 +8,8 @@ import type { Page } from "@playwright/test";
 
 import { devOrganizationName, devPeople } from "../../src/dev/world.ts";
 
+import { visit } from "./visit.test-support.ts";
+
 const fakeGrimstroke = fileURLToPath(new URL("../../scripts/fake-grimstroke.ts", import.meta.url));
 
 /** Every uncaught error and console error of the page, from now on. */
@@ -29,7 +31,7 @@ test("an admin signs in, pairs the office computer and answers a message", async
 }, testInfo) => {
   const errors = watchErrors(page);
 
-  await page.goto("/ingresar");
+  await visit(page, "/ingresar");
   const admin = page.getByRole("option", { name: devPeople.admin.name });
   await expect(async () => {
     await page.getByRole("combobox", { name: "Miembro" }).click();

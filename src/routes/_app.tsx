@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { HydrationMark } from "#/components/hydration-mark.tsx";
 import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { ReplyDraftsContext, useKeptReplyDrafts } from "#/hooks/use-reply-draft.ts";
@@ -53,6 +54,7 @@ function AppShell() {
           </ReplyDraftsContext>
         </SidebarInset>
       </SidebarProvider>
+      <HydrationMark />
     </GrimstrokeContext>
   );
 }

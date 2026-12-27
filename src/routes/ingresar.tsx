@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import * as z from "zod";
 
+import { HydrationMark } from "#/components/hydration-mark.tsx";
 import { DevSignIn, PasswordSignIn } from "#/components/sign-in-forms.tsx";
 import { useReloadOnSessionChange } from "#/hooks/use-session-guard.ts";
 import { returnPath } from "#/lib/return-path.ts";
@@ -42,6 +43,7 @@ function SignIn() {
           <PasswordSignIn returnTo={returnTo} />
         )}
       </div>
+      <HydrationMark />
     </main>
   );
 }
