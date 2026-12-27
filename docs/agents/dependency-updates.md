@@ -81,9 +81,10 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 7. **Validate. Fix what breaks, or hold the package back**: return it to its old version and add it
    to `update.ignoreDeps`, which `pnpm update` skips, under a comment naming what breaks and the
    issue opened for the fix. A package whose fix needs a change to a check is held back too.
-   When a shared package breaks, the release of stack step 1 moved to goes back whole instead, with
-   `pnpm stack:sync --to <the old one>` and `pnpm install`, then `pnpm types:generate`, and each
-   exception step 2 dropped comes back. It waits for § stack's PR like one step 1 left.
+   When a shared package breaks, in step 1's install or later, the release of stack step 1 moved to
+   goes back whole instead: each exception step 2 dropped comes back first, with the version or file
+   it held, then `pnpm stack:sync --to <the old one>`, `pnpm install` and `pnpm types:generate`. The
+   release waits for § stack's PR like one step 1 left.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
    package already on `main`. For each one still open, name the package, its path
