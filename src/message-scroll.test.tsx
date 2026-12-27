@@ -78,7 +78,6 @@ it("still follows new messages after a wheel turn that had nowhere further to go
   await settled();
 
   fireEvent.wheel(viewport(), { deltaY: 200 });
-  await nextFrames();
   rerender(transcript(11));
 
   await waitFor(() => expect(viewport().scrollTop).toBe(800));

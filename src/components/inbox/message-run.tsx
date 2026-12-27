@@ -127,7 +127,7 @@ function VoiceNote({ message, awaited }: FileProps) {
     <Bubble align={message.fromMe ? "end" : "start"} variant="muted">
       <BubbleContent aria-busy={awaited}>
         <AudioPlayer className="w-60 max-w-full">
-          <AudioPlayerElement src={awaited ? undefined : fileUrl(message)} preload="metadata" />
+          {!awaited && <AudioPlayerElement src={fileUrl(message)} preload="metadata" />}
           <AudioPlayerControlBar>
             <AudioPlayerPlayButton variant="outline" disabled={awaited} focusableWhenDisabled />
             <AudioPlayerTimeRange className="**:data-[slot=slider-track]:bg-foreground/20" />

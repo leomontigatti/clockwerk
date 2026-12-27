@@ -49,7 +49,7 @@ it("offers nothing to open or play until the file is here", () => {
 
   expect(play().getAttribute("aria-disabled")).toBe("true");
   expect(screen.queryByRole("link")).toBeNull();
-  expect(sources()).toEqual([null]);
+  expect(sources()).toEqual([]);
 
   rerender(run("stored"));
   expect(play().getAttribute("aria-disabled")).toBeNull();

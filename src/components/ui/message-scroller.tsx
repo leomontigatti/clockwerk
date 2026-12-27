@@ -816,11 +816,14 @@ const createScrollEngine = (context: {
       },
       /** The reader took over: a wheel, a touch or a scrolling key. */
       userScrollIntent() {
+        // Still at the end: `commit` lets go once a scroll leaves it, and none comes when
+        // there is nowhere further to go.
+        if (mode === "following-bottom" && !store.get().autoscrolling && !scrollable().end) {
+          return;
+        }
         if (mode !== "free-scrolling") {
           streamingTurn = null;
           mode = "free-scrolling";
-          // At the end with nowhere further to go, no scroll event comes to follow it again.
-          scheduleCommit();
         }
       },
       visibility: {
