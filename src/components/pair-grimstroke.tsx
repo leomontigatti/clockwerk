@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { ConnectionDot } from "#/components/grimstroke-state.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { timeOf } from "#/lib/dates.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { createPairingCode } from "#/server/grimstroke.functions.ts";
 
@@ -32,12 +33,6 @@ function Copyable({ value, label, large }: { value: string; label: string; large
     </div>
   );
 }
-
-const hour = new Intl.DateTimeFormat("es-AR", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 
 /** The code, once the admin asks for one: each new one ends the one before. */
 function PairingCode() {
@@ -71,7 +66,7 @@ function PairingCode() {
             large
           />
           <p className="text-muted-foreground text-xs">
-            Sirve una sola vez, hasta las {hour.format(current.expiresAt)}.
+            Sirve una sola vez, hasta las {timeOf(current.expiresAt)}.
           </p>
         </div>
       )}

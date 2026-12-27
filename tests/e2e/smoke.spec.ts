@@ -8,6 +8,8 @@ import type { Page } from "@playwright/test";
 
 import { devOrganizationName, devPeople } from "../../src/dev/world.ts";
 
+import { visit, waitForHydration } from "./visit.test-support.ts";
+
 const fakeGrimstroke = fileURLToPath(new URL("../../scripts/fake-grimstroke.ts", import.meta.url));
 
 /** Every uncaught error and console error of the page, from now on. */
@@ -22,29 +24,23 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-// A click before React has taken a loaded page over does nothing, so each loaded page
-// starts with one that is safe to repeat: opening a list or a menu.
 test("an admin signs in, pairs the office computer and answers a message", async ({
   page,
 }, testInfo) => {
   const errors = watchErrors(page);
 
-  await page.goto("/ingresar");
-  const admin = page.getByRole("option", { name: devPeople.admin.name });
-  await expect(async () => {
-    await page.getByRole("combobox", { name: "Miembro" }).click();
-    await expect(admin).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await admin.click();
+  await visit(page, "/ingresar");
+  await page.getByRole("combobox", { name: "Miembro" }).click();
+  await page.getByRole("option", { name: devPeople.admin.name }).click();
   await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).not.toHaveURL(/\/ingresar/);
+  await waitForHydration(page);
 
   const sidebar = page.getByRole("complementary");
   const computer = sidebar.getByRole("link", { name: "Computadora" });
   const signOut = page.getByRole("menuitem", { name: "Cerrar sesión" });
-  await expect(async () => {
-    await sidebar.getByRole("button", { name: devOrganizationName }).click({ timeout: 1000 });
-    await expect(signOut).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await sidebar.getByRole("button", { name: devOrganizationName }).click();
+  await expect(signOut).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(signOut).toBeHidden();
   await sidebar.getByRole("link", { name: "WhatsApp" }).click();

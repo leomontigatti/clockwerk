@@ -12,7 +12,13 @@ A thrown `Error` is in English; what a person reads is a result the screen turns
 
 Test behaviour through public interfaces, and name the bug each test catches. The seam for an
 organization's data is the object's method, on real storage (`*.workers.test.ts`). Mock only at the
-edge of the system: a network, a clock.
+edge of the system: a network, a clock. A module may be mocked only when `boundaryModules` in
+`vite.config.ts` lists it (`tests/mock-only-boundaries`): add one there only when it owns such an edge.
+
+A test that waits for something the code does awaits a promise resolved on the event, never a timer
+polled in a loop (`tests/no-sleep-poll`). A browser spec loads a page with `visit`
+(`tests/e2e/visit.test-support.ts`), never `page.goto` (`tests/no-bare-goto`): a click before React
+hydrates is lost.
 
 What a screen looks like is checked in a browser, not asserted ([verification.md](verification.md)).
 
@@ -87,6 +93,9 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
   icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
 - **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
   `node_modules/@ui-sdk/react/docs/components/` before using it, and import it from its own entry.
+- **What lint holds for every screen** is the `ui` rules in `scripts/oxlint-ui-rules.mjs`, a copy from
+  stack: a date a person reads is written by `src/lib/dates.ts`; no em dash in copy; no key handler of our
+  own; a form takes `method="post"` and `noValidate`; a dialog stays mounted and opens with `open`.
 - The look is mirana's: its tokens are in `src/styles.css`.
 
 ## React

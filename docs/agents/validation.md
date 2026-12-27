@@ -31,7 +31,7 @@ pnpm test:e2e               # after a change to sign-in, the app shell or `/what
 - `*.workers.test.ts` runs in workerd, each file on SQLite storage of its own.
 - Every other test runs in Node; one that renders a screen opens with `// @vitest-environment jsdom`
   and imports `src/test-support/jsdom.ts` first. `tests/lint/` tests the repository's own lint rules
-  (`scripts/oxlint-object-plugin.mjs`) through `vp lint`.
+  (`scripts/oxlint-*-plugin.mjs`) through `vp lint`.
 - `pnpm test:e2e` (`tests/e2e/`, `playwright.config.ts`) is the one test in a browser: it signs in
   and pairs the fake grimstroke, on a dev server and local data of its own, in the
   headless Chromium this version of Playwright pins, which it installs when missing. Any uncaught or console error fails it. It stays one path: a screen's states and copy have

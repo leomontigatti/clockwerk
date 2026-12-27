@@ -6,7 +6,18 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
-import { sharedRules } from "./scripts/lint-rules.ts";
+import {
+  copiedUiFiles,
+  copiedUiRules,
+  ruleSourceFiles,
+  ruleSourceRules,
+  sharedRules,
+  testFiles,
+  testRules,
+  uiRules,
+  untypedFiles,
+  untypedRules,
+} from "./scripts/lint-rules.ts";
 import typeAssertionAllowlist from "./scripts/type-assertion-allowlist.json" with { type: "json" };
 import { devPort } from "./scripts/worktree-port.ts";
 
@@ -93,6 +104,23 @@ function workersRuntime() {
   ];
 }
 
+// The modules that own a system boundary, the only ones a test mocks. A screen's test has
+// no server: its server functions are the network, with the modules they pull in from the
+// Worker's runtime, and the page's load, its styles and the recorder are the browser's.
+const boundaryModules = {
+  modules: [
+    "#/lib/session-change.ts",
+    "#/lib/voice-note.ts",
+    "#/server/account.functions.ts",
+    "#/server/grimstroke.functions.ts",
+    "#/server/inbox.functions.ts",
+    "#/server/media-store.ts",
+    "#/server/sign-in.functions.ts",
+    "#/server/with-organization.ts",
+    "#/styles.css?url",
+  ],
+};
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   envDir: e2eState === undefined ? undefined : false,
@@ -118,33 +146,19 @@ export default defineConfig({
     ignorePatterns: ["dist/**", ".cloudflare/**", ".tanstack/**", ...vendoredSkills, ...generated],
     plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise", "jsx-a11y", "vitest"],
     categories: { correctness: "off" },
-    jsPlugins: ["./scripts/oxlint-object-plugin.mjs", "@nkzw/oxlint-config/quality/index.js"],
+    jsPlugins: [
+      "./scripts/oxlint-object-plugin.mjs",
+      "./scripts/oxlint-tests-plugin.mjs",
+      "./scripts/oxlint-ui-rules.mjs",
+      "@nkzw/oxlint-config/quality/index.js",
+    ],
     options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: "error" },
     rules: {
       ...sharedRules,
+      ...uiRules,
       "no-restricted-imports": [
         "error",
         { paths: [effectImports], patterns: [objectStorageImports] },
-      ],
-      "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
-      "typescript/no-floating-promises": ["error", { checkThenables: true }],
-      "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
-      // TanStack Router's redirect and not-found are thrown, as its loaders expect.
-      "typescript/only-throw-error": [
-        "error",
-        {
-          allow: [
-            {
-              from: "package",
-              package: "@tanstack/router-core",
-              name: ["Redirect", "NotFoundError"],
-            },
-          ],
-        },
-      ],
-      "typescript/switch-exhaustiveness-check": [
-        "error",
-        { allowDefaultCaseForExhaustiveSwitch: true, considerDefaultExhaustiveForUnions: false },
       ],
       // The assistant sees only UI SDK's parts, and so does the test that every control
       // has a name (src/control-names.test.tsx).
@@ -157,7 +171,6 @@ export default defineConfig({
           })),
         },
       ],
-      "typescript/return-await": ["error", "error-handling-correctness-only"],
       "no-restricted-globals": ["error", { name: "fetch", message: fetchBan }],
       "no-restricted-properties": ["error", ...fetchProperties],
     },
@@ -191,16 +204,18 @@ export default defineConfig({
         ],
         rules: { "typescript/consistent-type-assertions": "off" },
       },
+      { files: untypedFiles, rules: untypedRules },
+      { files: copiedUiFiles, rules: copiedUiRules },
+      { files: ruleSourceFiles, rules: ruleSourceRules },
       {
-        // JavaScript declares no types, so the type-aware checks read each value as `any`.
-        files: ["**/*.{js,jsx,mjs,cjs}"],
-        rules: {
-          "typescript/no-unsafe-argument": "off",
-          "typescript/no-unsafe-assignment": "off",
-          "typescript/no-unsafe-call": "off",
-          "typescript/no-unsafe-member-access": "off",
-          "typescript/no-unsafe-return": "off",
-        },
+        // The one place a date is written for a person.
+        files: ["src/lib/dates.ts"],
+        rules: { "ui/no-raw-date-format": "off" },
+      },
+      {
+        // The browser submits the sign-in form, so its fields hold their own values.
+        files: ["src/components/sign-in-forms.tsx"],
+        rules: { "ui/no-uncontrolled-input": "off" },
       },
       {
         // The one place the app logs, and the command-line programs, whose output is
@@ -265,16 +280,18 @@ export default defineConfig({
         },
       },
       {
-        files: ["**/*.test.{ts,tsx}", "**/*.test-support.ts"],
-        rules: {
-          "object/authorized-methods": "off",
-          "vitest/require-awaited-expect-poll": "error",
-          // Matchers such as `expect.any` are typed `any`.
-          "typescript/no-unsafe-argument": "off",
-          "typescript/no-unsafe-assignment": "off",
-          "typescript/no-unsafe-member-access": "off",
-          "typescript/no-non-null-assertion": "off",
-        },
+        files: testFiles,
+        rules: { ...testRules, "tests/mock-only-boundaries": ["error", boundaryModules] },
+      },
+      {
+        // The browser suite loads a page only once it has hydrated.
+        files: ["tests/e2e/**"],
+        rules: { "tests/no-bare-goto": "error" },
+      },
+      {
+        // The tests' shared support files: the mock rule, and the type rules of source code kept.
+        files: ["src/test-support/**"],
+        rules: { "tests/mock-only-boundaries": ["error", boundaryModules] },
       },
     ],
   },
