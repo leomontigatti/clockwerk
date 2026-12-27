@@ -98,14 +98,18 @@ export function deleteQuote(database: Database, quoteId: string) {
   });
 }
 
-/** A new draft with the content of a quote, but for a vehicle that is no longer its customer's. */
+/** A new draft with the content of a quote, whatever became of that one. */
 export function duplicateQuote(database: Database, acting: Acting, quoteId: string) {
   return database.transaction((tx) => {
     const [found] = quoteRows(tx, { quoteId });
     if (!found) {
       return { ok: false, reason: "notFound" } as const;
     }
-    const { customerId, conversationId, validDays } = found.quote;
+    const { customerId, validDays } = found.quote;
+    // Without what became somebody else's since: a draft with it could not even be saved.
+    const chatOwner = found.conversation?.customerId ?? customerId;
+    const conversationId =
+      customerId !== null && chatOwner !== customerId ? null : found.quote.conversationId;
     const vehicleId = isAnothersVehicle(found) ? null : found.quote.vehicleId;
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
     const content = { customerId, conversationId, vehicleId, validDays, lines };

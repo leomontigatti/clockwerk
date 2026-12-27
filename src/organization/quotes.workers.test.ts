@@ -310,6 +310,23 @@ describe("sending a quote", () => {
     expect(await read(organization, quoteId)).toEqual(before);
   });
 
+  it("is copied without a conversation that became another customer's", async () => {
+    const { organization, ...at } = await setUpPairedOrganization();
+    const conversationId = await bringChat({ organization, ...at }, "Ana WhatsApp");
+    const customerId = await addAna(organization, conversationId);
+    const quoteId = await addQuote(organization, { customerId, lines: [pads] });
+    await send(organization, quoteId, conversationId);
+    await addAna(organization, conversationId);
+
+    const copy = await organization.duplicateQuote(staffCaller, quoteId);
+    const copyId = copy.ok ? copy.quoteId : "";
+    expect((await read(organization, copyId)).quote).toMatchObject({
+      customer: { id: customerId },
+      conversation: null,
+      lines: [pads],
+    });
+  });
+
   it("says why it cannot go: no conversation, nothing in it, or a price missing", async () => {
     const at = await setUpPairedOrganization();
     const { organization } = at;
