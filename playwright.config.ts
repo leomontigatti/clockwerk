@@ -15,7 +15,7 @@ const url = `http://localhost:${port}`;
 const state = ".cloudflare/e2e-state";
 
 /** `env` with every name the `e2e` build reads unset, before the server sets its own. */
-const cleared = ["env", ...localSecretNames.map((name) => `-u ${name}`)].join(" ");
+const withoutLocalSecrets = ["env", ...localSecretNames.map((name) => `-u ${name}`)].join(" ");
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -38,7 +38,7 @@ export default defineConfig({
     // Each run starts from a fresh seed. `CLOCKWERK_E2E_STATE` also keeps the server off any
     // `.env` (vite.config.ts), so no auth secret can switch the suite off the dev sign-in.
     command: [
-      `rm -rf ${state} && ${cleared}`,
+      `rm -rf ${state} && ${withoutLocalSecrets}`,
       `CLOCKWERK_E2E_STATE=${state}`,
       "DEV_SIGN_IN=true",
       `pnpm exec vp preview --port ${port} --strictPort`,

@@ -182,7 +182,7 @@ describe("the sign-in mode", () => {
     AUTH_DB: bindings.AUTH_DB,
   };
 
-  it("is the dev sign-in with no Better Auth secret on the dev server, or with DEV_SIGN_IN", () => {
+  it('is the dev sign-in with no Better Auth secret on the dev server, or with DEV_SIGN_IN "true"', () => {
     expect(authMode(base, true)).toBe("dev");
     expect(authMode({ ...base, DEV_SIGN_IN: "true" }, false)).toBe("dev");
   });

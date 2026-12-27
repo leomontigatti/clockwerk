@@ -70,8 +70,8 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
 
 There is no sign-up. An organization and its first admin come from `POST /api/setup`
 (`src/server/organization-setup.ts`), which answers 404 unless the Worker has a `SETUP_SECRET`. The
-dev members' accounts and password (`src/dev/`) never exist on a deployed Worker: only the dev server
-creates them. The dev sign-in runs only there and in the browser suite's build, with `DEV_SIGN_IN`,
+dev members' accounts and password (`src/dev/`) never exist on a deployed Worker: only the dev sign-in
+creates them. It runs on the dev server and in the browser suite's build, with `DEV_SIGN_IN`,
 which is **never set on a deployed Worker**: it would let anyone sign in as any dev member.
 
 The admin's password goes in a file of its own, 12 to 128 characters. An agent asks the owner for it
