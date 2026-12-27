@@ -71,12 +71,19 @@ export const IconButton = (props: {
   label: string;
   /** When the label, for a screen reader, says more than the eye needs. */
   tooltip?: string;
+  /** Red, and smaller, for what takes something away. */
+  destructive?: boolean;
   onClick: () => void;
 }) => (
   <Tooltip>
     <TooltipTrigger
       render={
-        <Button variant="ghost" size="icon-sm" aria-label={props.label} onClick={props.onClick} />
+        <Button
+          variant={props.destructive ? "destructive" : "ghost"}
+          size={props.destructive ? "icon-xs" : "icon-sm"}
+          aria-label={props.label}
+          onClick={props.onClick}
+        />
       }
     >
       <props.icon aria-hidden />
@@ -348,13 +355,14 @@ export function LineEditor({ quote }: { quote: Quote }) {
             </span>
             <IconButton
               icon={Trash2Icon}
+              destructive
               label={`Quitar ${name.toLowerCase()}`}
               onClick={() => remove(index)}
             />
           </div>
         );
       })}
-      <Button variant="outline" size="sm" className="self-start" onClick={add}>
+      <Button variant="ghost" size="sm" className="self-start" onClick={add}>
         <PlusIcon aria-hidden /> Agregar repuesto
       </Button>
     </div>

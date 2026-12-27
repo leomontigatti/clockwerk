@@ -254,6 +254,10 @@ export function saveQuote(quote: Quote) {
   linkQuoted(quote);
 }
 
+export function deleteQuote(id: string) {
+  change({ quotes: world.quotes.filter((quote) => quote.id !== id) });
+}
+
 /** A quoted vehicle is its customer's. */
 function linkQuoted(quote: Quote) {
   const customerId = quote.customerId ?? chatOwner(world, quote.chat);

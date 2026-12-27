@@ -26,6 +26,7 @@ import {
   ReceiptTextIcon,
   SendIcon,
   TagIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   UndoIcon,
   UnlinkIcon,
@@ -42,6 +43,7 @@ import {
   chatOwner,
   customerLacks,
   customerOf,
+  deleteQuote,
   linkChat,
   linkVehicle,
   newQuote,
@@ -509,6 +511,7 @@ const quoteColumns: Column<QuoteRow>[] = [
   {
     id: "parts",
     header: "Repuestos",
+    className: "max-sm:hidden",
     cell: (quote) => (
       <span className="text-muted-foreground block max-w-80 truncate">{partsOf(quote)}</span>
     ),
@@ -519,7 +522,13 @@ const quoteColumns: Column<QuoteRow>[] = [
     sortBy: ({ lines }) => quoteTotal(lines) ?? -1,
     cell: totalOf,
   },
-  { id: "day", header: "Fecha", sortBy: ({ number }) => number, cell: ({ day }) => day },
+  {
+    id: "day",
+    header: "Fecha",
+    className: "max-sm:hidden",
+    sortBy: ({ number }) => number,
+    cell: ({ day }) => day,
+  },
   {
     id: "status",
     header: "Estado",
@@ -1042,7 +1051,14 @@ function QuotePage({ quote }: { quote: Quote }) {
       parent={{ label: "Presupuestos", to: "/presupuestos" }}
       status={<StatusBadge status={quote.status} />}
       actions={
-        isDraft ? <SendButton quote={quote} disabled={why !== null} /> : <Answer quote={quote} />
+        isDraft ? (
+          <>
+            <DeleteButton quote={quote} />
+            <SendButton quote={quote} disabled={why !== null} />
+          </>
+        ) : (
+          <Answer quote={quote} />
+        )
       }
       mainFirst
       alert={
@@ -1116,6 +1132,36 @@ function QuotePage({ quote }: { quote: Quote }) {
         </div>
       </RecordCard>
     </RecordPage>
+  );
+}
+
+/** Only a draft goes: a quote sent stays as what the customer was told. */
+function DeleteButton({ quote }: { quote: Quote }) {
+  const navigate = useNavigate();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={<Button variant="outline" aria-label="Eliminar" />}>
+        <Trash2Icon aria-hidden /> <span className="max-sm:hidden">Eliminar</span>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader
+          title={`¿Eliminar el presupuesto N° ${quote.number}?`}
+          description="Es un borrador: nadie lo recibió. No se puede recuperar."
+        />
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              deleteQuote(quote.id);
+              void navigate({ to: "/presupuestos" });
+            }}
+          >
+            Eliminar
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
