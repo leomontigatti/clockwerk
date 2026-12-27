@@ -6,29 +6,22 @@ import type { ReactNode } from "react";
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
 import { CustomerForm } from "#/components/records/customer-form.tsx";
 import { VehicleItems } from "#/components/records/customer-page.tsx";
+import { LinkForm } from "#/components/records/link-dialog.tsx";
 import { IconButton, NotSaved, RecordLink } from "#/components/records/parts.tsx";
 import { LinkedItem } from "#/components/records/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
-import { useSaving } from "#/hooks/use-saving.ts";
+import { useLinking } from "#/hooks/use-linking.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
-import { saveConversationCustomer } from "#/server/customers.functions.ts";
 
 // Beside a conversation: whose it is, in short, and the way to each page.
 
 type Conversation = Pick<ConversationSummary, "id" | "name" | "phone" | "customer">;
-
-const useLinking = () =>
-  useSaving(
-    "could not link a conversation",
-    (input: { conversationId: string; customerId: string | null }) =>
-      saveConversationCustomer({ data: input }),
-  );
 
 /** The column at the end of a wide screen. */
 export const ConversationRecord = ({ conversation }: { conversation: Conversation }) => (
@@ -133,7 +126,6 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
   const { conversation, onClose } = props;
   const [picked, setPicked] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const linking = useLinking();
   if (creating) {
     return (
       <>
@@ -151,34 +143,18 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
     );
   }
   return (
-    <form
-      method="post"
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        linking.mutate(
-          { conversationId: conversation.id, customerId: picked },
-          { onSuccess: onClose },
-        );
-      }}
+    <LinkForm
+      title="Vincular un cliente"
+      conversationId={conversation.id}
+      customerId={picked}
+      onClose={onClose}
     >
-      <DialogHeader title="Vincular un cliente" />
-      {linking.isError && <NotSaved />}
       <CustomerCombobox
         autoFocus
         value={picked}
         onPick={setPicked}
         onCreate={() => setCreating(true)}
       />
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={picked === null || linking.isPending}>
-          Vincular
-        </Button>
-      </DialogFooter>
-    </form>
+    </LinkForm>
   );
 }

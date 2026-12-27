@@ -56,7 +56,8 @@ still run.
   one with the same phone, and see the warning; create a vehicle from `/vehiculos` for a customer
   created on the way; search and filter both lists; edit a vehicle to make it another customer's. In
   a conversation, link a customer and unlink them, beside it when wide and under `Ver la ficha` when
-  not, and go to the conversation from the customer's `Acciones`.
+  not, and go to the conversation, or link one that is nobody's, from the customer's
+  `Acciones`.
 - **The office computer** (`src/routes/_app/whatsapp/`, `src/components/pair-grimstroke.tsx`,
   `src/hooks/use-grimstroke.ts`): as an admin, create a code on `/whatsapp`, pair the fake
   grimstroke with it, and see the page and the sidebar turn to connected without a reload; stop the

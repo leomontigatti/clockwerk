@@ -4,6 +4,7 @@ import {
   BuildingIcon,
   CarIcon,
   IdCardIcon,
+  LinkIcon,
   MailIcon,
   MapPinIcon,
   MessagesSquareIcon,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { CustomerDialog } from "#/components/records/customer-form.tsx";
+import { LinkConversationDialog } from "#/components/records/link-dialog.tsx";
 import { IconButton, RecordLink } from "#/components/records/parts.tsx";
 import {
   ActionsMenu,
@@ -37,6 +39,7 @@ export function CustomerPage({ customerId }: { customerId: string }) {
   const { data } = useSuspenseQuery(customerQuery(customerId));
   const editing = useDialog();
   const adding = useDialog();
+  const linking = useDialog();
   if (!data) {
     return <MissingRecord title="Clientes">No encontramos este cliente.</MissingRecord>;
   }
@@ -48,27 +51,28 @@ export function CustomerPage({ customerId }: { customerId: string }) {
       what="Cliente"
       lacks={customerLacks(customer)}
       actions={
-        conversations.length > 0 && (
-          <ActionsMenu>
-            {conversations.map((conversation) => (
-              <DropdownMenuItem
-                key={conversation.id}
-                value={conversation.id}
-                render={
-                  <Link
-                    to="/conversaciones/$conversationId"
-                    params={{ conversationId: conversation.id }}
-                  />
-                }
-              >
-                <MessagesSquareIcon aria-hidden />
-                {conversations.length === 1
-                  ? "Ver conversación"
-                  : `Ver conversación con ${contactLabel(conversation)}`}
-              </DropdownMenuItem>
-            ))}
-          </ActionsMenu>
-        )
+        <ActionsMenu>
+          {conversations.map((conversation) => (
+            <DropdownMenuItem
+              key={conversation.id}
+              value={conversation.id}
+              render={
+                <Link
+                  to="/conversaciones/$conversationId"
+                  params={{ conversationId: conversation.id }}
+                />
+              }
+            >
+              <MessagesSquareIcon aria-hidden />
+              {conversations.length === 1
+                ? "Ver conversación"
+                : `Ver conversación con ${contactLabel(conversation)}`}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem value="link" onClick={linking.show}>
+            <LinkIcon aria-hidden /> Vincular una conversación
+          </DropdownMenuItem>
+        </ActionsMenu>
       }
     >
       <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
@@ -121,6 +125,7 @@ export function CustomerPage({ customerId }: { customerId: string }) {
       </RecordCard>
       <CustomerDialog start={customer} {...editing.shown} />
       <VehicleDialog start={{ customerId }} {...adding.shown} />
+      <LinkConversationDialog customerId={customerId} {...linking.shown} />
     </RecordPage>
   );
 }

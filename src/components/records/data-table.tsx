@@ -86,16 +86,22 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
   const { columns, search, filters } = props;
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, string | null>>({});
+  const [page, setPage] = useState(0);
   const holds = searcher(query);
+  /** What a filter is set to, while a record still has it. */
+  const valueOf = ({ id, options }: Filter<Row>) =>
+    options.find(({ value }) => value === picked[id])?.value ?? null;
   const classOf = (id: string) => columns.find((column) => column.id === id)?.className;
   const rows = props.rows.filter(
     (row) =>
       holds(search.of(row)) &&
-      filters.every(({ id, holds: passes }) => {
-        const value = picked[id] ?? null;
-        return value === null || passes(row, value);
+      filters.every((filter) => {
+        const value = valueOf(filter);
+        return value === null || filter.holds(row, value);
       }),
   );
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  const pageIndex = Math.min(page, lastPage);
   const table = useTable({
     features,
     data: rows,
@@ -112,7 +118,9 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
       [columns],
     ),
     getRowId: (row) => row.id,
-    initialState: { pagination: { pageIndex: 0, pageSize } },
+    // The page is kept here: the table's own goes back to the first whenever the rows are read again.
+    autoResetPageIndex: false,
+    state: { pagination: { pageIndex, pageSize } },
   });
   const shown = table.getRowModel().rows;
   if (props.rows.length === 0) {
@@ -126,15 +134,21 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
             label={search.label}
             placeholder={search.placeholder}
             value={query}
-            onChange={setQuery}
+            onChange={(value) => {
+              setQuery(value);
+              setPage(0);
+            }}
           />
         </div>
         {filters.map((filter) => (
           <FilterButton
             key={filter.id}
             filter={filter}
-            value={picked[filter.id] ?? null}
-            onPick={(value) => setPicked({ ...picked, [filter.id]: value })}
+            value={valueOf(filter)}
+            onPick={(value) => {
+              setPicked({ ...picked, [filter.id]: value });
+              setPage(0);
+            }}
           />
         ))}
       </div>
@@ -163,7 +177,10 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
                             variant="ghost"
                             size="sm"
                             className="-ms-2.5"
-                            onClick={header.column.getToggleSortingHandler()}
+                            onClick={() => {
+                              header.column.toggleSorting();
+                              setPage(0);
+                            }}
                           >
                             <table.FlexRender header={header} />
                             <SortIcon sorted={sorted} />
@@ -195,19 +212,19 @@ export function DataTable<Row extends RowData & { id: string }>(props: {
         <span className="text-muted-foreground text-sm">
           {rows.length} de {props.rows.length} {props.rows.length === 1 ? "registro" : "registros"}
         </span>
-        {table.getPageCount() > 1 && (
+        {lastPage > 0 && (
           <div className="flex gap-2">
             <Button
               variant="outline"
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.previousPage()}
+              disabled={pageIndex === 0}
+              onClick={() => setPage(pageIndex - 1)}
             >
               Anterior
             </Button>
             <Button
               variant="outline"
-              disabled={!table.getCanNextPage()}
-              onClick={() => table.nextPage()}
+              disabled={pageIndex === lastPage}
+              onClick={() => setPage(pageIndex + 1)}
             >
               Siguiente
             </Button>
@@ -261,7 +278,10 @@ function FilterButton<Row>(props: {
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 p-0" aria-label={label}>
-        <Command label={`Buscar ${label.toLocaleLowerCase("es")}`} filter="contains">
+        <Command
+          label={`Buscar ${label.toLocaleLowerCase("es")}`}
+          filter={(_value, search, texts = []) => searcher(search)({ texts, numbers: [] })}
+        >
           <CommandInput placeholder={label} />
           <CommandList>
             <CommandEmpty>Sin resultados.</CommandEmpty>
@@ -269,7 +289,8 @@ function FilterButton<Row>(props: {
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.label}
+                  value={option.value}
+                  keywords={[option.label]}
                   data-checked={option.value === props.value}
                   onSelect={() => pick(option.value)}
                 >

@@ -21,6 +21,16 @@ const server = vi.hoisted(() => ({
   saveNewVehicle: vi.fn(),
   saveVehicle: vi.fn(),
   getConversation: vi.fn(),
+  conversations: [
+    { id: "free", name: "Lu por WhatsApp", customer: null },
+    { id: "taken", name: "Taller por WhatsApp", customer: { id: "taller", name: "Taller Prueba" } },
+  ].map((one) => ({
+    ...one,
+    phone: null,
+    visibility: "active",
+    unread: 0,
+    last: { kind: "text", text: "Hola", at: 1, deleted: false, status: null },
+  })),
 }));
 vi.mock("#/server/customers.functions.ts", () => server);
 vi.mock("#/server/inbox.functions.ts", () => ({
@@ -29,7 +39,7 @@ vi.mock("#/server/inbox.functions.ts", () => ({
       ok: true,
       counts: { unread: 0, hidden: 0 },
       hasMore: false,
-      conversations: [],
+      conversations: server.conversations,
     }),
   getConversation: server.getConversation,
 }));
@@ -114,7 +124,9 @@ const ka: Vehicle = {
 beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   for (const call of Object.values(server)) {
-    call.mockReset();
+    if (vi.isMockFunction(call)) {
+      call.mockReset();
+    }
   }
   server.getCustomers.mockResolvedValue({ ok: true, hasMore: false, customers: [lucia, taller] });
   server.getVehicles.mockResolvedValue({ ok: true, hasMore: false, vehicles: [ka] });
@@ -185,6 +197,83 @@ describe("the customers' list", () => {
     await act(async () => FakeSocket.last.dispatchEvent(new Event("message")));
 
     await waitFor(() => expect(names()).toEqual(["Taller Prueba"]));
+  });
+});
+
+describe("a list's pages and filters", () => {
+  const vehicle = (id: string, rest: Partial<Vehicle>): Vehicle => ({ ...ka, id, ...rest });
+  const listed = (vehicles: Vehicle[]) => ({ ok: true, hasMore: false, vehicles });
+  const signal = () => act(async () => FakeSocket.last.dispatchEvent(new Event("message")));
+
+  it("stays on the second page when something changes, and goes back to the first on a search", async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      vehicle(`v${index}`, { model: `Modelo ${index + 1}` }),
+    );
+    server.getVehicles.mockResolvedValue(listed(many));
+    await open("/vehiculos");
+    press("Siguiente");
+    await waitFor(() => expect(names()).toHaveLength(5));
+
+    server.getVehicles.mockResolvedValue(listed(many.slice(0, 29)));
+    await signal();
+    await waitFor(() => expect(names()).toHaveLength(4));
+    write(/Buscar vehículo/, "modelo");
+    await waitFor(() => expect(names()).toHaveLength(25));
+
+    press("Siguiente");
+    server.getVehicles.mockResolvedValue(listed(many.slice(0, 3)));
+    await signal();
+    await waitFor(() => expect(names()).toHaveLength(3));
+  });
+
+  it("drops a filter whose value no vehicle has any more", async () => {
+    server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Fiat" })]));
+    await open("/vehiculos");
+    press("Filtrar por Marca");
+    fireEvent.click(await screen.findByRole("option", { name: "Fiat" }));
+    await waitFor(() => expect(names()).toHaveLength(1));
+
+    server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Renault" })]));
+    await signal();
+    await waitFor(() => expect(names()).toHaveLength(2));
+  });
+
+  it("tells apart two customers with the same name", async () => {
+    const other = { id: "other", name: ka.customer.name };
+    server.getVehicles.mockResolvedValue(
+      listed([ka, vehicle("uno", { model: "Uno", customerId: "other", customer: other })]),
+    );
+    await open("/vehiculos");
+    const shown = async (index: number) => {
+      fireEvent.click(screen.getByRole("button", { name: /Filtrar por Cliente/ }));
+      const options = await screen.findAllByRole("option", { name: "Lucía Muestra" });
+      fireEvent.click(options[index] ?? document.body);
+      await waitFor(() => expect(names()).toHaveLength(1));
+      return names()[0];
+    };
+
+    expect(new Set([await shown(0), await shown(1)])).toEqual(
+      new Set(["Ford Ka 2009", "Ford Uno 2009"]),
+    );
+  });
+});
+
+describe("a customer's page", () => {
+  it("links a conversation that is nobody's", async () => {
+    await open("/clientes/lucia");
+    press("Acciones");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Vincular una conversación" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Conversación" }));
+    await screen.findByRole("option", { name: /Lu por WhatsApp/ });
+    expect(screen.queryByRole("option", { name: /Taller por WhatsApp/ })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: /Lu por WhatsApp/ }));
+    press("Vincular");
+
+    await waitFor(() =>
+      expect(server.saveConversationCustomer.mock.calls).toEqual([
+        [{ data: { conversationId: "free", customerId: "lucia" } }],
+      ]),
+    );
   });
 });
 
