@@ -13,7 +13,8 @@ Four kinds of PR come out of a run:
   merges it.
 - **stack's PR**: a release of stack that brings more than minor and patch versions. The owner merges
   it.
-- **A major's PR**, one per npm package. The owner merges it.
+- **A major's PR**, one per npm package. The agent merges it when the shared merge grant allows,
+  which it never does for a package of § Kept for the owner; the owner merges the rest.
 
 A **major** here is a higher first number, or, on `0.x`, a higher second one. **Old enough** is
 published at least three days ago, the window `minimumReleaseAge` (`pnpm-workspace.yaml`) sets for
@@ -168,7 +169,24 @@ links an open PR is skipped.
    `## Release notes` section lists each breaking change, and where it touches this repository
    (`file:line`, and the fix) or that it does not. The body ends with `Closes #N`. When the tree
    cannot pass, open no PR: comment on the issue with what breaks and where.
-5. Babysit it to ready, and leave the merge to the owner.
+5. Babysit it, and merge it when the shared merge grant allows; otherwise leave it ready for the
+   owner, and say which line of the grant it fails.
+
+## Kept for the owner
+
+The shared merge grant lets an agent merge a major's PR, but never one that moves these by a
+major. They run in production, or are the stack this project chose, so a green tree says too little.
+
+- **Every shared version** (§ Shared versions), which moves only by a release of stack.
+- **The runtime stack**: `@tanstack/react-start`, `@tanstack/react-router`,
+  `@tanstack/react-router-ssr-query`, `@tanstack/router-cli`; `react`, `react-dom`,
+  `@types/react`, `@types/react-dom`; `cf` and every `@cloudflare/*` package; `drizzle-orm`,
+  `drizzle-kit`; `better-auth`.
+- **The rest of the stack**: `vite-plus`, `vite` and `vitest` (the toolchain); `@tanstack/react-query`
+  (client data); `zod`; `tailwindcss`, `@tailwindcss/vite` (the UI).
+- **UI SDK**: `@ui-sdk/core`, `@ui-sdk/react`, a beta with a PR of its own (§ UI SDK's PR).
+
+A package added to `package.json` that an ADR names as a stack choice joins the list in the same PR.
 
 ## The workflow
 
@@ -189,8 +207,10 @@ links an open PR is skipped.
   run waits for Sunday every week.
 - **Order**: `update` opens the week's PR and `babysit` merges it. `stack`, `ui-sdk`, then one
   `major-<package>` at a time, each open a PR in a worktree of its own, which its `-babysit` step
-  brings to ready. A week's PR that does not merge stops the run, since the others branch from it;
-  one of the others that fails does not stop the next. The result lists what moved, what was held
-  back, the audit's findings and the PRs that wait for the owner.
+  brings to ready. A major's `-babysit` also merges it when the shared merge grant allows, and
+  `major-<package>-merged` looks for that merge on GitHub before the next major starts. A week's PR
+  that does not merge stops the run, since the others branch from it. One of the others that fails, a
+  reported merge GitHub does not show included, does not stop the next. The result lists what moved,
+  what was held back, the audit's findings, the majors merged and the PRs that wait for the owner.
 - **Following a run**: `t3 workflow list` and `t3 workflow show <run>`. `t3 workflow resume <run>`
   runs a paused run's failed step again.

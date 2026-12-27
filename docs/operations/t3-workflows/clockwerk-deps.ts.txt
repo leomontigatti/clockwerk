@@ -47,6 +47,7 @@ const Update = Schema.Struct({
 
 const Babysat = Schema.Struct({ merged: Schema.Boolean, note: Schema.String });
 const Opened = Schema.Struct({ prUrl: Schema.NullOr(Schema.String), note: Schema.String });
+const MajorBabysat = Schema.Struct({ merged: Schema.Boolean, ready: Schema.Boolean, note: Schema.String });
 const Ready = Schema.Struct({ ready: Schema.Boolean, note: Schema.String });
 
 // Local-time ISO week, its day, and whether the week's slot (Friday 09:00) has passed. The days are
@@ -67,7 +68,7 @@ const weekOf = (iso: string) => {
 workflow(
   "clockwerk-deps",
   {
-    version: 1,
+    version: 2,
     payload: Tick,
     triggers: [every("1 hour")],
     concurrency: 1,
@@ -145,7 +146,7 @@ workflow(
       [...update.value.heldBack, ...forOwner.map(({ what, note }) => `${what}: ${note}`)].join("; ") ||
       "nothing";
 
-    // 3. See the week's PR to its merge, the one merge of the run that is the agent's.
+    // 3. See the week's PR to its merge.
     if (update.value.prUrl !== null) {
       const pr = { project: PROJECT, url: update.value.prUrl };
       yield* subject(update.value.prUrl);
@@ -178,14 +179,18 @@ workflow(
       }
     }
 
-    // 4. The PRs that wait for the owner: stack's, UI SDK's, then one per major. One at a time, since each
-    // validates the whole tree. One that fails does not stop the next.
-    const waiting = [
+    // 4. The PRs after the week's: stack's and UI SDK's, which the owner merges, then one per major,
+    // which the agent merges when the shared merge grant allows. One at a time, since each validates
+    // the whole tree and a merged major should be on main before the next branches. One that fails
+    // does not stop the next.
+    const mergedMajors: Array<{ what: string; prUrl: string; note: string }> = [];
+    const queue = [
       ...(update.value.stackRelease === null
         ? []
         : [
             {
               name: "stack",
+              isMajor: false,
               what: `stack ${update.value.stackRelease}`,
               how: `Move stack to ${update.value.stackRelease} by ${DOC} § stack's PR.`,
             },
@@ -195,6 +200,7 @@ workflow(
         : [
             {
               name: "ui-sdk",
+              isMajor: false,
               what: `UI SDK ${update.value.uiSdkVersion}`,
               how: `Move UI SDK to ${update.value.uiSdkVersion} by ${DOC} § UI SDK's PR.`,
             },
@@ -203,13 +209,14 @@ workflow(
         .filter((major) => !major.hasOpenPr)
         .map((major) => ({
           name: `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`,
+          isMajor: true,
           what: `${major.package} ${major.version}`,
           how:
             `Bump ${major.package} to its new major by ${DOC} § A major's PR, for this one ` +
             `package only (issue: ${major.issueUrl}).`,
         })),
     ];
-    for (const { name, what, how } of waiting) {
+    for (const { name, isMajor, what, how } of queue) {
       const opened = yield* agent.try(name, {
         project: PROJECT,
         workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
@@ -219,7 +226,7 @@ workflow(
         returns: Opened,
         brief:
           `${how} Open its PR, or, when the tree cannot pass, leave the issue the section asks ` +
-          `for and open none. Do not babysit it yet: a later step does. Return { prUrl (null ` +
+          `for and open none. Do not babysit or merge it yet: a later step does. Return { prUrl (null ` +
           `if none), note: one line on what its breaking changes touched, or why there is no ` +
           `PR }. ${UNATTENDED}`,
       });
@@ -230,6 +237,49 @@ workflow(
       const { prUrl, note } = opened.value;
       if (prUrl === null) {
         forOwner.push({ what, prUrl, ready: false, note });
+        continue;
+      }
+
+      if (isMajor) {
+        const babysat = yield* agent.try(`${name}-babysit`, {
+          thread: opened.thread,
+          timeout: "4 hours",
+          quiet: "45 minutes",
+          returns: MajorBabysat,
+          brief:
+            `See ${prUrl} through CI and review by the babysit-pr skill until it is ready to ` +
+            `merge. Then merge it when the shared merge grant AGENTS.md names allows: read its ` +
+            `lines for a major's own PR and its conditions, and ${DOC} § Kept for the owner, and ` +
+            `check each one. Otherwise leave it ready for the owner. While you wait on checks or ` +
+            `review, end your turn without submitting a result. Submit { merged, ready, note ` +
+            `}: merged true only once the PR shows as merged; ready true when it is left ready for ` +
+            `the owner; note says which line of the grant it fails, or what blocks it. ${UNATTENDED}`,
+        });
+        const outcome =
+          babysat.outcome === "done" ? babysat.value.note : `babysit failed: ${babysat.reason}`;
+        const reported = babysat.outcome === "done" && babysat.value.merged;
+        const entry = { what, prUrl, note: `${note} · ${outcome}` };
+        if (babysat.outcome === "done" && !reported) {
+          forOwner.push({ ...entry, ready: babysat.value.ready });
+          continue;
+        }
+        // GitHub decides: a reported merge must show there, and a failed babysit may have merged.
+        const shown = yield* pullRequests.wait(
+          `${name}-merged`,
+          { project: PROJECT, url: prUrl },
+          { until: "merged", timeout: reported ? "15 minutes" : "2 minutes" },
+        );
+        if (Option.isSome(shown) && shown.value.state === "merged") {
+          mergedMajors.push(entry);
+        } else if (reported) {
+          forOwner.push({
+            ...entry,
+            ready: false,
+            note: `${entry.note} · reported merged, but GitHub does not show it`,
+          });
+        } else {
+          forOwner.push({ ...entry, ready: false });
+        }
         continue;
       }
 
@@ -257,6 +307,7 @@ workflow(
       moved: update.value.moved,
       heldBack: update.value.heldBack,
       auditFindings: update.value.auditFindings,
+      mergedMajors,
       forOwner,
     };
   }),
