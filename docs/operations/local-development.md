@@ -35,8 +35,8 @@ CLOCKWERK_E2E_STATE=.cloudflare/preview-state DEV_SIGN_IN=true pnpm exec vp prev
 ```
 
 This serves the built Worker with the dev sign-in, as the browser suite does. `CLOCKWERK_E2E_STATE`
-gives it local data of its own and keeps it off any `.env`, whose auth secret would turn the dev
-sign-in off. Only a local mode such as `e2e` declares `DEV_SIGN_IN`
+gives it local data of its own and keeps it off any `.env`: an auth secret turns the dev sign-in off,
+so unset one your shell exports. Only a local mode such as `e2e` declares `DEV_SIGN_IN`
 (`cloudflare.config.ts`): the build `pnpm build` writes cannot take it, and without an auth secret it
 refuses to serve.
 
