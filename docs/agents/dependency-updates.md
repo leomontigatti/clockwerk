@@ -101,7 +101,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
    Either way, step 5 runs again.
    When a shared package breaks, in step 1's install or later, the release of stack step 1 moved to
    goes back whole instead: each exception step 2 dropped comes back first, with the version or file
-   it held, then `pnpm stack:sync --to <the old one>`, `pnpm install` and step 5 again. The
+   it held, then `pnpm stack:sync --to <the old one>`, `pnpm install` and step 5 again, the runtime
+   types always. The
    release waits for § stack's PR like one step 1 left.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
@@ -139,11 +140,10 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 Once the week's PR has merged, or when there was none, for a release step 1 or 7 left waiting:
 
-1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`. Steps 5 and 6
-   of the week's PR apply here too.
+1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`.
 2. Read the release's notes and what changed in between, and fix what breaks here. A shared file is
    never edited here: when one breaks this project, except it in `stack.json` with its reason and an
-   issue.
+   issue. Then run steps 5 and 6 of the week's PR, on the versions that stay.
 3. Validate. When a shared version moves by a major and reaches the screen, drive the flows in
    [verification.md](verification.md) § Feature map.
 4. Open the PR titled `build(deps): update stack to <release>`. Above `## Review`, list the versions
