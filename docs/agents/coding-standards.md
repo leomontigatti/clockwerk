@@ -34,7 +34,20 @@ delete a low-signal test of it, in stack. A test audit leaves them out.
 ## Type assertions
 
 `value as T` is banned: narrow, or parse with Zod where data comes in. The files allowed one are listed
-in `vite.config.ts`, each with its reason. `as const` stays.
+in `scripts/type-assertion-allowlist.json`, each with its count. `as const` stays.
+
+The list only falls: `pnpm check:type-assertions` fails on a count that differs from its entry, and on an
+entry that is new or higher than on `origin/main`. To lower one, remove the assertions and run
+`pnpm check:type-assertions --write` in the same change.
+
+## Size and language
+
+- A source file under `src/` stays below about 5,500 tokens (22 KB), and `AGENTS.md`, `GLOSSARY.md` and
+  each `docs/agents/*.md` below 20,000 bytes: `pnpm check:file-tokens`. Split at a module boundary.
+- Comments, docs, test names and thrown errors are English. Spanish appears there only as data: the
+  copy in double quotes in code, in backticks in markdown. `pnpm check:comment-language`.
+
+What each check leaves out here is in `scripts/checks.json`, with the reason.
 
 ## Errors and logs
 

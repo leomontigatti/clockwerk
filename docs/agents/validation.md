@@ -14,7 +14,8 @@ python3 -I ~/.agents/workflow/skills/domain-modeling/scripts/anchors.py   # ADR 
 ```
 
 Never pipe `pnpm check` into `tail` or `head`: it hides the failure. The pre-commit hook also runs
-gitleaks and fallow; never commit with `--no-verify`.
+gitleaks, fallow and the whole-tree checks (`check:comment-language`, `check:labels`,
+`check:file-tokens`, `check:type-assertions`); never commit with `--no-verify`.
 
 Run Vitest through the `pnpm test:*` scripts, never `vp test`: they queue on one machine-wide lock
 (`scripts/test-lock.sh`), so sessions do not starve each other's Workers tests.

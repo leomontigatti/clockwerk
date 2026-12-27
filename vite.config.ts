@@ -7,6 +7,7 @@ import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
 import { sharedRules } from "./scripts/lint-rules.ts";
+import typeAssertionAllowlist from "./scripts/type-assertion-allowlist.json" with { type: "json" };
 import { devPort } from "./scripts/worktree-port.ts";
 
 // A worktree's `.env.local` (`scripts/worktree-port.ts`) holds its own PORT. Strict, so
@@ -181,7 +182,10 @@ export default defineConfig({
       {
         // The files a type assertion is allowed in, each for a type a library leaves
         // open (docs/agents/coding-standards.md#type-assertions).
-        files: ["src/server/with-organization.ts", "scripts/dev-stop.ts"],
+        files: [
+          ...Object.keys(typeAssertionAllowlist.sharedUtilities),
+          ...Object.keys(typeAssertionAllowlist.files),
+        ],
         rules: { "typescript/consistent-type-assertions": "off" },
       },
       {

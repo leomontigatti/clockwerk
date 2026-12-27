@@ -1,0 +1,17 @@
+{
+  "migrations": [
+    { "directory": "src/organization/migrations", "generate": "pnpm organization:generate" },
+    { "directory": "src/server/auth-migrations", "generate": "pnpm auth:generate" }
+  ],
+  "commentLanguage": {
+    "notSpanish": { "personal": "from \"Personal\": an English word spelled the same" }
+  },
+  "typeAssertions": {
+    "exemptDirectories": {
+      "src/components/ui": "shadcn.io's components, kept close to its own code (docs/adr/0001)"
+    }
+  },
+  "fileTokens": {
+    "exemptSources": { "src/components/ui": "shadcn.io's components, copied in whole" }
+  }
+}
