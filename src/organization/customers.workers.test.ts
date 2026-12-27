@@ -25,10 +25,10 @@ async function addVehicle(
 }
 
 describe("customers", () => {
-  it("keeps a blank optional field as unknown, and refuses one with no name or phone", async () => {
+  it("keeps a blank optional field as unknown, and refuses one with no name or a phone with no digits", async () => {
     const organization = await setUpTestOrganization();
     const customerId = await addCustomer(organization, { ...ana, email: "", taxId: "  " });
-    for (const wrong of [{ name: " " }, { phone: "" }, { phone: "sin teléfono" }]) {
+    for (const wrong of [{ name: " " }, { phone: "sin teléfono" }]) {
       expect(await organization.createCustomer(staffCaller, { ...ana, ...wrong })).toEqual({
         ok: false,
         reason: "invalidInput",
@@ -43,6 +43,25 @@ describe("customers", () => {
     });
     expect(await organization.customer(staffCaller, customerId)).toMatchObject({
       customer: { ...ana, email: null, taxId: null },
+    });
+  });
+
+  it("can have no phone, and is then like nobody else with none", async () => {
+    const organization = await setUpTestOrganization();
+    const customerId = await addCustomer(organization, { name: "Nora Ejemplo", phone: " " });
+    await addCustomer(organization, { name: "Zoe Ejemplo" });
+
+    expect(await organization.customers(staffCaller, { search: "nora" })).toMatchObject({
+      customers: [{ id: customerId, phone: null }],
+    });
+    expect(await organization.similarCustomers(staffCaller, { phone: "" })).toEqual({
+      ok: true,
+      customers: [],
+    });
+    await organization.updateCustomer(staffCaller, { ...ana, customerId });
+    await organization.updateCustomer(staffCaller, { name: ana.name, customerId });
+    expect(await organization.customer(staffCaller, customerId)).toMatchObject({
+      customer: { name: ana.name, phone: null },
     });
   });
 

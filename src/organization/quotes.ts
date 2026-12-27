@@ -6,7 +6,7 @@ import { defaultValidDays, quoteStatuses, quoteTotal, validUntil } from "#/lib/q
 import type { QuoteStatus } from "#/lib/quotes.ts";
 import { searcher } from "#/lib/search-text.ts";
 
-import { customerExists, vehicleExists } from "#/organization/customers.ts";
+import { customerExists, linkQuotedVehicles, vehicleExists } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { listInput, optionalText, requiredText } from "#/organization/input.ts";
 import type { Acting } from "#/organization/members.ts";
@@ -81,6 +81,7 @@ export function updateQuote(database: Database, input: QuoteInput) {
     tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
     tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
     addLines(tx, quoteId, lines);
+    linkQuotedVehicles(tx, eq(quote.id, quoteId));
     return { ok: true } as const;
   });
 }
@@ -110,6 +111,7 @@ function addDraft(writer: Writer, acting: Acting, { lines, ...values }: Content)
     .returning({ quoteId: quote.id, number: quote.number })
     .get();
   addLines(writer, quoteId, lines);
+  linkQuotedVehicles(writer, eq(quote.id, quoteId));
   return { quoteId, number };
 }
 

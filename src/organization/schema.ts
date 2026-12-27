@@ -77,7 +77,7 @@ export const customer = sqliteTable("customer", {
     .$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
   /** As staff wrote it; two are compared by `phoneKey`. */
-  phone: text("phone").notNull(),
+  phone: text("phone"),
   email: text("email"),
   deliveryAddress: text("delivery_address"),
   /** What an invoice asks for. */

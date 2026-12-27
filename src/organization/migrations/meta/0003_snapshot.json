@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c5e3a11d-bc64-4567-b11c-24c0934cef41",
+  "id": "6c9856d8-9786-43d6-ab4f-fdf500566f29",
   "prevId": "5df4181c-bbae-4e23-a8cb-df6c7e1017fb",
   "tables": {
     "contact_alias": {
@@ -174,7 +174,7 @@
           "name": "phone",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "email": {

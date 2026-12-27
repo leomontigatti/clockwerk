@@ -1,7 +1,7 @@
 CREATE TABLE `customer` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
-	`phone` text NOT NULL,
+	`phone` text,
 	`email` text,
 	`delivery_address` text,
 	`legal_name` text,
