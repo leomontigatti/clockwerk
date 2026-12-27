@@ -71,7 +71,7 @@ export const IconButton = (props: {
   label: string;
   /** When the label, for a screen reader, says more than the eye needs. */
   tooltip?: string;
-  /** Red, and smaller, for what takes something away. */
+  /** Red, for what takes something away. */
   destructive?: boolean;
   onClick: () => void;
 }) => (
@@ -80,7 +80,7 @@ export const IconButton = (props: {
       render={
         <Button
           variant={props.destructive ? "destructive" : "ghost"}
-          size={props.destructive ? "icon-xs" : "icon-sm"}
+          size="icon-sm"
           aria-label={props.label}
           onClick={props.onClick}
         />
@@ -225,35 +225,45 @@ export function CustomerForm(props: {
 
 export function VehicleForm(props: {
   start?: Partial<Vehicle>;
-  columns?: boolean;
   /** In a dialog: its buttons are the dialog's footer. */
   dialog?: boolean;
   onSaved: (id: string) => void;
   onCancel: () => void;
 }) {
   const [vehicle, setVehicle] = useState({ ...noVehicle, ...props.start });
-  const set = (key: keyof Vehicle) => (value: string) => setVehicle({ ...vehicle, [key]: value });
-  const oddVin = vehicle.vin !== "" && !/^[A-HJ-NPR-Z0-9]{17}$/i.test(vehicle.vin.trim());
   return (
     <div className="flex flex-col gap-4">
-      <div className={`grid gap-4 ${props.columns ? "sm:grid-cols-2" : ""}`}>
-        <TextField required label="Marca" value={vehicle.brand} onChange={set("brand")} />
-        <TextField required label="Modelo" value={vehicle.model} onChange={set("model")} />
-        <TextField label="Año" value={vehicle.year} onChange={set("year")} />
-        <TextField label="Motor o versión" value={vehicle.engine} onChange={set("engine")} />
-        <TextField label="Patente" value={vehicle.licencePlate} onChange={set("licencePlate")} />
-        <TextField
-          label="VIN o chasis"
-          value={vehicle.vin}
-          onChange={set("vin")}
-          hint={oddVin && <Warning>Un VIN tiene 17 letras y números. Revisalo.</Warning>}
-        />
-      </div>
+      <VehicleFields vehicle={vehicle} onChange={setVehicle} />
       <FormEnd
         dialog={props.dialog}
-        canSave={vehicle.brand.trim() !== "" && vehicle.model.trim() !== ""}
+        canSave={isNamed(vehicle)}
         onCancel={props.onCancel}
         onSave={() => props.onSaved(saveVehicle(vehicle))}
+      />
+    </div>
+  );
+}
+
+/** Whether it has what a vehicle must. */
+export const isNamed = ({ brand, model }: Vehicle) => brand.trim() !== "" && model.trim() !== "";
+
+export function VehicleFields(props: { vehicle: Vehicle; onChange: (vehicle: Vehicle) => void }) {
+  const { vehicle } = props;
+  const set = (key: keyof Vehicle) => (value: string) =>
+    props.onChange({ ...vehicle, [key]: value });
+  const oddVin = vehicle.vin !== "" && !/^[A-HJ-NPR-Z0-9]{17}$/i.test(vehicle.vin.trim());
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField required label="Marca" value={vehicle.brand} onChange={set("brand")} />
+      <TextField required label="Modelo" value={vehicle.model} onChange={set("model")} />
+      <TextField label="Año" value={vehicle.year} onChange={set("year")} />
+      <TextField label="Motor o versión" value={vehicle.engine} onChange={set("engine")} />
+      <TextField label="Patente" value={vehicle.licencePlate} onChange={set("licencePlate")} />
+      <TextField
+        label="VIN o chasis"
+        value={vehicle.vin}
+        onChange={set("vin")}
+        hint={oddVin && <Warning>Un VIN tiene 17 letras y números. Revisalo.</Warning>}
       />
     </div>
   );
@@ -356,7 +366,8 @@ export function LineEditor({ quote }: { quote: Quote }) {
             <IconButton
               icon={Trash2Icon}
               destructive
-              label={`Quitar ${name.toLowerCase()}`}
+              label={`Eliminar ${name.toLowerCase()}`}
+              tooltip="Eliminar"
               onClick={() => remove(index)}
             />
           </div>
@@ -411,7 +422,7 @@ export function VehicleChoice({ quote }: { quote: Quote }) {
   const from = useWorld();
   const customer = customerOf(from, quote);
   const theirs = from.vehicles.filter(
-    (one) => one.id === quote.vehicleId || (customer && one.customers.includes(customer.id)),
+    (one) => one.id === quote.vehicleId || (customer && one.customerId === customer.id),
   );
   const items = [
     { value: "", label: "Sin vehículo" },

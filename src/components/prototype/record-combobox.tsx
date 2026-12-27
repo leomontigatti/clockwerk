@@ -49,8 +49,10 @@ export function RecordCombobox(props: {
       : vehicles.map((one) => ({
           id: one.id,
           name: nameOf(one),
-          note: one.licencePlate,
-          isFirst: owner ? one.customers.includes(owner.id) : false,
+          note: [one.licencePlate, customers.find(({ id }) => id === one.customerId)?.name]
+            .filter(Boolean)
+            .join(" · "),
+          isFirst: owner ? one.customerId === owner.id : false,
         }));
   const options = records.filter(({ id }) => !props.except?.includes(id));
   const first = options.filter(({ isFirst }) => isFirst);

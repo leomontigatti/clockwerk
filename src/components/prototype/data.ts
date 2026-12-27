@@ -26,7 +26,8 @@ export interface Vehicle {
   vin: string;
   licencePlate: string;
   engine: string;
-  customers: string[];
+  /** Whose it is. */
+  customerId: string | null;
 }
 
 export interface Quote {
@@ -69,7 +70,7 @@ export const noVehicle: Vehicle = {
   vin: "",
   licencePlate: "",
   engine: "",
-  customers: [],
+  customerId: null,
 };
 
 const line = (
@@ -119,7 +120,7 @@ const seed: World = {
       engine: "1.6 8v",
       licencePlate: "AAA000",
       vin: "9BWAA05U0CP000001",
-      customers: ["taller"],
+      customerId: "taller",
     },
     {
       ...noVehicle,
@@ -129,7 +130,7 @@ const seed: World = {
       year: "2016",
       engine: "2.8 TDI",
       licencePlate: "AA000AA",
-      customers: ["taller", "ramon"],
+      customerId: "taller",
     },
     {
       ...noVehicle,
@@ -138,7 +139,7 @@ const seed: World = {
       model: "Ka",
       year: "2009",
       vin: "9BF000",
-      customers: ["lucia"],
+      customerId: "lucia",
     },
   ],
   quotes: [
@@ -258,11 +259,12 @@ export function deleteQuote(id: string) {
   change({ quotes: world.quotes.filter((quote) => quote.id !== id) });
 }
 
-/** A quoted vehicle is its customer's. */
+/** A quoted vehicle that is nobody's becomes its customer's. */
 function linkQuoted(quote: Quote) {
   const customerId = quote.customerId ?? chatOwner(world, quote.chat);
-  if (customerId !== null && quote.vehicleId !== null) {
-    linkVehicle(quote.vehicleId, customerId, true);
+  const vehicle = world.vehicles.find(({ id }) => id === quote.vehicleId);
+  if (customerId !== null && vehicle?.customerId === null) {
+    linkVehicle(vehicle.id, customerId);
   }
 }
 
@@ -276,17 +278,11 @@ export function linkChat(name: string, customerId: string | null) {
   }
 }
 
-export function linkVehicle(vehicleId: string, customerId: string, linked: boolean) {
+/** Whose the vehicle is from now on, in place of whoever's it was. */
+export function linkVehicle(vehicleId: string, customerId: string | null) {
   change({
     vehicles: world.vehicles.map((vehicle) =>
-      vehicle.id === vehicleId
-        ? {
-            ...vehicle,
-            customers: linked
-              ? [...new Set([...vehicle.customers, customerId])]
-              : vehicle.customers.filter((id) => id !== customerId),
-          }
-        : vehicle,
+      vehicle.id === vehicleId ? { ...vehicle, customerId } : vehicle,
     ),
   });
 }
