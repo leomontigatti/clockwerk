@@ -1,5 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // `skills` is a CLI the weekly dependency update runs to copy the dependencies' agent
+  // guides again (docs/agents/dependency-updates.md); nothing imports it.
+  "ignoreDependencies": ["skills"],
   // The Workers runtime types `pnpm types:generate` writes: Cloudflare's, not ours.
   "ignorePatterns": ["worker-configuration.d.ts"],
   // The repo's own Oxlint JS plugins, and the Worker the object tests run

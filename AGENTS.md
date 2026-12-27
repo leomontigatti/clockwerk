@@ -34,5 +34,7 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 - **Issues**: [issue-tracker.md](docs/agents/issue-tracker.md).
 - **Dependencies** (the weekly update, a major, UI SDK, a pinned tool, an advisory):
   [dependency-updates.md](docs/agents/dependency-updates.md).
+- **Guides copied from dependencies** (`.agents/skills/`): this repository's docs win over them
+  ([dependency-updates.md](docs/agents/dependency-updates.md#copied-guides)).
 - **Docs layout**: what an agent needs to work goes in `docs/agents/`, how to run the app in
   `docs/operations/`, a decision and its reason in `docs/adr/`.
