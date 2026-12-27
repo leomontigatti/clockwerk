@@ -27,6 +27,7 @@ import { dayLabel, timeOf } from "#/lib/dates.ts";
 import { contactLabel, previewOf } from "#/lib/inbox-copy.ts";
 import { conversationsQuery, pageSize } from "#/lib/inbox-queries.ts";
 import type { ConversationSummary, InboxFilter } from "#/lib/inbox-queries.ts";
+import { withoutMarks } from "#/lib/whatsapp-text.ts";
 
 const filters: { value: InboxFilter; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -160,7 +161,7 @@ function ConversationItem(props: { conversation: ConversationSummary; now: numbe
         </ItemTitle>
         <ItemDescription className="flex items-center gap-1.5">
           {last.status && <MessageStatusIcon status={last.status} error={last.error} />}
-          <span className="truncate">{previewOf(last)}</span>
+          <span className="truncate">{withoutMarks(previewOf(last))}</span>
         </ItemDescription>
       </ItemContent>
       <ItemActions className="shrink-0 flex-col items-end gap-1">

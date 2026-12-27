@@ -463,6 +463,17 @@ describe("an open conversation", () => {
     expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "Sí, hay");
   });
 
+  it("shows in bold what WhatsApp does, and says the rest as it was written", async () => {
+    server.getConversation.mockResolvedValue(
+      conversation("ana", [message(1, { text: "Son 2*3*4:\n*Total: $ 1*" })]),
+    );
+    await open("ana");
+
+    const bold = await screen.findByText("Total: $ 1");
+    expect(bold.tagName).toBe("STRONG");
+    expect(bold.parentElement?.textContent).toBe("Son 2*3*4:\nTotal: $ 1");
+  });
+
   it("shows nothing of a deleted message, and names every control of the rest", async () => {
     const stored = { id: "f", mime: "x", size: 1, state: "stored" as const, reason: null };
     server.getConversation.mockResolvedValue(

@@ -25,6 +25,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { WhatsAppText } from "#/components/whatsapp-text.tsx";
 import { useQuoteDraft } from "#/hooks/use-quote-draft.ts";
 import { vehiclesQuery } from "#/lib/customer-queries.ts";
 import { statusLabel } from "#/lib/inbox-copy.ts";
@@ -306,17 +307,8 @@ function VehicleChoice(props: {
   );
 }
 
-/** The message as WhatsApp shows it: a line between asterisks is in bold. */
 const MessagePreview = ({ text }: { text: string }) => (
   <div className="bg-secondary self-start rounded-2xl rounded-ee-sm px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
-    {text.split("\n").map((line, index, all) => {
-      const bold = /^\*(.+)\*$/.exec(line)?.[1];
-      return (
-        <span key={`${index}-${line}`}>
-          {bold ? <strong>{bold}</strong> : line}
-          {index < all.length - 1 && "\n"}
-        </span>
-      );
-    })}
+    <WhatsAppText text={text} />
   </div>
 );
