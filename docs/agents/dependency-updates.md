@@ -62,7 +62,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
    `pnpm stack:sync --to <release>` and `pnpm install`. Otherwise leave stack where it is: the release
    waits for § stack's PR. Name it in the result, or the open PR that already moves stack to it.
 2. **Retry each exception** in `stack.json`: remove it, sync, and run what its reason says broke.
-   One that still breaks goes back.
+   One that still breaks goes back, and so does one whose removal moves what it excepts (a package,
+   an override, a tool) by a major: name it in the result, since that move is the owner's.
 3. **Update the rest within each range**: `pnpm update`. It moves this project's own caret ranges and
    the transitive dependencies, and never crosses a major. The shared packages are exact, so it
    leaves them.
@@ -80,6 +81,9 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 7. **Validate. Fix what breaks, or hold the package back**: return it to its old version and add it
    to `update.ignoreDeps`, which `pnpm update` skips, under a comment naming what breaks and the
    issue opened for the fix. A package whose fix needs a change to a check is held back too.
+   When a shared package breaks, the release of stack step 1 moved to goes back whole instead, with
+   `pnpm stack:sync --to <the old one>` and `pnpm install`, then `pnpm types:generate`, and each
+   exception step 2 dropped comes back. It waits for § stack's PR like one step 1 left.
 8. **Audit the whole tree**: `pnpm audit --audit-level high`. `check:dependency-audit` fails only on
    what a branch adds, and Dependabot alerts are off, so nothing else reports an advisory against a
    package already on `main`. For each one still open, name the package, its path
@@ -95,7 +99,7 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
      `pnpm view @ui-sdk/react time --json` and the same for `@ui-sdk/core`. It waits when it is
      newer than the pinned one and no open PR moves UI SDK; name an open one in the result.
 10. **Open the PR** titled `build(deps): update the dependencies for the week of <date>`, or none
-    when nothing moved. Above `## Review`, list the packages that moved (from, to), the release of stack,
+    when `git diff origin/main` is empty after step 9. Above `## Review`, list the packages that moved (from, to), the release of stack,
     what was held back, the skill grants denied, the audit's findings, and the majors waiting with
     their issues. An earlier week's PR still open is replaced: carry over what its review or the
     owner left on it, then close it with a comment linking the new one.
@@ -104,7 +108,8 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
     updates (on `0.x`, only patch) and no UI SDK, the review left no open finding or **ask**, and it
     merges clean. Read `git diff origin/main...HEAD` on the head you merge: a
     change to a check, outside the three exceptions of § What a check is, leaves the merge to the
-    owner. `main`'s ruleset requires the checks by name, and a job it does not name can still fail:
+    owner, and so does a major of any version: a dependency of `package.json`, an override in
+    `pnpm-workspace.yaml`, Node or pnpm. `main`'s ruleset requires the checks by name, and a job it does not name can still fail:
     before merging, read on the PR's head commit that `ci / checks`, `ci / e2e`,
     `ci / actions-gate`, `pr-title / pr-title`, `test-edits / test-edits` and `review-record`, and any other job a workflow in `.github/workflows/` runs on
     pull requests, each reported and passed. One not reported yet is still pending. In the workflow
@@ -112,7 +117,7 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 ## stack's PR
 
-Once the week's PR has merged, or when there was none, for a release step 1 left waiting:
+Once the week's PR has merged, or when there was none, for a release step 1 or 7 left waiting:
 
 1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`.
 2. Read the release's notes and what changed in between, and fix what breaks here. A shared file is
