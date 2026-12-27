@@ -182,16 +182,21 @@ describe("the sign-in mode", () => {
     AUTH_DB: bindings.AUTH_DB,
   };
 
-  it("is the dev sign-in with no Better Auth secret on the dev server", () => {
+  it("is the dev sign-in with no Better Auth secret on the dev server, or with DEV_SIGN_IN", () => {
     expect(authMode(base, true)).toBe("dev");
+    expect(authMode({ ...base, DEV_SIGN_IN: "true" }, false)).toBe("dev");
   });
 
   it("is Better Auth's with its secret, on the dev server or in a build", () => {
     expect(authMode({ ...base, BETTER_AUTH_SECRET: "s" }, true)).toBe("betterAuth");
     expect(authMode({ ...base, BETTER_AUTH_SECRET: "s" }, false)).toBe("betterAuth");
+    expect(authMode({ ...base, BETTER_AUTH_SECRET: "s", DEV_SIGN_IN: "true" }, false)).toBe(
+      "betterAuth",
+    );
   });
 
   it("refuses a build with no secret, naming it", () => {
     expect(() => authMode(base, false)).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() => authMode({ ...base, DEV_SIGN_IN: "false" }, false)).toThrow(/BETTER_AUTH_SECRET/);
   });
 });
