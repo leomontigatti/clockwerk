@@ -289,12 +289,12 @@ function unreadyReason(
   row: QuoteRow,
   destinations: readonly { id: string }[],
   lines: Content["lines"],
-): "noConversation" | "anotherCustomersVehicle" | "noLines" | "missingPrice" | null {
-  if (destinations.length === 0) {
-    return "noConversation";
-  }
+): "anotherCustomersVehicle" | "noConversation" | "noLines" | "missingPrice" | null {
   if (isAnothersVehicle(row)) {
     return "anotherCustomersVehicle";
+  }
+  if (destinations.length === 0) {
+    return "noConversation";
   }
   if (lines.length === 0) {
     return "noLines";

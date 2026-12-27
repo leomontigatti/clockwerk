@@ -186,6 +186,15 @@ describe("a quoted vehicle", () => {
 
     const before = await read(organization, draftId);
     expect(before.unready).toBe("anotherCustomersVehicle");
+    const noChat = await addAna(organization);
+    const theirs = await addKa(organization, noChat);
+    const unsendableId = await addQuote(organization, { customerId: noChat, vehicleId: theirs });
+    await organization.updateVehicle(staffCaller, {
+      ...ka,
+      vehicleId: theirs,
+      customerId: newOwner,
+    });
+    expect((await read(organization, unsendableId)).unready).toBe("anotherCustomersVehicle");
     expect(await send(organization, draftId, conversationId)).toEqual(refused);
     expect(await read(organization, draftId)).toEqual(before);
     expect(await messagesOf(organization, conversationId)).toHaveLength(2);
