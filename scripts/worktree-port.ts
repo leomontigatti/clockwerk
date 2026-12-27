@@ -11,11 +11,13 @@ import { loadEnv } from "vite-plus";
 // never take each other's. It lands in a gitignored `.env.local`, which `vp dev` loads
 // over the `.env`. `ensure` (run ahead of `pnpm dev`) writes it on first use;
 // the main checkout keeps port 3000. `--print` (`pnpm dev:url`) prints the URL,
-// so nobody has to open `.env.local`, which agents are denied.
+// so nobody has to open `.env.local`, which agents are denied. A project whose worktrees need
+// more than a port, such as a fake service turned on, commits it as `worktree.env`: no secrets.
 
 const PORT_MIN = 5200;
 const PORT_SPAN = 800;
 const ENV_LOCAL = ".env.local";
+const WORKTREE_ENV = "worktree.env";
 
 // A hash of the worktree's directory name picks the starting port, so a
 // worktree keeps its port across re-runs; a port another worktree's
@@ -80,10 +82,14 @@ function isMainCheckout(root: string): boolean {
   );
 }
 
-/** An `.env.local` with `port` added below what it has. */
-export function withPort(content: string, port: number): string {
-  const kept = content === "" || content.endsWith("\n") ? content : `${content}\n`;
-  return kept + renderEnvLocal(port);
+const endLine = (text: string) => (text === "" || text.endsWith("\n") ? text : `${text}\n`);
+
+/**
+ * An `.env.local` with `port` added below what it has, and the project's worktree `settings`
+ * above it: the last value of a name wins, so what the file already sets stands.
+ */
+export function withPort(content: string, port: number, settings = ""): string {
+  return endLine(settings) + endLine(content) + renderEnvLocal(port);
 }
 
 // Writes the worktree's port to its `.env.local` when that sets none; returns the port it wrote.
@@ -107,7 +113,10 @@ function ensure(): number | undefined {
   );
   const port = choosePort(path.basename(root), claimed);
 
-  writeFileSync(envLocalPath, withPort(content, port));
+  const settingsPath = path.join(root, WORKTREE_ENV);
+  const settings = existsSync(settingsPath) ? readFileSync(settingsPath, "utf8") : "";
+
+  writeFileSync(envLocalPath, withPort(content, port, settings));
   return port;
 }
 
