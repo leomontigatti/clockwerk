@@ -8,7 +8,7 @@ import { orMissing } from "#/components/records/parts.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Card, CardAction, CardContent, CardHeader } from "#/components/ui/card.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import {
   DataList,
   DataListItem,
@@ -143,7 +143,8 @@ export const MissingRecord = (props: { title: string; children: ReactNode }) => 
 
 export const RecordCard = (props: { title: string; action?: ReactNode; children: ReactNode }) => (
   <Card>
-    <CardHeader title={props.title}>
+    <CardHeader>
+      <CardTitle>{props.title}</CardTitle>
       {props.action && <CardAction>{props.action}</CardAction>}
     </CardHeader>
     <CardContent>{props.children}</CardContent>

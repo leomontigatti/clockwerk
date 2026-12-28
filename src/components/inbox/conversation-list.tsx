@@ -93,9 +93,7 @@ export function ConversationList() {
               <ToggleGroupItem key={value} value={value}>
                 {label}
                 {count > 0 && (
-                  <Badge size="sm" variant={value === "unread" ? "default" : "secondary"}>
-                    {count}
-                  </Badge>
+                  <Badge variant={value === "unread" ? "primary" : "secondary"}>{count}</Badge>
                 )}
               </ToggleGroupItem>
             );
@@ -172,7 +170,7 @@ function ConversationItem(props: { conversation: ConversationSummary; now: numbe
           {hasUnsent && <Badge variant="destructive">Sin enviar</Badge>}
           {conversation.visibility === "ignored" && <Badge variant="secondary">Ignorada</Badge>}
           {unread > 0 && (
-            <Badge size="sm" aria-label={`${unread} sin leer`}>
+            <Badge variant="primary" aria-label={`${unread} sin leer`}>
               {unread}
             </Badge>
           )}

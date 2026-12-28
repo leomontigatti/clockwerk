@@ -1,0 +1,34 @@
+# clockwerk's own style guide
+
+How the interface looks and behaves is in the shared [ui-guide.md](ui-guide.md) and
+[ui-forms.md](ui-forms.md). This page holds only clockwerk's names, the component that plays each
+part, and where it differs. Here it wins over them; lint wins over all three.
+
+## Names
+
+- **The home page is the inbox**: `/` goes to `/conversaciones`.
+- **The menu is five links and no groups**: `Conversaciones`, `Clientes`, `Vehículos`,
+  `Presupuestos` and `WhatsApp`. Under them, on every screen, `Computadora` shows whether the office
+  computer is connected and opens `/whatsapp`.
+- **Badges**: a quote's status (GLOSSARY.md, `quoteStatuses`), `Incompleto` on a record that lacks a
+  fact, `Sin enviar`, `Ignorada` and `Oculta` on a conversation, and a `primary` count of unread
+  messages.
+
+## Which component plays each part
+
+| Part                          | Component                                            |
+| ----------------------------- | ---------------------------------------------------- |
+| The page's header             | `PageHeader`, `src/components/page-header.tsx`       |
+| A list                        | `DataTable`, `src/components/records/data-table.tsx` |
+| A record's page and its cards | `src/components/records/record-page.tsx`             |
+| An empty state                | `src/components/empty-state.tsx`                     |
+| A form's fields               | `src/components/records/parts.tsx`                   |
+| A long form's steps           | `src/components/records/wizard-steps.tsx`            |
+| The inbox                     | `src/components/inbox/`                              |
+
+## Where it differs
+
+- **Every control is a UI SDK part**, a link in the menu included, because the assistant sees no other
+  ([coding-standards.md](coding-standards.md#components)).
+- **What reaches a customer, deletes or closes says so in `data-agent-confirm`**, so the assistant asks
+  a person first (ADR-0001).

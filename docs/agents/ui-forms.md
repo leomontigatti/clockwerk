@@ -49,6 +49,9 @@ two fit the project's own [style-guide.md](style-guide.md).
   asked for is Argentine, so there is no country to pick. Typing takes digits alone; a pasted number
   is cleaned to its ten (`+54 9 351 555-1234`, `0351 15 555-1234`). A number that is not Argentine,
   already saved or arriving with a conversation, shows whole and read-only, and a save keeps it.
+- **A saved phone reads `351 555-1234`**: the area code, a space, and the number with its hyphen. An area
+  code has two, three or four digits (`11 5555-1234`, `3547 55-1234`), so `libphonenumber-js` finds where
+  it ends, never a fixed position. A number that is not Argentine reads with its country code.
 - **A date is typed `dd/mm/aaaa` and a time `HH:mm`**, never in the browser's own control
   (`ui/no-native-date-input`), drawn in its language and clock.
 - **A password is hidden as typed**, with an eye that shows it and no strength meter.

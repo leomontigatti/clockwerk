@@ -27,14 +27,13 @@ no assistant inside the app; clockwerk does.
 
 - UI SDK is a beta (`0.1.0-beta.26`), and its drag and drop between lists is
   marked experimental. Pin it exactly and upgrade on purpose.
-- UI SDK's parts have no style. We first styled each one ourselves; since
-  2026-12-25 they come from [shadcn.io](https://www.shadcn.io)'s UI SDK
-  components, copied into `src/components/ui/`, with mirana's tokens
-  ([the owner's pick](https://github.com/leomontigatti/clockwerk/issues/3#issuecomment-8070870314)).
-  They are UI SDK's parts underneath, so the assistant sees them, and they
-  spare us the chat, the sidebar and the rest of the kit. The price is code we
-  did not write in the repository, under a few relaxed lint rules
-  (`vite.config.ts`), updated by hand.
+- UI SDK's parts have no style. From 2026-12-25 the styled ones came from
+  [shadcn.io](https://www.shadcn.io), copied into `src/components/ui/`. Since 2026-12-28 they are
+  replaced, a group at a time, by a library of our own that the sibling projects share through
+  [stack](https://github.com/leomontigatti/stack): UI SDK's parts (Apache-2.0) with shadcn/ui's looks
+  (MIT). shadcn.io's terms contradict each other on commercial use, and a shared copy keeps the
+  projects alike. Until the last group lands, the copies that remain keep a few relaxed lint rules
+  (`vite.config.ts`).
 - The bridge works only in an open browser tab. Whatever must happen with no tab
   open (reading messages, proposals, lead moves) runs on the server.
 - Customers' messages reach the model that operates the screen, so sending,

@@ -80,15 +80,11 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
   other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
   `Button` with the `Link` in `render`; where another part gives the look (`Item`,
   `SidebarMenuButton`, `AttachmentTrigger`), it is UI SDK's bare `Button` inside that part's `render`.
-- **`src/components/ui/` holds shadcn.io's components**, copied in (ADR-0001). Look there first,
-  then on [shadcn.io](https://www.shadcn.io/llms.txt), before styling a part yourself. Compose
-  them in `src/components/`; edit a copy only for its Spanish labels, its tones or a fix.
-- **Adding or updating one**: `pnpm dlx shadcn@latest add "https://www.shadcn.io/r/<name>.json?token=…"`.
-  The token is the owner's and secret: ask for it, and never print, write or commit it. Before you
-  commit, read the diff:
-  - put back our edits to any file it overwrote;
-  - drop colours and keyframes it added to `src/styles.css`, unless the component uses them;
-  - translate the labels it shows or gives a screen reader.
+- **`src/components/ui/` is moving to the shared library**, a group of components at a time. The ones
+  stack shares (`files-ui-sdk/` there, and `pnpm check:stack` names an edited one) change only in stack.
+  The rest were copied from shadcn.io and are replaced as each group lands: take nothing more from
+  there. Edit one only for a fix, its Spanish labels or its tones. For a part neither has, read UI
+  SDK's `ui-sdk` skill, and ask before you add it.
 - **Every control has a name**: a `FieldLabel`, its text, or an `aria-label` when it shows only an
   icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
 - **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
@@ -96,7 +92,7 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 - **What lint holds for every screen** is the `ui` rules in `scripts/oxlint-ui-rules.mjs`, a copy from
   stack: a date a person reads is written by `src/lib/dates.ts`; no em dash in copy; no key handler of our
   own; a form takes `method="post"` and `noValidate`; a dialog stays mounted and opens with `open`.
-- The look is mirana's: its tokens are in `src/styles.css`.
+- The look is in [style-guide.md](style-guide.md); its tokens are in `src/styles.css`.
 
 ## React
 
