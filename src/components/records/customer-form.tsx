@@ -60,6 +60,8 @@ function problemOf(key: PropertyKey, written: Record<Key, string>) {
     : "Hasta 200 caracteres.";
 }
 
+const addressExample = "Av. Colón 1234, Córdoba";
+
 const ivaItems = [
   { value: "", label: "Sin condición de IVA" },
   ...ivaConditions.map((value) => ({ value, label: ivaLabels[value] })),
@@ -160,11 +162,21 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
         >
           <PhoneInput value={written.phone} onValueChange={field("phone").onChange} />
         </Field>
-        <TextField label="Email" inputMode="email" {...field("email")} />
-        <TextField label="Domicilio de entrega" {...field("deliveryAddress")} />
+        <TextField
+          label="Email"
+          inputMode="email"
+          placeholder="nombre@ejemplo.com"
+          {...field("email")}
+        />
+        <TextField
+          label="Domicilio de entrega"
+          placeholder={addressExample}
+          {...field("deliveryAddress")}
+        />
         <TextField label="Razón social" {...field("legalName")} />
         <TextField
           label="CUIT o DNI"
+          placeholder="20123456780"
           {...field("taxId")}
           warning={sameTaxId && `${sameTaxId.name} tiene el mismo número.`}
         />
@@ -175,7 +187,11 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
             onValueChange={field("ivaCondition").onChange}
           />
         </Field>
-        <TextField label="Domicilio fiscal" {...field("fiscalAddress")} />
+        <TextField
+          label="Domicilio fiscal"
+          placeholder={addressExample}
+          {...field("fiscalAddress")}
+        />
       </div>
       <DialogFooter>
         <Button variant="outline" disabled={saving.isPending} onClick={() => leave(onCancel)}>

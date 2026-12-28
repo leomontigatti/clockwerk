@@ -226,11 +226,12 @@ function VehicleInputs(props: {
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField required label="Marca" {...field("brand")} />
       <TextField required label="Modelo" {...field("model")} />
-      <TextField label="Año" inputMode="numeric" {...field("year")} />
+      <TextField label="Año" inputMode="numeric" placeholder="2015" {...field("year")} />
       <TextField label="Motor o versión" {...field("engine")} />
-      <TextField label="Patente" {...field("licencePlate")} />
+      <TextField label="Patente" placeholder="AB123CD" {...field("licencePlate")} />
       <TextField
         label="VIN o chasis"
+        placeholder="9BD00000000123456"
         {...field("vin")}
         warning={isOddVin(written.vin) && "Van 17 letras y números."}
       />

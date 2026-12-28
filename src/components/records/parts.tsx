@@ -86,12 +86,19 @@ export function TextField(
     onChange: (value: string) => void;
     required?: boolean;
     inputMode?: "numeric" | "tel" | "email";
+    /** An example, where the label does not make the format obvious. */
+    placeholder?: string;
   },
 ) {
-  const { value, onChange, required = false, inputMode, ...field } = props;
+  const { value, onChange, required = false, inputMode, placeholder, ...field } = props;
   return (
     <Field optional={!required} {...field}>
-      <Input value={value} onValueChange={onChange} inputMode={inputMode} />
+      <Input
+        value={value}
+        onValueChange={onChange}
+        inputMode={inputMode}
+        placeholder={placeholder}
+      />
     </Field>
   );
 }
