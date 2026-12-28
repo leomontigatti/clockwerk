@@ -31,11 +31,14 @@ export const TableRow = ({ className, ...props }: ComponentProps<"tr">) => (
 export const TableHead = ({ className, ...props }: ComponentProps<"th">) => (
   <th
     scope="col"
-    className={cn("h-10 px-2.5 text-start align-middle font-medium whitespace-nowrap", className)}
+    className={cn(
+      "h-10 px-2 text-start align-middle font-medium whitespace-nowrap sm:px-2.5",
+      className,
+    )}
     {...props}
   />
 );
 
 export const TableCell = ({ className, ...props }: ComponentProps<"td">) => (
-  <td className={cn("px-2.5 py-2 align-middle whitespace-nowrap", className)} {...props} />
+  <td className={cn("px-2 py-2 align-middle whitespace-nowrap sm:px-2.5", className)} {...props} />
 );
