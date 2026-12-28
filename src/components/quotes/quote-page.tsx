@@ -110,7 +110,7 @@ function DraftPage({ open }: { open: OpenQuote }) {
               />
               <Field
                 label="Válido por"
-                problem={draft.wrong.has("validDays") && "Escribí cuántos días, en números."}
+                problem={draft.wrong.has("validDays") && "Entre 1 y 365 días."}
               >
                 <InputGroup>
                   <InputGroupInput

@@ -76,8 +76,8 @@ After GOV.UK's [validation pattern](https://design-system.service.gov.uk/pattern
   the user learns what is missing. While saving it is disabled, with a spinner, and so are the others.
 - **Each error sits under its field**, and focus goes to the first. It stays until the next submit, and
   no summary repeats it. The input is `aria-invalid` and points at it with `aria-describedby`.
-- **An empty required field says `Este campo es obligatorio.`** A wrong one says what is wrong, with an
-  example.
+- **An empty required field says `Este campo es obligatorio.`** A wrong one says what to do in a few
+  words (`Ingresá 10 números.`), with no example, and never repeats the hint above it.
 - **A server refusal about one field shows under that field**; any other is an alert above the form, and
   takes the focus. When a record is what blocks it, the refusal names and links it.
 - **A refusal keeps everything the user typed.**

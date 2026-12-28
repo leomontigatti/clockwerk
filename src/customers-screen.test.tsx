@@ -308,7 +308,7 @@ describe("a customer's form", () => {
     write(/Nombre/, "Nora Ejemplo");
     write(/Teléfono/, "11 0000-0102");
     await screen.findByText("Taller Prueba tiene el mismo teléfono.");
-    press("Guardar");
+    press("Crear cliente");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/clientes/new"));
     expect(server.saveNewCustomer.mock.calls).toMatchObject([
@@ -324,12 +324,12 @@ describe("a customer's form", () => {
     await open("/clientes/lucia");
     press("Editar");
     write(/Email/, "lucia@");
-    press("Guardar");
-    await screen.findByText("Revisá el email: parece incompleto.");
+    press("Guardar cambios");
+    await screen.findByText("Revisá el email.");
     expect(server.saveCustomer).not.toHaveBeenCalled();
 
     write(/Email/, "lucia@prueba.example.com");
-    press("Guardar");
+    press("Guardar cambios");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(server.saveCustomer.mock.calls).toMatchObject([
       [
@@ -345,7 +345,7 @@ describe("a customer's form", () => {
     server.saveNewCustomer.mockRejectedValueOnce(new Error("down"));
     press("Nuevo cliente");
     write(/Nombre/, "Nora Ejemplo");
-    press("Guardar");
+    press("Crear cliente");
 
     await screen.findByText("No pudimos guardar. Probá de nuevo.");
     expect(screen.getByRole("textbox", { name: /Nombre/ })).toHaveProperty("value", "Nora Ejemplo");
@@ -361,7 +361,7 @@ describe("a vehicle's form", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
     write(/Nombre/, "Nora Ejemplo");
-    press("Guardar");
+    press("Crear cliente");
 
     await screen.findByRole("textbox", { name: /Marca/ });
     write(/Marca/, "Fiat");
@@ -378,13 +378,13 @@ describe("a vehicle's form", () => {
     await open("/vehiculos/ka");
     press("Editar");
     write(/Año/, "09");
-    press("Guardar");
-    await screen.findByText("Escribí el año con 4 números.");
+    press("Guardar cambios");
+    await screen.findByText("Ingresá 4 números.");
     expect(server.saveVehicle).not.toHaveBeenCalled();
 
     write(/Año/, "");
     await pickCustomer(/Taller Prueba/);
-    press("Guardar");
+    press("Guardar cambios");
     await waitFor(() => expect(server.saveVehicle).toHaveBeenCalledTimes(1));
     expect(server.saveVehicle.mock.calls).toMatchObject([
       [{ data: { vehicleId: "ka", customerId: "taller", brand: "Ford", year: null } }],
@@ -429,7 +429,7 @@ describe("beside a conversation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Vincular un cliente" }));
     fireEvent.click(await screen.findByRole("combobox", { name: "Cliente" }));
     fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
-    press("Guardar");
+    press("Crear cliente");
 
     await waitFor(() => expect(server.saveNewCustomer).toHaveBeenCalledTimes(1));
     expect(server.saveNewCustomer.mock.calls).toMatchObject([

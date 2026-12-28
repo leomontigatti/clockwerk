@@ -35,7 +35,7 @@ export const customerFrom = (typed: string): CustomerStart =>
   /\p{L}/u.test(typed) ? { name: typed } : { phone: typed };
 
 const problems: Partial<Record<Key, string>> = {
-  email: "Revisá el email: parece incompleto.",
+  email: "Revisá el email.",
 };
 function problemOf(key: Key, text: string) {
   if (key === "phone") {
@@ -44,7 +44,7 @@ function problemOf(key: Key, text: string) {
   if (text.trim() === "") {
     return "Este campo es obligatorio.";
   }
-  return text.trim().length > 200 ? "Es muy largo: van hasta 200 caracteres." : problems[key];
+  return text.trim().length > 200 ? "Hasta 200 caracteres." : problems[key];
 }
 
 const ivaItems = [
@@ -163,7 +163,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
           Cancelar
         </Button>
         <Button type="submit" pending={saving.isPending}>
-          Guardar
+          {id ? "Guardar cambios" : "Crear cliente"}
         </Button>
       </DialogFooter>
     </form>

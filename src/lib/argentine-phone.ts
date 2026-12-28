@@ -36,10 +36,12 @@ export const phoneFieldValue = (saved: string | null) =>
 export const isForeignPhone = isForeign;
 
 /** Why a field that is not empty cannot be saved, or `null`. */
-export const phoneProblem = (value: string) =>
-  value === "" || isForeign(value) || tenDigits.test(value)
-    ? null
-    : `Ingresá 10 números: el código de área sin 0 y el número sin 15, por ejemplo ${phonePlaceholder}.`;
+export function phoneProblem(value: string): string | null {
+  if (value === "" || isForeign(value) || tenDigits.test(value)) {
+    return null;
+  }
+  return value.length === 10 ? "Revisá el código de área." : "Ingresá 10 números.";
+}
 
 /** The field's value in E.164, as a mobile, or `null` when it is empty or has a problem. */
 export function phoneToSave(value: string): string | null {

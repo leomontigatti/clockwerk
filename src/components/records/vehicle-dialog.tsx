@@ -182,7 +182,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
           </Button>
         ) : (
           <Button key="save" type="submit" pending={saving.isPending}>
-            {isNew ? "Crear vehículo" : "Guardar"}
+            {isNew ? "Crear vehículo" : "Guardar cambios"}
           </Button>
         )}
       </DialogFooter>
@@ -197,9 +197,9 @@ function VehicleInputs(props: {
 }) {
   const { written, onChange, wrong } = props;
   const field = (key: keyof Written) => {
-    let problem = "Es muy largo: van hasta 200 caracteres.";
+    let problem = "Hasta 200 caracteres.";
     if (key === "year") {
-      problem = "Escribí el año con 4 números.";
+      problem = "Ingresá 4 números.";
     } else if (written[key].trim() === "") {
       problem = "Este campo es obligatorio.";
     }
@@ -219,7 +219,7 @@ function VehicleInputs(props: {
       <TextField
         label="VIN o chasis"
         {...field("vin")}
-        warning={isOddVin(written.vin) && "Un VIN tiene 17 letras y números. Revisalo."}
+        warning={isOddVin(written.vin) && "Van 17 letras y números."}
       />
     </div>
   );

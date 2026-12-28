@@ -54,7 +54,7 @@ test("a phone goes to the field and back, and a foreign one as it was", () => {
 test("a number short of its ten digits, or with no such area code, is a problem", () => {
   expect(phoneProblem("")).toBeNull();
   expect(phoneProblem("3515551234")).toBeNull();
-  expect(phoneProblem("351555")).toContain("10 números");
-  expect(phoneProblem("1555551234")).toContain("10 números");
+  expect(phoneProblem("351555")).toBe("Ingresá 10 números.");
+  expect(phoneProblem("1555551234")).toBe("Revisá el código de área.");
   expect(phoneToSave("351555")).toBeNull();
 });
