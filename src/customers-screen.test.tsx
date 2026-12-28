@@ -167,7 +167,7 @@ const names = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+    .map((row) => within(row).getByRole("link").textContent);
 async function pickCustomer(name: RegExp) {
   const field = await screen.findByRole("combobox", { name: "Cliente" });
   fireEvent.click(field);
@@ -187,7 +187,7 @@ describe("the customers' list", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Incompleto" }));
     await waitFor(() => expect(names()).toEqual(["Lucía Muestra"]));
     press("Filtrar por Estado: Incompleto");
-    fireEvent.click(await screen.findByRole("option", { name: "Limpiar filtro" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Limpiar filtro" }));
 
     const header = await screen.findByRole("columnheader", { name: /Nombre/ });
     fireEvent.click(within(header).getByRole("button"));
@@ -240,6 +240,12 @@ describe("a list's pages and filters", () => {
     server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Renault" })]));
     await signal();
     await waitFor(() => expect(names()).toHaveLength(2));
+
+    server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Fiat" })]));
+    await signal();
+    press("Filtrar por Marca");
+    await screen.findByRole("option", { name: "Fiat", selected: false });
+    expect(names()).toHaveLength(2);
   });
 
   it("tells apart two customers with the same name", async () => {

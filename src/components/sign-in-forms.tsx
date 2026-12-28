@@ -1,4 +1,3 @@
-import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -75,7 +74,6 @@ function SignInForm(props: {
     >
       {props.error && (
         <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
           <AlertTitle>{props.error}</AlertTitle>
         </Alert>
       )}

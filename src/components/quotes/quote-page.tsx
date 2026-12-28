@@ -1,13 +1,4 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  CalendarClockIcon,
-  CalendarIcon,
-  CarIcon,
-  CircleAlertIcon,
-  SendIcon,
-  TriangleAlertIcon,
-  UsersIcon,
-} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { LineEditor, LineTable } from "#/components/quotes/line-editor.tsx";
@@ -19,8 +10,10 @@ import {
 } from "#/components/quotes/quote-actions.tsx";
 import { StatusBadge, quoteRow } from "#/components/quotes/quote-table.tsx";
 import { RecordLink } from "#/components/records/parts.tsx";
-import { Facts, MissingRecord, RecordCard, RecordPage } from "#/components/records/record-page.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { MissingRecord, RecordPage } from "#/components/records/record-page.tsx";
+import { Facts } from "#/components/ui/facts.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
@@ -78,21 +71,15 @@ function DraftPage({ open }: { open: OpenQuote }) {
         <>
           {why !== null && (
             <Alert variant="warning">
-              <TriangleAlertIcon aria-hidden />
               <AlertTitle>Todavía no se puede enviar</AlertTitle>
-              <AlertDescription>
-                {why}
-                {open.unready === "anotherCustomersVehicle" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-2 flex"
-                    onClick={() => draft.edit({})}
-                  >
+              <AlertDescription>{why}</AlertDescription>
+              {open.unready === "anotherCustomersVehicle" && (
+                <AlertAction>
+                  <Button variant="link" onClick={() => draft.edit({})}>
                     Dejarlo sin vehículo
                   </Button>
-                )}
-              </AlertDescription>
+                </AlertAction>
+              )}
             </Alert>
           )}
         </>
@@ -101,7 +88,7 @@ function DraftPage({ open }: { open: OpenQuote }) {
         <>
           <RecordCard title="Datos">
             <Facts facts={[whomFact(open), dayFact(open)]} />
-            <div className="flex flex-col gap-4 pt-3">
+            <div className="flex flex-col gap-4 pt-4">
               <VehicleChoice
                 customerId={quote.customer?.id ?? null}
                 value={draft.written.vehicleId}
@@ -177,9 +164,8 @@ function SentPage({ open }: { open: OpenQuote }) {
               facts={[
                 whomFact(open),
                 {
-                  icon: CarIcon,
                   label: "Vehículo",
-                  missing: "Sin vehículo",
+                  missing: "Ninguno",
                   value: vehicle && (
                     <RecordLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
                       {vehicleName(vehicle)}
@@ -187,7 +173,6 @@ function SentPage({ open }: { open: OpenQuote }) {
                   ),
                 },
                 {
-                  icon: CalendarClockIcon,
                   label: "Validez",
                   value: `Válido por ${quote.validDays} ${quote.validDays === 1 ? "día" : "días"}`,
                 },
@@ -195,7 +180,6 @@ function SentPage({ open }: { open: OpenQuote }) {
                 ...(message?.status
                   ? [
                       {
-                        icon: SendIcon,
                         label: "Mensaje",
                         value: statusLabel(message.status, message.error),
                       },
@@ -231,13 +215,11 @@ const Heading = ({ number }: { number: number }) => (
 
 const Failed = ({ children }: { children: ReactNode }) => (
   <Alert variant="destructive">
-    <CircleAlertIcon aria-hidden />
     <AlertTitle>{children}</AlertTitle>
   </Alert>
 );
 
 const whomFact = ({ quote }: OpenQuote) => ({
-  icon: UsersIcon,
   label: "Cliente",
   value: quote.customer ? (
     <RecordLink to="/clientes/$id" params={{ id: quote.customer.id }}>
@@ -249,7 +231,6 @@ const whomFact = ({ quote }: OpenQuote) => ({
 });
 
 const dayFact = ({ quote, readAt }: OpenQuote) => ({
-  icon: CalendarIcon,
   label: "Fecha",
   value: quoteRow(quote, readAt).day,
 });

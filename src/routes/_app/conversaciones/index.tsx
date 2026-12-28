@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 
-import { EmptyState } from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
 
 export const Route = createFileRoute("/_app/conversaciones/")({ component: NothingOpen });
 

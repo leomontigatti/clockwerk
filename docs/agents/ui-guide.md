@@ -114,16 +114,21 @@ inset on the sidebar's background.
 - **A list of records is the project's one table**, at full width, with 40px rows.
 - **The first cell is the record's name, and only it opens the record**, so the rest of a row can be
   selected and copied. There is no actions column: every action lives on the record.
+- **On a phone the columns that matter least hide**, so the rest fits whole; it scrolls sideways only
+  when it still does not.
+- **A column sorts where that helps**, from its header: a faint double arrow, then up, down, and the
+  list's own order again. A list the server pages sorts there, over every record.
 - **One toolbar, above the table**: the search, then the filters. What shows or hides records is a
   filter, not a button in the top bar. Search text stays out of the URL: a URL ends up in logs.
 - **Every filter is a button, always shown**: a plus and its name while off; once applied, its icon,
   its name and its value as a badge. Its popover lists the values, with a search box past seven, and
   ends with `Limpiar filtro`. No button clears them all. One that must hold a value has no
   `Limpiar filtro`.
-- **A server search waits 300ms for typing to pause** and shows only the answer to the text in the
-  box: earlier rows never stand in for it.
-- **The footer counts**, `25 de 36 registros`, with the pager on the right when there is more than one
-  page. A search that stops at its best matches has no count: a muted line says there are more.
+- **The search says what it searches by** in its placeholder, has a button that clears it, and shows a
+  spinner in the magnifier's place while a server searches. That waits 300ms for typing to pause and
+  shows only the answer to the text in the box: earlier rows never stand in for it.
+- **The footer counts** the rows on this page of those that match, `25 de 36 registros`, with
+  `Página 1 de 2` and the pager on the right when there is more than one page. A search that stops at its best matches has no count: a muted line says there are more.
 - **A state every record moves through is a column** and a filter, such as a quote that is sent, then
   accepted. Any other state is a badge beside the name, only when it is out of the ordinary: no
   `Completo`, no `Activo`.
@@ -150,7 +155,11 @@ someone does next. These states look the same in every project; a project lists 
   its history, and a narrow one for its own data and the records linked to it.
 - **A card has its title and at most one action**, at the title's right: `Editar`, or a plus named by
   its tooltip.
-- **A small record inside a card is a row that opens it whole**, with no pencil.
+- **Each value goes under its name**, in two columns where they fit, with no icon to guess at. The name
+  is small and as dark as a form's label, so only what is not known is muted: `Sin cargar`. In a table,
+  away from its name, that says `Sin email`.
+- **A small record inside a card is a row that opens it whole**, with no pencil. What else can be done
+  with it there, such as unlinking it, is a button of its own at the row's end.
 - **Whoever can't edit it sees the same page without the actions.** A list links a name only for
   someone who may open the page.
 - **A page of settings is the same**: a card per setting, showing its values, each saved apart.
@@ -164,8 +173,8 @@ someone does next. These states look the same in every project; a project lists 
   `Todavía no hay clientes. Empezá creando el primero.`
 - **What to do next is a button in it**, the main one first and the rest `outline`, even when the top
   bar has the same button. Whoever may not do it sees only the first sentence.
-- **A list with no records has no search, filters or footer.** A search that finds nothing keeps them
-  and says that nothing matches.
+- **A list with no records has no search, filters or footer.** A search that finds nothing keeps them,
+  says `Sin resultados` and what to try, and offers nothing to create.
 - **It says there are none only when that is true**: when every record is archived, it says there are
   no active ones and offers `Ver archivados`.
 

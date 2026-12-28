@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircleOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import { EmptyState } from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { ConversationHeader } from "#/components/inbox/conversation-header.tsx";
 import { ConversationRecord } from "#/components/inbox/conversation-record.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
