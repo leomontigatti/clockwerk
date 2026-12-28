@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
-import { CircleAlertIcon, SearchIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -10,7 +9,6 @@ import { Button } from "#/components/ui/button.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import type { FieldProps } from "#/components/ui/field.tsx";
 import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
 // The small parts the records' screens and forms share.
@@ -59,27 +57,6 @@ export const RecordLink = (props: LinkProps & { children: ReactNode }) => {
 export const orMissing = (text: string | null, missing: string) =>
   text ?? <span className="text-muted-foreground">{missing}</span>;
 
-export function SearchBox(props: {
-  label: string;
-  placeholder: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <InputGroup>
-      <InputGroupInput
-        aria-label={props.label}
-        placeholder={props.placeholder}
-        value={props.value}
-        onValueChange={props.onChange}
-      />
-      <InputGroupAddon>
-        <SearchIcon aria-hidden />
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
-
 export function TextField(
   props: Pick<FieldProps, "hint" | "label" | "problem" | "warning"> & {
     value: string;
@@ -106,7 +83,6 @@ export function TextField(
 /** What a form says when what it holds was not saved. */
 export const NotSaved = () => (
   <Alert variant="destructive">
-    <CircleAlertIcon aria-hidden />
     <AlertTitle>No pudimos guardar. Probá de nuevo.</AlertTitle>
   </Alert>
 );

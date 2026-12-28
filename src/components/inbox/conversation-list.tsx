@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
-import { MessagesSquareIcon, SearchIcon } from "lucide-react";
+import { MessagesSquareIcon } from "lucide-react";
 import { useState } from "react";
 
-import { EmptyState } from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
 import { MessageStatusIcon } from "#/components/inbox/message-status.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
+import { SearchInput } from "#/components/ui/search-input.tsx";
 import {
   Item,
   ItemActions,
@@ -52,26 +52,24 @@ export function ConversationList() {
   const [typed, setTyped] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const search = useDebounced(typed.trim(), 250);
-  const { data, isError } = useQuery(conversationsQuery({ filter, search, limit }));
+  const { data, isError, isPlaceholderData } = useQuery(
+    conversationsQuery({ filter, search, limit }),
+  );
 
   return (
     <>
       <PageHeader title="Conversaciones" />
       <div className="flex flex-col gap-2 p-3">
-        <InputGroup>
-          <InputGroupInput
-            aria-label="Buscar conversación"
-            placeholder="Buscar por nombre o teléfono"
-            value={typed}
-            onValueChange={(value) => {
-              setTyped(value);
-              setLimit(pageSize);
-            }}
-          />
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-        </InputGroup>
+        <SearchInput
+          label="Buscar conversación"
+          placeholder="Buscar por nombre o teléfono"
+          value={typed}
+          isSearching={isPlaceholderData}
+          onChange={(value) => {
+            setTyped(value);
+            setLimit(pageSize);
+          }}
+        />
         <ToggleGroup
           aria-label="Qué conversaciones ver"
           variant="outline"

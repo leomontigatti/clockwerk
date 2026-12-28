@@ -1,17 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  BuildingIcon,
-  IdCardIcon,
-  LinkIcon,
-  MailIcon,
-  MapPinIcon,
-  MessagesSquareIcon,
-  PhoneIcon,
-  PlusIcon,
-  ReceiptTextIcon,
-  TruckIcon,
-} from "lucide-react";
+import { LinkIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
 
 import { QuotesCard } from "#/components/quotes/quote-table.tsx";
 import { NewQuoteButton } from "#/components/quotes/quote-wizard.tsx";
@@ -20,17 +9,17 @@ import { LinkConversationDialog } from "#/components/records/link-dialog.tsx";
 import { IconButton } from "#/components/records/parts.tsx";
 import {
   ActionsMenu,
-  CompletenessBadge,
+  IncompleteBadge,
   EditButton,
-  Facts,
   IncompleteAlert,
   MissingRecord,
-  RecordCard,
   RecordPage,
 } from "#/components/records/record-page.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { Facts } from "#/components/ui/facts.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
@@ -51,7 +40,7 @@ export function CustomerPage({ customerId }: { customerId: string }) {
     <RecordPage
       title={customer.name}
       parent={{ label: "Clientes", to: "/clientes" }}
-      status={lacks.length > 0 && <CompletenessBadge lacks={lacks} />}
+      status={<IncompleteBadge lacks={lacks} />}
       alert={<IncompleteAlert what="Cliente" lacks={lacks} />}
       actions={
         <>
@@ -86,40 +75,28 @@ export function CustomerPage({ customerId }: { customerId: string }) {
             <Facts
               facts={[
                 {
-                  icon: PhoneIcon,
                   label: "Teléfono",
-                  missing: "Sin teléfono",
                   value: customer.phone && formatPhone(customer.phone),
                 },
-                { icon: MailIcon, label: "Email", missing: "Sin email", value: customer.email },
+                { label: "Email", value: customer.email },
                 {
-                  icon: TruckIcon,
                   label: "Domicilio de entrega",
-                  missing: "Sin domicilio de entrega",
                   value: customer.deliveryAddress,
                 },
                 {
-                  icon: BuildingIcon,
                   label: "Razón social",
-                  missing: "Sin razón social",
                   value: customer.legalName,
                 },
                 {
-                  icon: IdCardIcon,
                   label: "CUIT o DNI",
-                  missing: "Sin CUIT o DNI",
                   value: customer.taxId,
                 },
                 {
-                  icon: ReceiptTextIcon,
                   label: "Condición de IVA",
-                  missing: "Sin condición de IVA",
                   value: customer.ivaCondition && ivaLabels[customer.ivaCondition],
                 },
                 {
-                  icon: MapPinIcon,
                   label: "Domicilio fiscal",
-                  missing: "Sin domicilio fiscal",
                   value: customer.fiscalAddress,
                 },
               ]}

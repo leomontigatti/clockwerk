@@ -1,88 +1,66 @@
-import { cva, type VariantProps } from "class-variance-authority";
-import type React from "react";
-import { cn } from "#/lib/utils.ts";
+import { cn } from "cn";
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 
-/*
- * A message in the page's flow, announced when it appears (`role="alert"`;
- * pass `role="status"` for one that shouldn't interrupt). An icon as its
- * first child sits beside the title and description; an `AlertAction` sits
- * at its end. Each tone is mirana's: its tint, its text and a coloured icon.
- */
-export const alertVariants = cva(
-  "grid gap-0.5 rounded-lg border px-2.5 py-2 text-start text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pe-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg:not([class*='size-'])]:size-4 group/alert relative w-full",
-  {
-    defaultVariants: {
-      variant: "default",
-    },
-    variants: {
-      variant: {
-        default: "bg-card text-card-foreground",
-        destructive:
-          "border-destructive/15 bg-destructive/10 text-destructive-foreground dark:border-destructive/25 dark:bg-destructive/15 *:data-[slot=alert-description]:text-current/80 [&_svg]:text-destructive",
-        info: "border-info/15 bg-info/10 text-info-foreground dark:border-info/25 dark:bg-info/15 *:data-[slot=alert-description]:text-current/80 [&_svg]:text-info",
-        success:
-          "border-success/15 bg-success/10 text-success-foreground dark:border-success/25 dark:bg-success/15 *:data-[slot=alert-description]:text-current/80 [&_svg]:text-success",
-        warning:
-          "border-warning/15 bg-warning/10 text-warning-foreground dark:border-warning/25 dark:bg-warning/15 *:data-[slot=alert-description]:text-current/80 [&_svg]:text-warning",
-      },
-    },
-  },
-);
+import { tones } from "#/components/ui/tones.ts";
 
-type Variants = VariantProps<typeof alertVariants>;
+// Look: shadcn/ui's alert (MIT, LICENSE-shadcn-ui.txt), with a state's colours from `tones`. Every
+// alert says what kind of message it is, so `variant` has no default, and draws that kind's icon.
 
-export interface AlertProps extends React.ComponentProps<"div"> {
-  variant?: Exclude<Variants["variant"], null>;
-}
+const icons = {
+  destructive: CircleAlertIcon,
+  info: InfoIcon,
+  success: CircleCheckIcon,
+  warning: TriangleAlertIcon,
+};
 
-export const Alert = (props: AlertProps) => {
-  const { variant = "default", className, role = "alert", ...rest } = props;
-
+/** It is read out as it appears; `role="status"` for one that should not interrupt. */
+export function Alert({
+  className,
+  variant,
+  children,
+  ...props
+}: ComponentProps<"div"> & { variant: keyof typeof icons }) {
+  const Icon = icons[variant];
   return (
     <div
-      className={cn(alertVariants({ variant }), className)}
+      role="alert"
       data-slot="alert"
       data-variant={variant}
-      role={role}
-      {...rest}
-    />
-  );
-};
-
-export const AlertTitle = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
-
-  return (
-    <div
       className={cn(
-        "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
+        "grid w-full grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2.5 text-sm sm:has-data-[slot=alert-action]:grid-cols-[auto_1fr_auto]",
+        tones[variant].surface,
         className,
       )}
-      data-slot="alert-title"
-      {...rest}
-    />
+      {...props}
+    >
+      <Icon aria-hidden="true" className={cn("size-4", tones[variant].icon)} />
+      {children}
+    </div>
   );
-};
+}
 
-export const AlertDescription = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
+export const AlertTitle = ({ className, ...props }: ComponentProps<"div">) => (
+  <div data-slot="alert-title" className={cn("col-start-2 font-medium", className)} {...props} />
+);
 
-  return (
-    <div
-      className={cn(
-        "text-muted-foreground text-sm text-balance md:text-pretty [&_p:not(:last-child)]:mb-4 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
-        className,
-      )}
-      data-slot="alert-description"
-      {...rest}
-    />
-  );
-};
+/** The title's colour, lighter. Nothing in it is clickable: that is the alert's action. */
+export const AlertDescription = ({ className, ...props }: ComponentProps<"div">) => (
+  <div
+    data-slot="alert-description"
+    className={cn("col-start-2 text-current/80", className)}
+    {...props}
+  />
+);
 
-export const AlertAction = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
-
-  return (
-    <div className={cn("absolute top-2 end-2", className)} data-slot="alert-action" {...rest} />
-  );
-};
+/** Its buttons, `variant="link"`: at its right, or under the text on a narrow screen. */
+export const AlertAction = ({ className, ...props }: ComponentProps<"div">) => (
+  <div
+    data-slot="alert-action"
+    className={cn(
+      "col-start-2 mt-1 flex flex-wrap gap-x-4 gap-y-1 *:data-[slot=button]:h-auto *:data-[slot=button]:p-0 *:data-[slot=button]:text-current sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:self-center",
+      className,
+    )}
+    {...props}
+  />
+);

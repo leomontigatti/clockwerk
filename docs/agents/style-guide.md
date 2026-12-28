@@ -16,19 +16,20 @@ part, and where it differs. Here it wins over them; lint wins over all three.
 
 ## Which component plays each part
 
-| Part                          | Component                                            |
-| ----------------------------- | ---------------------------------------------------- |
-| The page's header             | `PageHeader`, `src/components/page-header.tsx`       |
-| A list                        | `DataTable`, `src/components/records/data-table.tsx` |
-| A record's page and its cards | `src/components/records/record-page.tsx`             |
-| An empty state                | `src/components/empty-state.tsx`                     |
-| A form's fields               | `Field` around a control, `src/components/ui/`       |
-| A field that finds a record   | `src/components/records/record-combobox.tsx`         |
-| A form over the page          | `Dialog`, `src/components/ui/dialog.tsx`             |
-| A question before an action   | `ConfirmDialog`, `src/components/ui/`                |
-| A toast                       | `toast`, `src/components/ui/toast.ts`                |
-| A long form's steps           | `src/components/records/wizard-steps.tsx`            |
-| The inbox                     | `src/components/inbox/`                              |
+| Part                         | Component                                         |
+| ---------------------------- | ------------------------------------------------- |
+| The page's header            | `PageHeader`, `src/components/page-header.tsx`    |
+| A list                       | `useList` and `DataTable`, `src/components/ui/`   |
+| A record's page              | `src/components/records/record-page.tsx`          |
+| What it knows, and its links | `Facts` and `RecordRow`, `src/components/ui/`     |
+| An empty state               | `EmptyState`, `src/components/ui/empty-state.tsx` |
+| A form's fields              | `Field` around a control, `src/components/ui/`    |
+| A field that finds a record  | `src/components/records/record-combobox.tsx`      |
+| A form over the page         | `Dialog`, `src/components/ui/dialog.tsx`          |
+| A question before an action  | `ConfirmDialog`, `src/components/ui/`             |
+| A toast                      | `toast`, `src/components/ui/toast.ts`             |
+| A long form's steps          | `src/components/records/wizard-steps.tsx`         |
+| The inbox                    | `src/components/inbox/`                           |
 
 ## Where it differs
 

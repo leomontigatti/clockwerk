@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { LinkIcon, PanelRightIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -9,11 +10,11 @@ import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
-import { IconButton, RecordLink } from "#/components/records/parts.tsx";
-import { LinkedItem } from "#/components/records/record-page.tsx";
+import { IconButton } from "#/components/records/parts.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
 import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
+import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
@@ -75,26 +76,25 @@ function Record({ conversation }: { conversation: Conversation }) {
     <div className="flex flex-col gap-5 overflow-y-auto p-4">
       <RecordPart title="Cliente">
         {customer ? (
-          <LinkedItem
-            icon={UsersIcon}
-            link={
-              <RecordLink to="/clientes/$id" params={{ id: customer.id }}>
-                {customer.name}
-              </RecordLink>
-            }
-            note={data?.customer.phone && formatPhone(data.customer.phone)}
-            action={
-              <IconButton
-                icon={UnlinkIcon}
-                label="Desvincular el cliente"
-                tooltip="Desvincular"
-                disabled={unlinking.isPending}
-                onClick={() =>
-                  unlinking.mutate({ conversationId: conversation.id, customerId: null })
-                }
-              />
-            }
-          />
+          <RecordRows>
+            <RecordRow
+              icon={UsersIcon}
+              link={<Link to="/clientes/$id" params={{ id: customer.id }} />}
+              title={customer.name}
+              description={data?.customer.phone && formatPhone(data.customer.phone)}
+              action={
+                <IconButton
+                  icon={UnlinkIcon}
+                  label="Desvincular el cliente"
+                  tooltip="Desvincular"
+                  disabled={unlinking.isPending}
+                  onClick={() =>
+                    unlinking.mutate({ conversationId: conversation.id, customerId: null })
+                  }
+                />
+              }
+            />
+          </RecordRows>
         ) : (
           <Button variant="outline" className="self-start" onClick={linking.show}>
             <LinkIcon aria-hidden /> Vincular un cliente

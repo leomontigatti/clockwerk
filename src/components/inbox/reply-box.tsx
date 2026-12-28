@@ -8,7 +8,6 @@ import {
 } from "@ui-sdk/react/file-input";
 import {
   ArrowUpIcon,
-  CircleAlertIcon,
   FileTextIcon,
   ImageIcon,
   MicIcon,
@@ -96,7 +95,6 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
     <>
       {draft.error !== null && (
         <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
           <AlertTitle>{draft.error}</AlertTitle>
         </Alert>
       )}

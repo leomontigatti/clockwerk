@@ -37,12 +37,22 @@ interface QuoteStart {
 }
 
 /** Asks whom it is for and which vehicle, but for what `from` already says. */
-export function NewQuoteButton({ from = {} }: { from?: QuoteStart }) {
+export function NewQuoteButton(props: {
+  from?: QuoteStart;
+  /** Its words on a phone too, away from the top bar. */
+  labelled?: boolean;
+}) {
   const asking = useDialog();
   return (
     <>
-      <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={asking.show} />
-      <QuoteWizard from={from} {...asking.shown} />
+      {props.labelled ? (
+        <Button onClick={asking.show}>
+          <PlusIcon aria-hidden /> Nuevo presupuesto
+        </Button>
+      ) : (
+        <HeaderButton icon={PlusIcon} label="Nuevo presupuesto" onClick={asking.show} />
+      )}
+      <QuoteWizard from={props.from ?? {}} {...asking.shown} />
     </>
   );
 }
