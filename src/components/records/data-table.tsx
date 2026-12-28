@@ -289,7 +289,7 @@ function FilterButton<Row>(props: {
           </>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-60 p-0" aria-label={label}>
+      <PopoverContent className="w-60 p-0" aria-label={label}>
         <Command
           label={`Buscar ${label.toLocaleLowerCase("es")}`}
           filter={(_value, search, texts = []) => searcher(search)({ texts, numbers: [] })}

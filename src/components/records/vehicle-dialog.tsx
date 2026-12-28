@@ -6,6 +6,7 @@ import { CustomerForm, customerFrom } from "#/components/records/customer-form.t
 import { NotSaved, TextField } from "#/components/records/parts.tsx";
 import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
@@ -36,7 +37,7 @@ export const VehicleDialog = (
   props: Editing & { open: boolean; onOpenChange: (open: boolean) => void },
 ) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-    <DialogContent size="xl">
+    <DialogContent size="wide">
       <VehicleForm {...props} onClose={() => props.onOpenChange(false)} />
     </DialogContent>
   </Dialog>
@@ -72,6 +73,11 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
       return saved.ok ? { ...saved, vehicleId: id } : saved;
     },
   );
+
+  const leave = useDialogForm({
+    values: { written, customerId },
+    isSaving: saving.isPending,
+  });
 
   function pick(picked: string | null) {
     setCustomerId(picked);
@@ -178,7 +184,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
         </>
       )}
       <DialogFooter>
-        <Button variant="outline" disabled={saving.isPending} onClick={onClose}>
+        <Button variant="outline" disabled={saving.isPending} onClick={() => leave(onClose)}>
           Cancelar
         </Button>
         {step === 0 ? (

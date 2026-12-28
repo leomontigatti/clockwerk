@@ -15,6 +15,7 @@ import { HeaderButton } from "#/components/records/record-page.tsx";
 import { VehicleForm } from "#/components/records/vehicle-dialog.tsx";
 import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
@@ -53,7 +54,7 @@ export const QuoteWizard = (props: {
   from: QuoteStart;
 }) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-    <DialogContent size="xl">
+    <DialogContent size="wide">
       <Wizard from={props.from} onClose={() => props.onOpenChange(false)} />
     </DialogContent>
   </Dialog>
@@ -69,6 +70,8 @@ function useChoice({ customerId: known, vehicleId: start, conversation }: QuoteS
   const [vehicle, setVehicle] = useState({ id: start ?? null, customerId });
   return {
     customerId,
+    /** What was chosen here, not what the conversation says meanwhile. */
+    chosen: { picked, vehicleId: vehicle.id },
     /** The conversation becomes the customer's who was picked, and the quote is for them. */
     linkTo: picked && customerId !== owner ? customerId : null,
     vehicleId: vehicle.customerId === customerId ? vehicle.id : null,
@@ -102,6 +105,8 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         : { customerId, vehicleId },
     }),
   );
+
+  const leave = useDialogForm({ values: choice.chosen, isSaving: saving.isPending });
 
   function pickCustomer(id: string | null) {
     choice.pickCustomer(id);
@@ -212,7 +217,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         </Step>
       </WizardSteps>
       <DialogFooter>
-        <Button variant="outline" disabled={saving.isPending} onClick={onClose}>
+        <Button variant="outline" disabled={saving.isPending} onClick={() => leave(onClose)}>
           Cancelar
         </Button>
         {step === 0 ? (

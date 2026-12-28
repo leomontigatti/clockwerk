@@ -9,12 +9,12 @@ import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
-import { IconButton, NotSaved, RecordLink } from "#/components/records/parts.tsx";
+import { IconButton, RecordLink } from "#/components/records/parts.tsx";
 import { LinkedItem } from "#/components/records/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
@@ -39,20 +39,18 @@ export const ConversationRecord = ({ conversation }: { conversation: Conversatio
 /** What opens the same over the conversation, where the column does not fit. */
 export const ConversationRecordButton = ({ conversation }: { conversation: Conversation }) => (
   <Sheet>
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <SheetTrigger
-            render={
-              <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
-            }
-          />
-        }
-      >
-        <PanelRightIcon aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>Ver la ficha</TooltipContent>
-    </Tooltip>
+    <IconTooltip
+      label="Ver la ficha"
+      render={
+        <SheetTrigger
+          render={
+            <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
+          }
+        />
+      }
+    >
+      <PanelRightIcon aria-hidden />
+    </IconTooltip>
     <SheetContent>
       <SheetHeader title="Ficha" />
       <Record conversation={conversation} />
@@ -63,7 +61,7 @@ export const ConversationRecordButton = ({ conversation }: { conversation: Conve
 function Record({ conversation }: { conversation: Conversation }) {
   const { customer } = conversation;
   const linking = useDialog();
-  const unlinking = useLinking();
+  const unlinking = useLinking("No pudimos desvincularlo. Probá de nuevo.");
   const { data } = useQuery({
     ...customerQuery(customer?.id ?? ""),
     enabled: customer !== null,
@@ -102,7 +100,6 @@ function Record({ conversation }: { conversation: Conversation }) {
             <LinkIcon aria-hidden /> Vincular un cliente
           </Button>
         )}
-        {unlinking.isError && <NotSaved />}
       </RecordPart>
       {vehicles.length > 0 && (
         <RecordPart title="Vehículos">
@@ -117,7 +114,7 @@ function Record({ conversation }: { conversation: Conversation }) {
       </RecordPart>
       <QuoteWizard from={{ conversation }} {...quoting.shown} />
       <Dialog {...linking.shown}>
-        <DialogContent size="xl">
+        <DialogContent size="wide">
           <LinkCustomer
             conversation={conversation}
             onClose={() => linking.shown.onOpenChange(false)}

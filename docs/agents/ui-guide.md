@@ -44,7 +44,8 @@ in the project that needs it and moves here when a second one wants it.
   mark is the exception, where it stands for that brand.
 - **A control is at least 24px a side** (WCAG 2.5.8): a small icon button widens what it catches, not
   what it shows. What a click acts on shows the pointer.
-- **A button that shows only an icon has a tooltip and an accessible name.**
+- **A button that shows only an icon has a tooltip and an accessible name**, a dialog's close button
+  included.
 - **Edges**: a field and an `outline` button have a border; a card, a list's frame and a dialog a faint
   ring; only what floats over the page has a shadow. A group of controls shares its borders, with no
   gap.
@@ -173,15 +174,16 @@ someone does next. These states look the same in every project; a project lists 
 - **The variant says what kind of message it is, not how loud**: `destructive` for an error, `warning`
   for something to fix or regret, `info` for a state to know about, such as a lock and what unlocks it,
   `success` for an outcome the screen does not show. The variant brings its own icon.
-- **A title and a description, always**, the second never repeating the first.
+- **An alert has a title and a description, always**, the second never repeating the first.
 - **An alert is for what the screen does not already say.** A tinted box loses its meaning when every
   screen has one.
 - **A page's alerts stack under the top bar, above what it holds**: the server's refusal, then the
   record's state, then the rest. None sits between a form's fields.
 - **Its action is a link-style button at its right**, under the text on a narrow screen: one, or the
   two answers to its question. Nothing in the description is clickable.
-- **A toast is the same kinds of message**, in the same colours. It goes on its own, so it never
-  carries something the user must fix.
+- **A toast is the same kinds of message**, in the same colours, at the bottom right, over any dialog.
+  It is one short line, with no description unless it adds a fact. It goes on its own, after 5
+  seconds, or 8 for a failure, so it never carries something the user must fix.
 
 ## Conversations
 

@@ -12,7 +12,6 @@ import {
   StoreIcon,
   UsersIcon,
 } from "lucide-react";
-import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
@@ -35,6 +34,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "#/components/ui/sidebar.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
 import { useMenuClosesOnNavigation } from "#/hooks/use-menu-closes-on-navigation.ts";
 import { errorClass, log } from "#/lib/log.ts";
@@ -49,15 +49,12 @@ interface Viewer {
 
 /** The organization, opening the signed-in member's account: who they are, and the way out. */
 function AccountMenu({ viewer }: { viewer: Viewer }) {
-  const [failed, setFailed] = useState(false);
-
   async function leave() {
-    setFailed(false);
     try {
       await signOut();
     } catch (error) {
       log.error("sign-out", "a sign-out threw", { error: errorClass(error) });
-      setFailed(true);
+      toast.destructive("No pudimos cerrar la sesión. Probá de nuevo.");
       return;
     }
     startNewSession("/ingresar");
@@ -82,17 +79,12 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
               </DropdownMenuGroupLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem value="sign-out" variant="destructive" onClick={() => void leave()}>
+            <DropdownMenuItem value="sign-out" destructive onClick={() => void leave()}>
               <LogOutIcon aria-hidden />
               Cerrar sesión
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {failed && (
-          <p role="alert" className="text-destructive px-2 text-sm">
-            No pudimos cerrar la sesión. Probá de nuevo.
-          </p>
-        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );

@@ -7,7 +7,6 @@ import {
   EllipsisVerticalIcon,
   EyeOffIcon,
 } from "lucide-react";
-import { useState } from "react";
 
 import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
 import { ConversationRecordButton } from "#/components/inbox/conversation-record.tsx";
@@ -19,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import type { visibilityNames } from "#/lib/conversations.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
 import { inboxKey } from "#/lib/inbox-queries.ts";
@@ -57,7 +57,6 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
 
 function VisibilityMenu({ id, visibility }: Pick<Summary, "id" | "visibility">) {
   const queryClient = useQueryClient();
-  const [failed, setFailed] = useState(false);
 
   async function change(next: Visibility) {
     const changed = await changeVisibility({
@@ -66,44 +65,39 @@ function VisibilityMenu({ id, visibility }: Pick<Summary, "id" | "visibility">) 
       log.warn("inbox", "could not change a visibility", { error: errorClass(error) });
       return { ok: false };
     });
-    setFailed(!changed.ok);
+    if (!changed.ok) {
+      toast.destructive("No pudimos cambiarla. Probá de nuevo.");
+    }
     await queryClient.invalidateQueries({ queryKey: inboxKey });
   }
 
   return (
-    <>
-      {failed && (
-        <p role="alert" className="text-destructive text-sm">
-          No pudimos cambiarla. Probá de nuevo.
-        </p>
-      )}
-      <DropdownMenu>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Opciones de la conversación"
-          render={<DropdownMenuTrigger />}
-        >
-          <EllipsisVerticalIcon aria-hidden />
-        </Button>
-        <DropdownMenuContent align="end" className="w-auto">
-          {visibility === "active" ? (
-            <DropdownMenuItem value="ignore" onClick={() => void change("ignored")}>
-              <BellOffIcon aria-hidden /> Ignorar
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem value="restore" onClick={() => void change("active")}>
-              <ArchiveRestoreIcon aria-hidden />
-              {visibility === "hidden" ? "Restaurar" : "Dejar de ignorar"}
-            </DropdownMenuItem>
-          )}
-          {visibility !== "hidden" && (
-            <DropdownMenuItem value="hide" onClick={() => void change("hidden")}>
-              <EyeOffIcon aria-hidden /> Ocultar
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+    <DropdownMenu>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Opciones de la conversación"
+        render={<DropdownMenuTrigger />}
+      >
+        <EllipsisVerticalIcon aria-hidden />
+      </Button>
+      <DropdownMenuContent align="end">
+        {visibility === "active" ? (
+          <DropdownMenuItem value="ignore" onClick={() => void change("ignored")}>
+            <BellOffIcon aria-hidden /> Ignorar
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem value="restore" onClick={() => void change("active")}>
+            <ArchiveRestoreIcon aria-hidden />
+            {visibility === "hidden" ? "Restaurar" : "Dejar de ignorar"}
+          </DropdownMenuItem>
+        )}
+        {visibility !== "hidden" && (
+          <DropdownMenuItem value="hide" onClick={() => void change("hidden")}>
+            <EyeOffIcon aria-hidden /> Ocultar
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

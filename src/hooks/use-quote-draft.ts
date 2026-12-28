@@ -97,7 +97,7 @@ export function useQuoteDraft(open: OpenQuote) {
       }
       return answer;
     },
-    `quote ${quote.id}`,
+    { inOrder: `quote ${quote.id}` },
   );
 
   const isKept = (written: Written) => {

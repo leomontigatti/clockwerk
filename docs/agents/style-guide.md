@@ -24,6 +24,9 @@ part, and where it differs. Here it wins over them; lint wins over all three.
 | An empty state                | `src/components/empty-state.tsx`                     |
 | A form's fields               | `Field` around a control, `src/components/ui/`       |
 | A field that finds a record   | `src/components/records/record-combobox.tsx`         |
+| A form over the page          | `Dialog`, `src/components/ui/dialog.tsx`             |
+| A question before an action   | `ConfirmDialog`, `src/components/ui/`                |
+| A toast                       | `toast`, `src/components/ui/toast.ts`                |
 | A long form's steps           | `src/components/records/wizard-steps.tsx`            |
 | The inbox                     | `src/components/inbox/`                              |
 

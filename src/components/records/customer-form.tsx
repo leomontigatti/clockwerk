@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { NotSaved, TextField } from "#/components/records/parts.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { PhoneInput } from "#/components/ui/phone-input.tsx";
@@ -99,6 +100,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
       return saved.ok ? { ...saved, customerId: id } : saved;
     },
   );
+  const leave = useDialogForm({ values: written, isSaving: saving.isPending });
   const phone = useDebounced(written.phone, 300);
   const taxId = useDebounced(written.taxId, 300);
   const { data: similar = [] } = useQuery(
@@ -176,7 +178,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
         <TextField label="Domicilio fiscal" {...field("fiscalAddress")} />
       </div>
       <DialogFooter>
-        <Button variant="outline" disabled={saving.isPending} onClick={onCancel}>
+        <Button variant="outline" disabled={saving.isPending} onClick={() => leave(onCancel)}>
           Cancelar
         </Button>
         <Button type="submit" pending={saving.isPending}>
@@ -195,7 +197,7 @@ export const CustomerDialog = (props: {
   onSaved?: (customerId: string) => void;
 }) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-    <DialogContent size="xl">
+    <DialogContent size="wide">
       <DialogHeader title={props.start ? "Editar cliente" : "Nuevo cliente"} />
       <CustomerForm
         start={props.start}

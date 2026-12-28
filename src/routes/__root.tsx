@@ -3,6 +3,7 @@ import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/reac
 import type { ReactNode } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { Toaster } from "#/components/ui/toaster.tsx";
 
 import icon from "../../assets/icon.svg?url";
 import appCss from "../styles.css?url";
@@ -43,6 +44,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <Toaster />
         <Scripts />
       </body>
     </html>
