@@ -39,8 +39,11 @@ two fit the project's own [style-guide.md](style-guide.md).
 
 ## Fields
 
-- **The label sits above its field and is the only thing that names it.** A placeholder shows an example
-  of the format, and a hint under the field a rule needed while typing.
+- **The label sits above its field and is the only thing that names it.** A hint under the field is a
+  rule needed while typing.
+- **A placeholder is an example, for a field whose label does not make its format obvious**: a document
+  number, a licence plate, an email, an address (`Av. Colón 1234, Córdoba`). It is made up, goes with no
+  `Por ejemplo:`, and never repeats the hint. A name has none: it would look filled in.
 - **An optional field says `Opcional`**, muted, at the end of the label's row: no parentheses. A
   required one is unmarked, and keeps `required` on its input for a screen reader.
 - **Related fields share a row, and a new subject starts a new one.** A field is as wide as what it

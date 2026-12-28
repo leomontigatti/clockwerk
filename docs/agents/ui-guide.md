@@ -182,8 +182,8 @@ someone does next. These states look the same in every project; a project lists 
 - **Its action is a link-style button at its right**, under the text on a narrow screen: one, or the
   two answers to its question. Nothing in the description is clickable.
 - **A toast is the same kinds of message**, in the same colours, at the bottom right, over any dialog.
-  It is one short line, with no description unless it adds a fact. It goes on its own, after 5
-  seconds, or 8 for a failure, so it never carries something the user must fix.
+  It is a title, and a description when it adds something. It goes on its own, after 5 seconds, or 8
+  for a failure, so it never carries something the user must fix.
 
 ## Conversations
 
