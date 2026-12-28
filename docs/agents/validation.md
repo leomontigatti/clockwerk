@@ -17,8 +17,10 @@ Never pipe `pnpm check` into `tail` or `head`: it hides the failure. The pre-com
 gitleaks, fallow and the whole-tree checks (`check:comment-language`, `check:labels`,
 `check:file-tokens`, `check:type-assertions`); never commit with `--no-verify`.
 
-Run Vitest through the `pnpm test:*` scripts, never `vp test`: they queue on one machine-wide lock
-(`scripts/test-lock.sh`), so sessions do not starve each other's Workers tests.
+Run Vitest, builds and the browser suite through their `pnpm` scripts, never `vp test`, `vp build` or
+`playwright test`: they queue on one machine-wide lock (`scripts/test-lock.sh`), so sessions do not
+starve each other, and each starts only with enough memory free. One that has waited 15 minutes exits
+75 without running: run it again.
 
 ## As you go
 
