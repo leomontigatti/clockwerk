@@ -25,6 +25,9 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 
 ## When routed
 
+- **Style** (any screen, component or copy): [style-guide.md](docs/agents/style-guide.md), then the
+  guide every project shares, [ui-guide.md](docs/agents/ui-guide.md), and for a form, a dialog or
+  what follows a submit [ui-forms.md](docs/agents/ui-forms.md).
 - **Running it locally**, sign-in and schemas: [local-development.md](docs/operations/local-development.md).
 - **Deploying**, secrets, creating an organization, logs and rollback:
   [deploy.md](docs/operations/deploy.md).

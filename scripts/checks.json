@@ -4,6 +4,9 @@
     { "directory": "src/server/auth-migrations", "generate": "pnpm auth:generate" }
   ],
   "commentLanguage": {
+    "exemptDocs": {
+      "src/components/ui/LICENSE-shadcn-ui.md": "shadcn/ui's licence, kept as published"
+    },
     "notSpanish": { "personal": "from \"Personal\": an English word spelled the same" }
   },
   "typeAssertions": {

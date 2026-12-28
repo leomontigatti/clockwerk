@@ -162,8 +162,7 @@ function VoiceReply(props: {
         <InputGroupButton
           size="icon-sm"
           variant="default"
-          pill
-          className="ms-auto"
+          className="ms-auto rounded-full"
           aria-label="Enviar el mensaje de voz"
           data-agent-confirm="Le manda el mensaje de voz al cliente"
           disabled={props.isBusy}
@@ -242,8 +241,7 @@ function WrittenReply(
             <InputGroupButton
               size="icon-sm"
               variant="default"
-              pill
-              className="ms-auto"
+              className="ms-auto rounded-full"
               aria-label="Enviar"
               data-agent-confirm="Le manda la respuesta al cliente"
               disabled={!canSend}

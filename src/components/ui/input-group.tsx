@@ -123,11 +123,7 @@ export const InputGroupButton = (props: InputGroupButtonProps) => {
 
   return (
     <Button
-      className={
-        typeof className === "function"
-          ? (state) => cn(variants, className(state))
-          : cn(variants, className)
-      }
+      className={cn(variants, className)}
       data-size={size}
       type={type}
       variant={variant}
