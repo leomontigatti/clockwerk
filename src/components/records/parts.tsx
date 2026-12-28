@@ -9,9 +9,9 @@ import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import type { FieldProps } from "#/components/ui/field.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 
 // The small parts the records' screens and forms share.
 
@@ -26,22 +26,20 @@ export const IconButton = (props: {
   destructive?: boolean;
   onClick: () => void;
 }) => (
-  <Tooltip>
-    <TooltipTrigger
-      render={
-        <Button
-          variant={props.destructive ? "destructive" : "ghost"}
-          size="icon-sm"
-          aria-label={props.label}
-          disabled={props.disabled}
-          onClick={props.onClick}
-        />
-      }
-    >
-      <props.icon aria-hidden />
-    </TooltipTrigger>
-    <TooltipContent>{props.tooltip ?? props.label}</TooltipContent>
-  </Tooltip>
+  <IconTooltip
+    label={props.tooltip ?? props.label}
+    render={
+      <Button
+        variant={props.destructive ? "destructive" : "ghost"}
+        size="icon-sm"
+        aria-label={props.label}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      />
+    }
+  >
+    <props.icon aria-hidden />
+  </IconTooltip>
 );
 
 /** A record's name, which opens it. */

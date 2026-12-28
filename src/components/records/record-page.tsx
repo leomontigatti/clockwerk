@@ -70,9 +70,7 @@ export const ActionsMenu = ({ children }: { children: ReactNode }) => (
     <DropdownMenuTrigger render={<Button variant="outline" />}>
       <EllipsisIcon aria-hidden /> <span className="max-sm:sr-only">Acciones</span>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-auto">
-      {children}
-    </DropdownMenuContent>
+    <DropdownMenuContent align="end">{children}</DropdownMenuContent>
   </DropdownMenu>
 );
 

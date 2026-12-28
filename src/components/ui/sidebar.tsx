@@ -9,15 +9,8 @@ import { cn } from "#/lib/utils.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "#/components/ui/sheet.tsx";
+import { Sheet, SheetContent, SheetHeader } from "#/components/ui/sheet.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 
 /*
  * shadcn's sidebar on UI SDK: a provider holding whether it's open, the
@@ -28,8 +21,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
  * the current page, a menu open from it), its sizes, actions and badges,
  * the nested rows and the skeleton. What's written here holds in every
  * style: the layout, the widths (`--sidebar-width`, `--sidebar-width-icon`),
- * collapsing off canvas or to icons, both reading directions, the rail's
- * tooltips while collapsed and a 44px hit area on touch screens.
+ * collapsing off canvas or to icons, both reading directions
+ * and a 44px hit area on touch screens.
  */
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -80,12 +73,6 @@ interface SidebarContextProps {
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
-/**
- * The edge of the layout the rail sits on (`left`: its start, `right`: its
- * end), for the parts that open beside it.
- */
-const SidebarPlacementContext = React.createContext<"left" | "right">("left");
-
 export const useSidebar = () => {
   const context = React.useContext(SidebarContext);
   if (!context) {
@@ -134,7 +121,7 @@ export const SidebarProvider = (props: SidebarProviderProps) => {
   const open = openProp ?? ownOpen;
 
   // The rail's classes place it on a logical edge (the layout's start or
-  // end); a screen `side`, the phone Sheet and the collapsed rail's tooltips
+  // end); a screen `side`, and the phone Sheet
   // need the reading direction, so read the one the wrapper is laid out in,
   // before the Sheet paints.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-read whenever the rail opens, closes or changes layout, the moments the side is used
@@ -284,11 +271,11 @@ export const Sidebar = (props: SidebarProps) => {
     return (
       <Sheet onOpenChange={setOpenMobile} open={openMobile}>
         <SheetContent
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground"
           data-mobile="true"
           data-sidebar="sidebar"
           dir={dir ?? layoutDir}
-          showCloseButton={false}
+          hideClose
           side={edge}
           style={
             {
@@ -296,15 +283,12 @@ export const Sidebar = (props: SidebarProps) => {
             } as React.CSSProperties
           }
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Menú</SheetTitle>
-            <SheetDescription>Las páginas de la aplicación.</SheetDescription>
-          </SheetHeader>
-          <div className="flex h-full w-full flex-col">
-            <SidebarPlacementContext.Provider value={placement}>
-              {children}
-            </SidebarPlacementContext.Provider>
-          </div>
+          <SheetHeader
+            className="sr-only"
+            title="Menú"
+            description="Las páginas de la aplicación."
+          />
+          <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
     );
@@ -355,9 +339,7 @@ export const Sidebar = (props: SidebarProps) => {
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
         >
-          <SidebarPlacementContext.Provider value={placement}>
-            {children}
-          </SidebarPlacementContext.Provider>
+          {children}
         </div>
       </div>
     </div>
@@ -630,18 +612,12 @@ type SidebarMenuButtonProps = RenderableProps<"button"> & {
    * Whether the button is the current page: highlighted, and `data-active`.
    */
   isActive?: boolean;
-  /**
-   * The tooltip it shows while the sidebar is collapsed to icons: its text,
-   * or the tooltip's props.
-   */
-  tooltip?: string | React.ComponentProps<typeof TooltipContent>;
   size?: Exclude<SidebarMenuButtonVariants["size"], null>;
   variant?: Exclude<SidebarMenuButtonVariants["variant"], null>;
 };
 
 /**
  * A row of the sidebar's menu: a button, or your link through `render`.
- * Collapsed to icons, its `tooltip` names it beside the rail.
  */
 export const SidebarMenuButton = (props: SidebarMenuButtonProps) => {
   const {
@@ -649,18 +625,10 @@ export const SidebarMenuButton = (props: SidebarMenuButtonProps) => {
     isActive = false,
     variant = "default",
     size = "default",
-    tooltip,
     className,
     ...rest
   } = props;
-  const { dir, isMobile, state } = useSidebar();
-  const placement = React.useContext(SidebarPlacementContext);
-  // Tooltips open away from the rail: toward the layout's end from a start
-  // rail, in screen terms for the reading direction.
-  const away = (placement === "left") === (dir === "ltr") ? "right" : "left";
-  // Off while the rail is expanded, where the button shows its own label.
-  const off = state !== "collapsed" || isMobile;
-  const button = renderElement(
+  return renderElement(
     "button",
     mergeProps(
       {
@@ -675,20 +643,7 @@ export const SidebarMenuButton = (props: SidebarMenuButtonProps) => {
       },
       rest,
     ),
-    tooltip ? <TooltipTrigger render={render} /> : render,
-  );
-
-  if (!tooltip) {
-    return button;
-  }
-
-  const content = typeof tooltip === "string" ? { children: tooltip } : tooltip;
-
-  return (
-    <Tooltip disabled={off}>
-      {button}
-      <TooltipContent align="center" hidden={off} side={away} {...content} />
-    </Tooltip>
+    render,
   );
 };
 

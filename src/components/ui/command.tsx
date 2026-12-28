@@ -16,13 +16,6 @@ import { type RenderProp, renderElement } from "@ui-sdk/react/primitive";
 import { CheckIcon, SearchIcon } from "lucide-react";
 import React from "react";
 import { cn } from "#/lib/utils.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "#/components/ui/dialog.tsx";
 import { InputGroup, InputGroupAddon } from "#/components/ui/input-group.tsx";
 
 /** shadcn/ui's shape: a class string and plain children, around UI SDK's part props. */
@@ -166,50 +159,6 @@ export const Command = (props: CommandProps) => {
         {...rest}
       />
     </CommandContext.Provider>
-  );
-};
-
-export const CommandDialog = (
-  props: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
-    /** The dialog's title, for screen readers. */
-    title?: string;
-    /** The dialog's description, for screen readers. */
-    description?: string;
-    className?: string;
-    /** Shows the close button in the corner. */
-    showCloseButton?: boolean;
-    children: React.ReactNode;
-  },
-) => {
-  const {
-    title = "Buscar",
-    description = "Elegí una opción de la lista.",
-    children,
-    className,
-    showCloseButton = false,
-    ...rest
-  } = props;
-
-  return (
-    <Dialog {...rest}>
-      <DialogContent
-        bottomStickOnMobile={false}
-        // Its top a third of the way down, so it stays put as the list grows
-        // and shrinks below; a column, so a short screen shrinks the list.
-        className={cn(
-          "rounded-xl! top-1/3 bottom-auto my-0 flex max-h-[calc(200dvh/3-1rem)] translate-y-0 flex-col overflow-hidden p-0",
-          className,
-        )}
-        showCloseButton={showCloseButton}
-        size="lg"
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-      </DialogContent>
-    </Dialog>
   );
 };
 

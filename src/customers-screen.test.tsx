@@ -352,6 +352,34 @@ describe("a customer's form", () => {
   });
 });
 
+describe("leaving a form", () => {
+  it("asks before losing a customer being written, and keeps them on going back", async () => {
+    await open("/clientes");
+    press("Nuevo cliente");
+    write(/Nombre/, "Nora Ejemplo");
+    press("Cancelar");
+    press("Seguir editando");
+    expect(screen.getByRole("textbox", { name: /Nombre/ })).toHaveProperty("value", "Nora Ejemplo");
+
+    press("Cerrar");
+    press("Descartar");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("goes back from a customer created on the way without closing the vehicle's", async () => {
+    await open("/vehiculos");
+    press("Nuevo vehículo");
+    fireEvent.click(await screen.findByRole("combobox", { name: "Cliente" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
+    write(/Nombre/, "Nora Ejemplo");
+    press("Cancelar");
+    press("Descartar");
+
+    expect(await screen.findByRole("dialog", { name: "Nuevo vehículo" })).toBeDefined();
+    expect(screen.queryByText("¿Descartar los cambios?")).toBeNull();
+  });
+});
+
 describe("a customer started from a search", () => {
   it("takes a foreign number as one to correct, never as a customer's", async () => {
     await open("/vehiculos");
@@ -438,6 +466,16 @@ describe("beside a conversation", () => {
       [{ data: { conversationId: "chat", customerId: "lucia" } }],
       [{ data: { conversationId: "chat", customerId: null } }],
     ]);
+  });
+
+  it("says in a toast that it could not be unlinked", async () => {
+    server.getConversation.mockResolvedValue(conversation({ id: "lucia", name: "Lucía Muestra" }));
+    server.saveConversationCustomer.mockRejectedValueOnce(new Error("down"));
+    await open("/conversaciones/chat");
+    fireEvent.click(await screen.findByRole("button", { name: "Desvincular el cliente" }));
+
+    const toasts = await screen.findByRole("region", { name: "Avisos" });
+    expect(toasts.textContent).toContain("No pudimos desvincularlo. Probá de nuevo.");
   });
 
   it("creates the customer from the contact, under the name searched for", async () => {

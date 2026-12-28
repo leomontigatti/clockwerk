@@ -9,12 +9,13 @@ import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
-import { IconButton, NotSaved, RecordLink } from "#/components/records/parts.tsx";
+import { IconButton, RecordLink } from "#/components/records/parts.tsx";
 import { LinkedItem } from "#/components/records/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
@@ -39,20 +40,18 @@ export const ConversationRecord = ({ conversation }: { conversation: Conversatio
 /** What opens the same over the conversation, where the column does not fit. */
 export const ConversationRecordButton = ({ conversation }: { conversation: Conversation }) => (
   <Sheet>
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <SheetTrigger
-            render={
-              <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
-            }
-          />
-        }
-      >
-        <PanelRightIcon aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>Ver la ficha</TooltipContent>
-    </Tooltip>
+    <IconTooltip
+      label="Ver la ficha"
+      render={
+        <SheetTrigger
+          render={
+            <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
+          }
+        />
+      }
+    >
+      <PanelRightIcon aria-hidden />
+    </IconTooltip>
     <SheetContent>
       <SheetHeader title="Ficha" />
       <Record conversation={conversation} />
@@ -92,7 +91,12 @@ function Record({ conversation }: { conversation: Conversation }) {
                 tooltip="Desvincular"
                 disabled={unlinking.isPending}
                 onClick={() =>
-                  unlinking.mutate({ conversationId: conversation.id, customerId: null })
+                  unlinking.mutate(
+                    { conversationId: conversation.id, customerId: null },
+                    {
+                      onError: () => toast.destructive("No pudimos desvincularlo. Probá de nuevo."),
+                    },
+                  )
                 }
               />
             }
@@ -102,7 +106,6 @@ function Record({ conversation }: { conversation: Conversation }) {
             <LinkIcon aria-hidden /> Vincular un cliente
           </Button>
         )}
-        {unlinking.isError && <NotSaved />}
       </RecordPart>
       {vehicles.length > 0 && (
         <RecordPart title="Vehículos">
@@ -117,7 +120,7 @@ function Record({ conversation }: { conversation: Conversation }) {
       </RecordPart>
       <QuoteWizard from={{ conversation }} {...quoting.shown} />
       <Dialog {...linking.shown}>
-        <DialogContent size="xl">
+        <DialogContent size="wide">
           <LinkCustomer
             conversation={conversation}
             onClose={() => linking.shown.onOpenChange(false)}

@@ -349,6 +349,18 @@ describe("sending", () => {
     );
   });
 
+  it("says in a toast that it was refused, once it stopped asking", async () => {
+    server.sendQuoteMessage.mockResolvedValue({ ok: false });
+    await open();
+    press("Enviar");
+    await screen.findByRole("alertdialog");
+    press("Enviar por WhatsApp");
+
+    const toasts = await screen.findByRole("region", { name: "Avisos" });
+    expect(toasts.textContent).toContain("No pudimos enviarlo.");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
   it("shows the vehicle as the draft was read with it, whatever the vehicles' list says", async () => {
     server.getQuote.mockResolvedValue(opened({ vehicle: { ...ka, model: "Ka Viral" } }));
     await open();
@@ -363,6 +375,20 @@ describe("sending", () => {
     press("Dejarlo sin vehículo");
 
     await waitFor(() => expect(saved()).toMatchObject([{ vehicleId: null, lines: [plug] }]));
+  });
+});
+
+describe("deleting a draft", () => {
+  it("asks first, and goes to the list once it is gone", async () => {
+    const router = await open();
+    press("Acciones");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+    await screen.findByRole("alertdialog", { name: "¿Eliminar el presupuesto N° 1?" });
+    expect(server.removeQuote).not.toHaveBeenCalled();
+    press("Eliminar");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/presupuestos"));
+    expect(server.removeQuote).toHaveBeenCalledOnce();
   });
 });
 

@@ -14,10 +14,14 @@ two fit the project's own [style-guide.md](style-guide.md).
 
 ## Form dialogs
 
+- **Two widths**: the normal one, and a wide one for a form in two columns. On a phone it opens from
+  the bottom, the whole width. A long one scrolls between its title and its buttons.
 - **The footer holds every action**: the record's own (`Archivar`, `Restaurar`, `Quitar`) on the left,
   `Cancelar` and the submit on the right.
 - **A click outside never closes it.** `Cancelar`, Escape and the close button do.
-- **Closing with changes asks first**, by any of the three. With nothing changed it closes at once.
+- **Closing with changes asks first**, by any of the three: `¿Descartar los cambios?`, with
+  `Seguir editando` and a red `Descartar`. With nothing changed it closes at once, and while it saves
+  nothing closes it.
 - **A question asked from it replaces its content**, never a second dialog over it, and `Cancelar`
   goes back to the form as it was left. A record created on the way, such as a quote's new customer,
   does the same.
@@ -119,3 +123,6 @@ name.
   it runs at once.
 - **What reaches someone outside asks**, such as a message to a customer: who gets it, and that it can't
   be taken back. Its button is the default one. A reply typed in a conversation does not ask.
+- **It stays open, with a spinner, until the action ends**, and then closes. A failure is told in a
+  toast.
+- **In the middle of the screen**, on a phone too.

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { NotSaved } from "#/components/records/parts.tsx";
 import { RecordCombobox } from "#/components/records/record-combobox.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
@@ -24,6 +25,10 @@ export function LinkForm(props: {
   const linking = useLinking();
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
   const form = useFocusFirstProblem(missing);
+  const leave = useDialogForm({
+    values: { conversationId, customerId },
+    isSaving: linking.isPending,
+  });
   const known = conversationId !== null && customerId !== null;
   return (
     <form
@@ -43,7 +48,7 @@ export function LinkForm(props: {
       {linking.isError && <NotSaved />}
       {props.children(missing.size > 0 ? "Este campo es obligatorio." : null)}
       <DialogFooter>
-        <Button variant="outline" disabled={linking.isPending} onClick={onClose}>
+        <Button variant="outline" disabled={linking.isPending} onClick={() => leave(onClose)}>
           Cancelar
         </Button>
         <Button type="submit" pending={linking.isPending}>
@@ -61,7 +66,7 @@ export const LinkConversationDialog = (props: {
   customerId: string;
 }) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-    <DialogContent size="xl">
+    <DialogContent>
       <LinkConversation customerId={props.customerId} onClose={() => props.onOpenChange(false)} />
     </DialogContent>
   </Dialog>

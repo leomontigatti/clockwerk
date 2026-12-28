@@ -3,19 +3,12 @@ import { CheckIcon, CopyIcon, SendIcon, Trash2Icon, UndoIcon, XIcon } from "luci
 import { useState } from "react";
 
 import { ActionsMenu, HeaderButton } from "#/components/records/record-page.tsx";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTrigger,
-} from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { ConfirmDialog } from "#/components/ui/confirm-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Select } from "#/components/ui/select.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
@@ -29,7 +22,9 @@ import {
   sendQuoteMessage,
 } from "#/server/quotes.functions.ts";
 
-/** What can be done with a quote from its page's header; `error` says what could not. */
+const failed = () => toast.destructive("No pudimos hacer el cambio. Probá de nuevo.");
+
+/** What can be done with a quote from its page's header; a toast says what could not. */
 export function useQuoteActions(quoteId: string) {
   const navigate = useNavigate();
   // The page leaves before the lists read again: it would show a quote that is not there.
@@ -49,23 +44,21 @@ export function useQuoteActions(quoteId: string) {
     (input: { conversationId: string; revision: string }) =>
       sendQuoteMessage({ data: { quoteId, ...input } }),
   );
-  let error: string | null = null;
-  if (sending.isError) {
-    error = "No pudimos enviarlo. Fijate si alguien lo cambió, y probá de nuevo.";
-  } else if (removing.isError || copying.isError || answering.isError) {
-    error = "No pudimos hacer el cambio. Probá de nuevo.";
-  }
   return {
-    error,
     isPending: [removing, copying, answering, sending].some(({ isPending }) => isPending),
-    remove: () => removing.mutate(undefined),
+    remove: () => removing.mutateAsync(undefined, { onError: failed }),
     copy: () =>
       copying.mutate(undefined, {
         onSuccess: (copy) =>
           void navigate({ to: "/presupuestos/$id", params: { id: copy.quoteId } }),
+        onError: failed,
       }),
-    answer: (status: Exclude<QuoteStatus, "draft">) => answering.mutate(status),
-    send: (input: { conversationId: string; revision: string }) => sending.mutate(input),
+    answer: (status: Exclude<QuoteStatus, "draft">) =>
+      answering.mutate(status, { onError: failed }),
+    send: (input: { conversationId: string; revision: string }) =>
+      sending.mutateAsync(input, {
+        onError: () => toast.destructive("No pudimos enviarlo. Revisalo y probá de nuevo."),
+      }),
   };
 }
 
@@ -77,24 +70,17 @@ export function DraftMenu({ number, actions }: { number: number; actions: Action
   return (
     <>
       <ActionsMenu>
-        <DropdownMenuItem value="delete" variant="destructive" onClick={deleting.show}>
+        <DropdownMenuItem value="delete" destructive onClick={deleting.show}>
           <Trash2Icon aria-hidden /> Eliminar
         </DropdownMenuItem>
       </ActionsMenu>
-      <AlertDialog {...deleting.shown}>
-        <AlertDialogContent>
-          <AlertDialogHeader
-            title={`¿Eliminar el presupuesto N° ${number}?`}
-            description="Es un borrador: nadie lo recibió. No se puede recuperar."
-          />
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={actions.remove}>
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        {...deleting.shown}
+        title={`¿Eliminar el presupuesto N° ${number}?`}
+        description="Es un borrador: nadie lo recibió. No se puede recuperar."
+        confirmLabel="Eliminar"
+        onConfirm={actions.remove}
+      />
     </>
   );
 }
@@ -103,38 +89,40 @@ export function DraftMenu({ number, actions }: { number: number; actions: Action
 export function SendButton(props: { open: OpenQuote; canSend: boolean; actions: Actions }) {
   const { open, canSend, actions } = props;
   const { quote, destinations } = open;
+  const asking = useDialog();
   const [picked, setPicked] = useState<string | null>(null);
   /** What staff read when they were asked: a draft changed since does not go. */
   const [revision, setRevision] = useState(quote.revision);
   const to = destinations.find(({ id }) => id === picked) ?? destinations[0];
   const items = destinations.map((one) => ({ value: one.id, label: contactLabel(one) }));
   return (
-    <AlertDialog onOpenChange={() => setRevision(quote.revision)}>
-      <AlertDialogTrigger render={<Button disabled={!canSend || actions.isPending} />}>
+    <>
+      <Button
+        disabled={!canSend || actions.isPending}
+        onClick={() => {
+          setRevision(quote.revision);
+          asking.show();
+        }}
+      >
         <SendIcon aria-hidden /> Enviar
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader
-          title={`¿Enviar el presupuesto a ${to ? contactLabel(to) : ""}?`}
-          description={`Le llega por WhatsApp, por ${pesos(quote.total ?? 0)}. Una vez enviado no se puede cambiar, solo duplicar.`}
-        />
+      </Button>
+      <ConfirmDialog
+        {...asking.shown}
+        destructive={false}
+        title={`¿Enviar el presupuesto a ${to ? contactLabel(to) : ""}?`}
+        description={`Le llega por WhatsApp, por ${pesos(quote.total ?? 0)}. Una vez enviado no se puede cambiar, solo duplicar.`}
+        confirmLabel="Enviar por WhatsApp"
+        agentConfirm="Le manda el presupuesto al cliente"
+        disabled={!canSend || !to}
+        onConfirm={() => to && actions.send({ conversationId: to.id, revision })}
+      >
         {items.length > 1 && (
           <Field label="Conversación">
             <Select options={items} value={to?.id ?? ""} onValueChange={setPicked} />
           </Field>
         )}
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            data-agent-confirm="Le manda el presupuesto al cliente"
-            disabled={!canSend || !to}
-            onClick={() => to && actions.send({ conversationId: to.id, revision })}
-          >
-            Enviar por WhatsApp
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      </ConfirmDialog>
+    </>
   );
 }
 

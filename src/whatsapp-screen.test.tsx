@@ -139,11 +139,11 @@ describe("the WhatsApp screen", () => {
       server.createPairingCode.mockImplementationOnce(create);
       await open();
       click("Crear código");
-      expect(await screen.findByRole("alert")).toBeDefined();
+      expect(await screen.findByText(/No pudimos crear/)).toBeDefined();
 
       click("Crear código");
       expect(await screen.findByText("K7QM-2XWD")).toBeDefined();
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText(/No pudimos crear/)).toBeNull();
     },
   );
 

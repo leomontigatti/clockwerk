@@ -76,7 +76,6 @@ function DraftPage({ open }: { open: OpenQuote }) {
       mainFirst
       alert={
         <>
-          {actions.error && <Failed>{actions.error}</Failed>}
           {why !== null && (
             <Alert variant="warning">
               <TriangleAlertIcon aria-hidden />
@@ -166,7 +165,6 @@ function SentPage({ open }: { open: OpenQuote }) {
       mainFirst
       alert={
         <>
-          {actions.error && <Failed>{actions.error}</Failed>}
           {message?.status === "failed" && (
             <Failed>El mensaje no salió: el cliente no lo recibió. Duplicalo para mandarlo.</Failed>
           )}
