@@ -55,14 +55,14 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
 
 3. Deploy with the two secrets in a file, since none can be set on a Worker that does not exist yet.
    A value in the shell would override the file's, so neither may be set there. § A later deploy says
-   why the build and the mode are given apart:
+   why it takes the lock, a build of its own and the mode:
 
    ```sh
    secrets=$(mktemp)   # readable by its owner alone
    printf '{"BETTER_AUTH_SECRET":"%s","BETTER_AUTH_URL":"https://clockwerk.underthing.dev"}' \
      "$(openssl rand -base64 32)" > "$secrets"
-   pnpm build && env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL pnpm exec cf deploy \
-     --prebuilt --mode production --secrets-file "$secrets"
+   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL sh scripts/test-lock.sh sh -c 'pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --secrets-file "$1"' sh "$secrets"
    rm "$secrets"
    ```
 
@@ -117,15 +117,15 @@ From a clean checkout of `main`, after `pnpm install`:
 3. Build, check, then deploy that build:
 
    ```sh
-   pnpm build &&
+   sh scripts/test-lock.sh sh -c 'pnpm build &&
      pnpm exec cf deploy --prebuilt --mode production --dry-run &&
-     pnpm exec cf deploy --prebuilt --mode production
+     pnpm exec cf deploy --prebuilt --mode production'
    ```
 
-   Never leave the mode out: a browser run in the same checkout can replace the build before its
-   upload, and only with the mode does `cf` refuse a build made for another. The build is a step of
-   its own because `cf deploy --mode` cannot run `vp build` itself, and `&&` keeps a failed one from
-   uploading an older build.
+   A browser run in the same checkout replaces the build. The lock keeps one out until the upload
+   ends, and with the mode `cf` refuses a build made for another: never leave either out. The build
+   is a step of its own because `cf deploy --mode` cannot run `vp build` itself, and `&&` keeps a
+   failed one from uploading an older build.
 
 4. Check it.
 
