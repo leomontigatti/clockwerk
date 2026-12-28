@@ -19,7 +19,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 export const ListPage = (props: { title: string; action: ReactNode; children: ReactNode }) => (
   <>
     <PageHeader title={props.title} actions={props.action} />
-    <div className="flex flex-col gap-4 p-4 pb-20">{props.children}</div>
+    <div className="flex flex-1 flex-col gap-4 p-4 has-data-[slot=empty]:pb-4 pb-20">
+      {props.children}
+    </div>
   </>
 );
 

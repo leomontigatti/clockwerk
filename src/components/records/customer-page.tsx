@@ -74,30 +74,15 @@ export function CustomerPage({ customerId }: { customerId: string }) {
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Facts
               facts={[
-                {
-                  label: "Teléfono",
-                  value: customer.phone && formatPhone(customer.phone),
-                },
-                { label: "Email", value: customer.email },
-                {
-                  label: "Domicilio de entrega",
-                  value: customer.deliveryAddress,
-                },
-                {
-                  label: "Razón social",
-                  value: customer.legalName,
-                },
-                {
-                  label: "CUIT o DNI",
-                  value: customer.taxId,
-                },
+                { label: "Teléfono", value: customer.phone && formatPhone(customer.phone) },
+                { label: "CUIT o DNI", value: customer.taxId },
+                { label: "Email", value: customer.email, wide: true },
+                { label: "Domicilio de entrega", value: customer.deliveryAddress },
+                { label: "Domicilio fiscal", value: customer.fiscalAddress },
+                { label: "Razón social", value: customer.legalName },
                 {
                   label: "Condición de IVA",
                   value: customer.ivaCondition && ivaLabels[customer.ivaCondition],
-                },
-                {
-                  label: "Domicilio fiscal",
-                  value: customer.fiscalAddress,
                 },
               ]}
             />

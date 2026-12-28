@@ -52,9 +52,8 @@ export const quoteColumns: Column<QuoteRow>[] = [
   {
     id: "customer",
     header: "Cliente",
-    className: "max-sm:max-w-20 truncate",
     sortBy: whomOf,
-    cell: whomOf,
+    cell: (quote) => <span className="block truncate max-sm:max-w-16">{whomOf(quote)}</span>,
   },
   {
     id: "parts",

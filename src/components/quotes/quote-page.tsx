@@ -88,7 +88,7 @@ function DraftPage({ open }: { open: OpenQuote }) {
         <>
           <RecordCard title="Datos">
             <Facts facts={[whomFact(open), dayFact(open)]} />
-            <div className="flex flex-col gap-4 pt-3">
+            <div className="flex flex-col gap-4 pt-4">
               <VehicleChoice
                 customerId={quote.customer?.id ?? null}
                 value={draft.written.vehicleId}
