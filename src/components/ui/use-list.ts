@@ -38,12 +38,11 @@ export function useList<Row>(list: {
   const [picked, setPicked] = useState<Record<string, string | null>>({});
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(1);
-  const valueOf = ({ id }: Filter<Row>) => picked[id] ?? null;
-  // A value no record has any more is dropped, not hidden: it would filter again when one has it.
-  const gone = filters.find(
-    (filter) =>
-      valueOf(filter) !== null && !filter.options.some(({ value }) => value === valueOf(filter)),
-  );
+  /** What a filter is set to, while a record still has it. */
+  const valueOf = ({ id, options }: Filter<Row>) =>
+    options.find(({ value }) => value === picked[id])?.value ?? null;
+  // A value no record has any more is dropped: it would filter again when one has it.
+  const gone = filters.find((filter) => valueOf(filter) !== (picked[filter.id] ?? null));
   if (gone) {
     setPicked({ ...picked, [gone.id]: null });
   }

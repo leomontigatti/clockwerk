@@ -85,6 +85,9 @@ function Options(
   const { picked } = props;
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
+  /** The chosen one again, which the list reports as `null`, is kept. */
+  const pick = (value: string | null) =>
+    value === null || value === picked?.value ? props.onKeep() : props.onPick(value);
   const hasSearch = props.options.length > searchedPast;
   const search = `Buscar ${props.label.toLocaleLowerCase("es")}`;
   const found = props.options.filter(({ label }) => matchesOption([label], query));
@@ -104,7 +107,7 @@ function Options(
             }
             if (event.key === "Enter" && query !== "" && found[0]) {
               event.preventDefault();
-              props.onPick(found[0].value);
+              pick(found[0].value);
             }
           }}
         />
@@ -118,10 +121,9 @@ function Options(
           ref={list}
           aria-label={props.label}
           activation="manual"
-          // Pressing the chosen one again keeps it, and closes.
           deselectable
           value={picked?.value ?? null}
-          onValueChange={(value) => (value === null ? props.onKeep() : props.onPick(value))}
+          onValueChange={pick}
           className="max-h-72 overflow-y-auto overscroll-contain"
         >
           {found.map(({ value, label }) => (

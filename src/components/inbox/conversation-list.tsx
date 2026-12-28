@@ -56,6 +56,9 @@ export function ConversationList() {
     conversationsQuery({ filter, search, limit }),
   );
 
+  // Not while `Ver más` brings the rest of the same answer.
+  const isSearching = typed.trim() !== search || (isPlaceholderData && limit === pageSize);
+
   return (
     <>
       <PageHeader title="Conversaciones" />
@@ -64,8 +67,7 @@ export function ConversationList() {
           label="Buscar conversación"
           placeholder="Buscar por nombre o teléfono"
           value={typed}
-          // Not while `Ver más` brings the rest of the same answer.
-          isSearching={typed.trim() !== search || (isPlaceholderData && limit === pageSize)}
+          isSearching={isSearching}
           onChange={(value) => {
             setTyped(value);
             setLimit(pageSize);
@@ -119,7 +121,12 @@ export function ConversationList() {
             <ConversationItem key={conversation.id} conversation={conversation} now={data.readAt} />
           ))}
           {data?.hasMore && (
-            <Button variant="ghost" onClick={() => setLimit(limit + pageSize)}>
+            <Button
+              variant="ghost"
+              disabled={isSearching}
+              pending={isPlaceholderData && !isSearching}
+              onClick={() => setLimit(limit + pageSize)}
+            >
               Ver más
             </Button>
           )}

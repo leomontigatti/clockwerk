@@ -23,8 +23,8 @@ export function matchesOption(texts: readonly string[], query: string): boolean 
   if (!/\d/.test(query) || /\p{L}/u.test(query)) {
     return false;
   }
-  // As written too: the start of a number is not one whose code and prefix can be told apart.
-  return [phoneDigits, onlyDigits].some((digitsOf) =>
-    texts.some((one) => digitsOf(one).includes(digitsOf(query))),
-  );
+  // Against what is saved as written too: the start of a number, such as `+54 9 351`, is not one whose
+  // code can be told apart. A whole foreign one can, and never matches an Argentine one.
+  const digits = phoneDigits(query);
+  return texts.some((one) => phoneDigits(one).includes(digits) || onlyDigits(one).includes(digits));
 }

@@ -14,7 +14,7 @@ import { Facts } from "#/components/ui/facts.tsx";
 import { FilterButton } from "#/components/ui/filter-button.tsx";
 import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
 import { SearchInput } from "#/components/ui/search-input.tsx";
-import { useList } from "#/components/ui/use-list.ts";
+import { optionsOf, useList } from "#/components/ui/use-list.ts";
 
 interface Person {
   id: string;
@@ -55,10 +55,7 @@ function People({ rows }: { rows: Person[] }) {
         id: "city",
         label: "Ciudad",
         icon: TagIcon,
-        options: [
-          { value: "Córdoba", label: "Córdoba" },
-          { value: "Rosario", label: "Rosario" },
-        ],
+        options: optionsOf(rows.map(({ city }) => ({ value: city, label: city }))),
         holds: ({ city }, value) => city === value,
       },
     ],
@@ -83,7 +80,15 @@ const names = () =>
     .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
 
 test("a list is searched by any of its texts, and says when nothing matches", () => {
-  render(<People rows={[person("Ana Gómez"), person("Beto", "+5491155550000")]} />);
+  render(
+    <People
+      rows={[
+        person("Ana Gómez"),
+        person("Beto", "+5491155550000"),
+        person("Celia", "+5492975231234"),
+      ]}
+    />,
+  );
 
   search("gomez");
   expect(names()).toEqual(["Ana Gómez"]);
@@ -93,13 +98,16 @@ test("a list is searched by any of its texts, and says when nothing matches", ()
   search("+54 (9) 351");
   expect(names()).toEqual(["Ana Gómez"]);
 
+  search("+297 523 1234");
+  expect(screen.getByText("Sin resultados")).toBeTruthy();
+
   search("nadie");
   expect(screen.getByText("Sin resultados")).toBeTruthy();
   expect(screen.getByText("0 registros")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Filtrar por Ciudad" })).toBeTruthy();
 
   press("Borrar búsqueda");
-  expect(names()).toEqual(["Ana Gómez", "Beto"]);
+  expect(names()).toEqual(["Ana Gómez", "Beto", "Celia"]);
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Buscar persona" }));
 });
 
@@ -142,6 +150,20 @@ test("rows that leave and come back do not move the page again", () => {
   rerender(<People rows={many.slice(0, 25)} />);
   rerender(<People rows={many} />);
   expect(screen.getByText("Página 1 de 2")).toBeTruthy();
+});
+
+test("a filter whose value is gone leaves the page as it was", async () => {
+  const from = (city: string) =>
+    Array.from({ length: 26 }, (_, index) => person(`Persona ${index + 1}`, "", city));
+  const { rerender } = render(<People rows={from("Rosario")} />);
+  press("Filtrar por Ciudad");
+  fireEvent.click(await screen.findByRole("option", { name: "Rosario" }));
+  await waitFor(() => screen.getByRole("button", { name: "Filtrar por Ciudad: Rosario" }));
+  press("Siguiente");
+
+  rerender(<People rows={from("Salta")} />);
+  expect(screen.getByRole("button", { name: "Filtrar por Ciudad" })).toBeTruthy();
+  expect(screen.getByText("Página 2 de 2")).toBeTruthy();
 });
 
 test("a badge stands beside the name of the row it belongs to", () => {
@@ -205,7 +227,18 @@ test("a filter has a search box past seven values", async () => {
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
   expect(document.activeElement).toBe(screen.getByRole("option", { name: "Mes 8" }));
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
-  expect(onPick).toHaveBeenCalledWith("7");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("7");
+});
+
+test("the chosen value again, from the search box, is not a new pick", async () => {
+  onPick.mockClear();
+  render(filterOf(8));
+  press(/Mes/);
+  const box = await screen.findByRole("textbox", { name: "Buscar mes" });
+  fireEvent.input(box, { target: { value: "Mes 1" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  expect(onPick).not.toHaveBeenCalled();
 });
 
 test("a filter that must hold a value has nothing to clear it", async () => {
