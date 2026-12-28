@@ -351,7 +351,7 @@ describe("answering", () => {
     await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
   });
 
-  it("says when the microphone went away, and sends what was recorded before", async () => {
+  it("says when the microphone went away, and still sends a reply", async () => {
     await open("ana");
     server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });
     press("Grabar un mensaje de voz");
