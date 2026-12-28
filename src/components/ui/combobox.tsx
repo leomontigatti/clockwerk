@@ -196,7 +196,7 @@ export function Combobox(props: ComboboxProps) {
           autoFocus={props.autoFocus}
           placeholder={props.placeholder}
           onBlur={props.onBlur}
-          className={cn(inputClassName, inputGroupControlClassName, "pl-1.5")}
+          className={cn(inputClassName, inputGroupControlClassName)}
         />
         {value !== null && (
           <InputGroupAddon align="inline-end">

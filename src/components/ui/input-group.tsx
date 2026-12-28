@@ -28,6 +28,7 @@ export function InputGroup({ className, ...props }: InputGroupProps) {
       className={cn(
         "group/input-group relative flex h-8 w-full min-w-0 items-center rounded-lg border border-input transition-colors duration-150 dark:bg-input/30",
         "has-[>[data-align^=block]]:h-auto has-[>[data-align^=block]]:flex-col has-[>textarea]:h-auto",
+        "has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
         "has-[>:is(input,textarea):disabled]:bg-input/50 has-[>:is(input,textarea):disabled]:opacity-50",
         "has-[>:is(input,textarea)[aria-invalid=true]]:border-destructive has-[>:is(input,textarea)[aria-invalid=true]]:not-has-[>:is(input,textarea):focus-visible]:ring-3 has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/20 dark:has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/40",
         "has-[>:is(input,textarea):focus-visible]:ring-3 has-[>:is(input,textarea):focus-visible]:ring-ring/50 has-[>:is(input,textarea):focus-visible]:not-has-[>:is(input,textarea)[aria-invalid=true]]:border-ring",
