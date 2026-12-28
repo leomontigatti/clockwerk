@@ -54,13 +54,15 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
    ```
 
 3. Deploy with the two secrets in a file, since none can be set on a Worker that does not exist yet.
-   A value in the shell would override the file's, so neither may be set there:
+   A value in the shell would override the file's, so neither may be set there. § A later deploy says
+   why the build and the mode are given apart:
 
    ```sh
    secrets=$(mktemp)   # readable by its owner alone
    printf '{"BETTER_AUTH_SECRET":"%s","BETTER_AUTH_URL":"https://clockwerk.underthing.dev"}' \
      "$(openssl rand -base64 32)" > "$secrets"
-   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL pnpm exec cf deploy --secrets-file "$secrets"
+   pnpm build && env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL pnpm exec cf deploy \
+     --prebuilt --mode production --secrets-file "$secrets"
    rm "$secrets"
    ```
 
@@ -112,7 +114,19 @@ From a clean checkout of `main`, after `pnpm install`:
    first one's, to go back to.
 2. `pnpm exec cf d1 migrations apply <authDatabaseId> --dir src/server/auth-migrations`, which does
    nothing when none is new. The organization's object applies its own when it starts.
-3. `pnpm exec cf deploy --dry-run`, then `pnpm exec cf deploy`.
+3. Build, check, then deploy that build:
+
+   ```sh
+   pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --dry-run &&
+     pnpm exec cf deploy --prebuilt --mode production
+   ```
+
+   Never leave the mode out: a browser run in the same checkout can replace the build before its
+   upload, and only with the mode does `cf` refuse a build made for another. The build is a step of
+   its own because `cf deploy --mode` cannot run `vp build` itself, and `&&` keeps a failed one from
+   uploading an older build.
+
 4. Check it.
 
 `pnpm exec cf durable-objects namespaces list` must show the same id for `clockwerk`'s `Organization`
