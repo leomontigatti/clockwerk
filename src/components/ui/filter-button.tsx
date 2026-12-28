@@ -1,7 +1,7 @@
 import { Listbox, ListboxItem, ListboxItemIndicator } from "@ui-sdk/react/listbox";
 import { CheckIcon, CirclePlusIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -84,6 +84,7 @@ function Options(
 ) {
   const { picked } = props;
   const [query, setQuery] = useState("");
+  const list = useRef<HTMLDivElement>(null);
   const hasSearch = props.options.length > searchedPast;
   const search = `Buscar ${props.label.toLocaleLowerCase("es")}`;
   const found = props.options.filter(({ label }) => matchesOption([label], query));
@@ -96,6 +97,16 @@ function Options(
           placeholder={search}
           value={query}
           onChange={setQuery}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              list.current?.querySelector<HTMLElement>("[role=option]")?.focus();
+            }
+            if (event.key === "Enter" && query !== "" && found[0]) {
+              event.preventDefault();
+              props.onPick(found[0].value);
+            }
+          }}
         />
       )}
       {found.length === 0 ? (
@@ -104,6 +115,7 @@ function Options(
         </p>
       ) : (
         <Listbox<string>
+          ref={list}
           aria-label={props.label}
           activation="manual"
           // Pressing the chosen one again keeps it, and closes.

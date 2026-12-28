@@ -64,7 +64,8 @@ export function ConversationList() {
           label="Buscar conversación"
           placeholder="Buscar por nombre o teléfono"
           value={typed}
-          isSearching={isPlaceholderData}
+          // Not while `Ver más` brings the rest of the same answer.
+          isSearching={typed.trim() !== search || (isPlaceholderData && limit === pageSize)}
           onChange={(value) => {
             setTyped(value);
             setLimit(pageSize);

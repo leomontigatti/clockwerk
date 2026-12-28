@@ -240,6 +240,12 @@ describe("a list's pages and filters", () => {
     server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Renault" })]));
     await signal();
     await waitFor(() => expect(names()).toHaveLength(2));
+
+    server.getVehicles.mockResolvedValue(listed([ka, vehicle("uno", { brand: "Fiat" })]));
+    await signal();
+    press("Filtrar por Marca");
+    await screen.findByRole("option", { name: "Fiat", selected: false });
+    expect(names()).toHaveLength(2);
   });
 
   it("tells apart two customers with the same name", async () => {

@@ -38,9 +38,15 @@ export function useList<Row>(list: {
   const [picked, setPicked] = useState<Record<string, string | null>>({});
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(1);
-  /** What a filter is set to, while a record still has it. */
-  const valueOf = ({ id, options }: Filter<Row>) =>
-    options.find(({ value }) => value === picked[id])?.value ?? null;
+  const valueOf = ({ id }: Filter<Row>) => picked[id] ?? null;
+  // A value no record has any more is dropped, not hidden: it would filter again when one has it.
+  const gone = filters.find(
+    (filter) =>
+      valueOf(filter) !== null && !filter.options.some(({ value }) => value === valueOf(filter)),
+  );
+  if (gone) {
+    setPicked({ ...picked, [gone.id]: null });
+  }
 
   const found = list.rows.filter(
     (row) =>
@@ -57,10 +63,12 @@ export function useList<Row>(list: {
   const sortBy = columns.find(({ id }) => id === sort?.id)?.sortBy;
   const rows = sort && sortBy ? sorted(found, sortBy, sort.direction) : found;
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  // Rows can leave while the last page is open.
-  const shownPage = Math.min(page, pageCount);
+  // Rows can leave while the last page is open, and it stays left when they are back.
+  if (page > pageCount) {
+    setPage(pageCount);
+  }
   return {
-    rows: rows.slice((shownPage - 1) * pageSize, shownPage * pageSize),
+    rows: rows.slice((page - 1) * pageSize, page * pageSize),
     isEmpty: list.rows.length === 0,
     search: search && {
       label: search.label,
@@ -88,7 +96,7 @@ export function useList<Row>(list: {
       setSort(nextSort(sort, id));
       setPage(1);
     },
-    pager: { page: shownPage, pageCount, total: rows.length, onPageChange: setPage },
+    pager: { page, pageCount, total: rows.length, onPageChange: setPage },
   };
 }
 

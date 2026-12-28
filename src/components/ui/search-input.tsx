@@ -1,5 +1,6 @@
 import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRef } from "react";
+import type { ComponentProps } from "react";
 
 import {
   InputGroup,
@@ -18,6 +19,7 @@ export interface SearchInputProps {
   /** While a server searches, a spinner takes the magnifier's place. */
   isSearching?: boolean;
   autoFocus?: boolean;
+  onKeyDown?: ComponentProps<typeof InputGroupInput>["onKeyDown"];
   className?: string;
 }
 
@@ -38,6 +40,7 @@ export function SearchInput(props: SearchInputProps) {
         aria-label={props.label}
         placeholder={props.placeholder}
         autoFocus={props.autoFocus}
+        onKeyDown={props.onKeyDown}
         value={props.value}
         onValueChange={props.onChange}
       />

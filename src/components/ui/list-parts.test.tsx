@@ -23,7 +23,7 @@ interface Person {
   city: string;
 }
 
-const person = (name: string, phone = "+543515551234", city = "Córdoba"): Person => ({
+const person = (name: string, phone = "+5493515551234", city = "Córdoba"): Person => ({
   id: name,
   name,
   phone,
@@ -83,12 +83,15 @@ const names = () =>
     .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
 
 test("a list is searched by any of its texts, and says when nothing matches", () => {
-  render(<People rows={[person("Ana Gómez"), person("Beto", "+541155550000")]} />);
+  render(<People rows={[person("Ana Gómez"), person("Beto", "+5491155550000")]} />);
 
   search("gomez");
   expect(names()).toEqual(["Ana Gómez"]);
   search("011 15 5555-0000");
   expect(names()).toEqual(["Beto"]);
+
+  search("+54 (9) 351");
+  expect(names()).toEqual(["Ana Gómez"]);
 
   search("nadie");
   expect(screen.getByText("Sin resultados")).toBeTruthy();
@@ -132,6 +135,15 @@ test("the footer counts the rows shown of those that match, page by page", () =>
   expect(screen.queryByText(/Página/)).toBeNull();
 });
 
+test("rows that leave and come back do not move the page again", () => {
+  const many = Array.from({ length: 26 }, (_, index) => person(`Persona ${index + 1}`));
+  const { rerender } = render(<People rows={many} />);
+  press("Siguiente");
+  rerender(<People rows={many.slice(0, 25)} />);
+  rerender(<People rows={many} />);
+  expect(screen.getByText("Página 1 de 2")).toBeTruthy();
+});
+
 test("a badge stands beside the name of the row it belongs to", () => {
   render(<People rows={[person("Ana"), person("Beto", "", "")]} />);
   expect(names()).toEqual(["Ana", "BetoIncompleto"]);
@@ -161,6 +173,7 @@ test("a filter narrows the list, shows its value, and is cleared from its panel"
   await waitFor(() => expect(names()).toEqual(["Ana", "Beto"]));
 });
 
+const onPick = vi.fn<(value: string | null) => void>();
 const filterOf = (count: number, required = false) => (
   <FilterButton
     label="Mes"
@@ -171,7 +184,7 @@ const filterOf = (count: number, required = false) => (
     }))}
     value="0"
     required={required}
-    onPick={vi.fn<() => void>()}
+    onPick={onPick}
   />
 );
 
@@ -188,6 +201,11 @@ test("a filter has a search box past seven values", async () => {
     target: { value: "8" },
   });
   expect(screen.getAllByRole("option")).toHaveLength(1);
+
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
+  expect(document.activeElement).toBe(screen.getByRole("option", { name: "Mes 8" }));
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  expect(onPick).toHaveBeenCalledWith("7");
 });
 
 test("a filter that must hold a value has nothing to clear it", async () => {
@@ -204,7 +222,7 @@ test("a search box says it is searching", () => {
   expect(screen.getByRole("img", { name: "Buscando" })).toBeTruthy();
 });
 
-test("a fact that is not known says so under its name", () => {
+test("a fact that is not known says so in place of its value", () => {
   render(
     <Facts
       facts={[

@@ -7,6 +7,8 @@ const plain = (text: string) =>
     .replaceAll(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
+const onlyDigits = (text: string) => text.replaceAll(/\D/g, "");
+
 /**
  * Whether an option is what `query` looks for: all of its words in the option's texts, in any order,
  * or its digits in one of them, however either phone was written. An empty query matches everything.
@@ -18,6 +20,11 @@ export function matchesOption(texts: readonly string[], query: string): boolean 
     return true;
   }
   // A query with letters in it is not a number, whatever digits it has.
-  const digits = /\p{L}/u.test(query) ? "" : phoneDigits(query);
-  return digits !== "" && texts.some((one) => phoneDigits(one).includes(digits));
+  if (!/\d/.test(query) || /\p{L}/u.test(query)) {
+    return false;
+  }
+  // As written too: the start of a number is not one whose code and prefix can be told apart.
+  return [phoneDigits, onlyDigits].some((digitsOf) =>
+    texts.some((one) => digitsOf(one).includes(digitsOf(query))),
+  );
 }
