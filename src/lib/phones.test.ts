@@ -23,6 +23,14 @@ describe("phoneKey", () => {
     expect(phoneKey(phone)).toBe(key);
   });
 
+  it("reads a phone past the note beside it", () => {
+    expect(phoneKey("+54 9 351 500-0101 (Ana)")).toBe("3515000101");
+  });
+
+  it("reads a foreign phone the same with a + or a 00", () => {
+    expect(phoneKey("00598 99 000 101")).toBe(phoneKey("+598 99 000 101"));
+  });
+
   it("keeps a foreign phone apart from an Argentine one that ends alike", () => {
     expect(phoneKey("+55 11 90000 0101")).toBe("5511900000101");
   });

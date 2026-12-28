@@ -74,9 +74,11 @@ interface CustomerFormProps {
 
 /** A customer's fields, new or not, in a dialog, whose footer holds its buttons. */
 export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: CustomerFormProps) {
+  // As it was stored when the form opened: another person may change it meanwhile.
+  const [storedPhone] = useState(start.phone ?? null);
   const [written, setWritten] = useState(() => ({
     name: start.name ?? "",
-    phone: phoneFieldValue(start.phone ?? null),
+    phone: phoneFieldValue(storedPhone),
     email: start.email ?? "",
     deliveryAddress: start.deliveryAddress ?? "",
     legalName: start.legalName ?? "",
@@ -113,11 +115,11 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
 
   function save() {
     // One nobody touched stays as it is stored, whatever its form: an old one may hold a note.
-    const isPhoneKept = id !== undefined && written.phone === phoneFieldValue(start.phone ?? null);
+    const isPhoneKept = id !== undefined && written.phone === phoneFieldValue(storedPhone);
     const wrongPhone = isPhoneKept ? null : phoneProblem(written.phone);
     const read = customerFields.safeParse({
       ...written,
-      phone: isPhoneKept ? start.phone : phoneToSave(written.phone),
+      phone: isPhoneKept ? storedPhone : phoneToSave(written.phone),
       email: written.email.trim(),
       ivaCondition: written.ivaCondition || null,
     });

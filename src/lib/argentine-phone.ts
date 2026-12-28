@@ -13,24 +13,22 @@ const tenDigits = /^(?:11\d{8}|[23]\d{9})$/;
 
 const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
 
-const isForeign = (phone: string) => /^\+(?!54)/.test(phone.trim());
+const isForeign = (phone: string) => /^\D*\+(?!\D*54)/.test(phone);
 
-/**
- * The ten digits a text spells, with or without its 54, 9, 0 and 15; `null` when it spells none, or
- * says more than a number: a note, an extension or a second phone.
- */
+const parse = (text: string) => parsePhoneNumberFromString(text, "AR", argentinePhoneMetadata);
+
+/** The ten digits a text spells, with or without its 54, 9, 0 and 15; `null` when it spells none. */
 function nationalDigits(text: string): string | null {
-  const national = parsePhoneNumberFromString(
-    text,
-    "AR",
-    argentinePhoneMetadata,
-  )?.nationalNumber.replace(/^9(?=\d{10}$)/, "");
-  if (national === undefined || !tenDigits.test(national) || /\p{L}/u.test(text)) {
-    return null;
-  }
-  // An area code may be split from its number by a 15, so only the end is sure to be as written.
-  return digitsOf(text).endsWith(national.slice(-6)) ? national : null;
+  const national = parse(text)?.nationalNumber.replace(/^9(?=\d{10}$)/, "");
+  return national !== undefined && tenDigits.test(national) ? national : null;
 }
+
+/** Whether a text says more than its number: a note, an extension or a second phone. */
+const saysMore = (text: string, national: string) =>
+  /\p{L}/u.test(text) ||
+  parse(text)?.ext !== undefined ||
+  // An area code may be split from its number by a 15, so only the end is sure to be as written.
+  !digitsOf(text).endsWith(national.slice(-6));
 
 /**
  * What the field holds of what is typed or pasted in it: the ten digits it spells, or its digits. A
@@ -66,11 +64,11 @@ export function phoneToSave(value: string): string | null {
   return tenDigits.test(value) ? `+549${value}` : null;
 }
 
-/** A saved phone to read, `351 555-1234`; one that is not Argentine, as it was saved. */
+/** A saved phone to read, `351 555-1234`; one from abroad, or with a note beside it, as it was saved. */
 export function formatPhone(saved: string): string {
   const national = isForeign(saved) ? null : nationalDigits(saved);
   // Without the mobile's 9, which the library would write as a 15.
-  return national === null
+  return national === null || saysMore(saved, national)
     ? saved
     : (parsePhoneNumberFromString(`+54${national}`, argentinePhoneMetadata)
         ?.formatNational()

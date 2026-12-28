@@ -7,5 +7,5 @@ export const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
  * or all the digits of any other.
  */
 export function phoneKey(phone: string) {
-  return phoneDigits(phone);
+  return phoneDigits(phone).replace(/^00/, "");
 }
