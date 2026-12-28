@@ -30,7 +30,7 @@ sign-up.
 ## Running the production build
 
 ```sh
-pnpm exec vp build --mode e2e
+pnpm build --mode e2e
 CLOCKWERK_E2E_STATE=.cloudflare/preview-state DEV_SIGN_IN=true pnpm exec vp preview
 ```
 
