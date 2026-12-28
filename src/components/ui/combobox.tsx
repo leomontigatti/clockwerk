@@ -139,14 +139,16 @@ export function Combobox(props: ComboboxProps) {
   // a pick the form did not take, or a record renamed meanwhile, never leaves another name in it.
   const [draft, setDraft] = useState<string | null>(null);
   const typed = draft ?? "";
-  // A search's next answers may leave out the record picked from the last ones.
+  // A search's next answers may leave out the record the form holds, so its last name is kept. A pick
+  // is kept apart, because the form may not take it.
+  const [held, setHeld] = useState<ComboboxOption | null>(null);
   const [lastPick, setLastPick] = useState<ComboboxOption | null>(null);
+  const named = [...(options ?? []), held, lastPick].find((one) => one?.value === value);
+  if (named && (named.value !== held?.value || named.label !== held.label)) {
+    setHeld(named);
+  }
 
-  const pickedLabel =
-    [...(options ?? []), ...(lastPick ? [lastPick] : [])].find((one) => one.value === value)
-      ?.label ??
-    props.valueLabel ??
-    "";
+  const pickedLabel = named?.label ?? props.valueLabel ?? "";
   if (readOnly) {
     return <Input id={props.id} aria-label={props["aria-label"]} value={pickedLabel} readOnly />;
   }
@@ -166,6 +168,8 @@ export function Combobox(props: ComboboxProps) {
           setOpen(false);
           onCreate?.(typed.trim());
         } else {
+          // UI SDK reports no new query when the text typed is already the option's name.
+          setDraft(null);
           setLastPick(options?.find((option) => option.value === next) ?? null);
           props.onValueChange(next);
         }

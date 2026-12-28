@@ -237,10 +237,14 @@ test("the box names the record the form holds, after a pick it refused and after
   );
   const { rerender } = render(held(people));
   const box = screen.getByRole("combobox", { name: "Cliente" });
-  typeInto(box, "beto");
-  fireEvent.click(await screen.findByRole("option", { name: /Beto/ }));
-  await waitFor(() => expect(box).toHaveProperty("value", "Ana Núñez"));
+  for (const typed of ["beto", "Beto Paz"]) {
+    typeInto(box, typed);
+    fireEvent.click(await screen.findByRole("option", { name: /Beto/ }));
+    await waitFor(() => expect(box).toHaveProperty("value", "Ana Núñez"));
+  }
   rerender(held([{ value: "1", label: "Ana Ruiz", detail: "" }]));
+  await waitFor(() => expect(box).toHaveProperty("value", "Ana Ruiz"));
+  rerender(held([{ value: "3", label: "Caro Gil", detail: "" }]));
   await waitFor(() => expect(box).toHaveProperty("value", "Ana Ruiz"));
 });
 
@@ -281,6 +285,13 @@ test("a time is typed on a 24-hour clock", () => {
   expect(onChange).toHaveBeenLastCalledWith("09:30");
   typeInto(box, "2575");
   expect(onChange).toHaveBeenLastCalledWith("25:75");
+});
+
+test("a phone the form does not take leaves the one it holds in the box", () => {
+  render(<PhoneInput aria-label="Teléfono" value="3515551234" onValueChange={vi.fn()} />);
+  const box = screen.getByRole("textbox", { name: "Teléfono" });
+  typeInto(box, "341 5551234");
+  expect(box).toHaveProperty("value", "3515551234");
 });
 
 test("a phone takes a pasted number as its ten digits, and a foreign one cannot change", () => {
