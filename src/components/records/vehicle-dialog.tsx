@@ -57,8 +57,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   const [step, setStep] = useState(customerId === null ? 0 : 1);
   /** What was typed for a customer who is not there yet, while they are created. */
   const [creating, setCreating] = useState<string | null>(null);
-  const [noCustomer, setNoCustomer] = useState(false);
-  const [wrong, setWrong] = useState<ReadonlySet<PropertyKey>>(new Set());
+  const [wrong, setWrong] = useState<ReadonlyMap<PropertyKey, string>>(new Map());
   const { data: customers } = useQuery(customersQuery());
   const form = useFocusFirstProblem(wrong);
   const id = start?.id;
@@ -76,7 +75,9 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
 
   function pick(picked: string | null) {
     setCustomerId(picked);
-    setNoCustomer(false);
+    if (isNew) {
+      setWrong(new Map());
+    }
     if (picked !== null) {
       setStep(1);
     }
@@ -84,7 +85,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
 
   function save() {
     if (customerId === null) {
-      setNoCustomer(true);
+      setWrong(new Map([["customerId", "Este campo es obligatorio."]]));
       return;
     }
     if (step === 0) {
@@ -97,7 +98,11 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
       customerId,
       year: year === "" ? null : Number(year),
     });
-    setWrong(new Set(read.error?.issues.flatMap(({ path }) => path)));
+    setWrong(
+      new Map(
+        read.error?.issues.flatMap(({ path }) => path.map((key) => [key, problemOf(key, written)])),
+      ),
+    );
     if (read.success) {
       saving.mutate(read.data, {
         onSuccess: ({ vehicleId }) => {
@@ -128,7 +133,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
       value={customerId}
       onPick={pick}
       onCreate={setCreating}
-      problem={noCustomer ? "Elegí de quién es." : null}
+      problem={wrong.get("customerId")}
       autoFocus={isNew}
     />
   );
@@ -173,7 +178,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
         </>
       )}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={saving.isPending} onClick={onClose}>
           Cancelar
         </Button>
         {step === 0 ? (
@@ -190,25 +195,27 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   );
 }
 
+/** What to do about a field that was refused. */
+function problemOf(key: PropertyKey, written: Written) {
+  if (key === "year") {
+    return "Ingresá 4 números.";
+  }
+  return (key === "brand" || key === "model") && written[key].trim() === ""
+    ? "Este campo es obligatorio."
+    : "Hasta 200 caracteres.";
+}
+
 function VehicleInputs(props: {
   written: Written;
   onChange: (written: Written) => void;
-  wrong: ReadonlySet<PropertyKey>;
+  wrong: ReadonlyMap<PropertyKey, string>;
 }) {
   const { written, onChange, wrong } = props;
-  const field = (key: keyof Written) => {
-    let problem = "Hasta 200 caracteres.";
-    if (key === "year") {
-      problem = "Ingresá 4 números.";
-    } else if (written[key].trim() === "") {
-      problem = "Este campo es obligatorio.";
-    }
-    return {
-      value: written[key],
-      onChange: (value: string) => onChange({ ...written, [key]: value }),
-      problem: wrong.has(key) ? problem : undefined,
-    };
-  };
+  const field = (key: keyof Written) => ({
+    value: written[key],
+    onChange: (value: string) => onChange({ ...written, [key]: value }),
+    problem: wrong.get(key),
+  });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField required label="Marca" {...field("brand")} />

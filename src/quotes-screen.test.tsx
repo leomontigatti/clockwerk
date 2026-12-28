@@ -403,7 +403,8 @@ describe("a new quote", () => {
     const router = await open("/presupuestos");
     press("Nuevo presupuesto");
     press("Siguiente");
-    await screen.findByText("Elegí para quién es.");
+    await screen.findByText("Este campo es obligatorio.");
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(await screen.findByRole("option", { name: /Lucía/ }));
     fireEvent.click(await screen.findByRole("combobox", { name: /Vehículo/ }));

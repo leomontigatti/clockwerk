@@ -16,6 +16,7 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 
 // Look: shadcn/ui's calendar (MIT, LICENSE-shadcn-ui.txt), in Spanish, from Monday, with a list each
 // for the month and the year: a birth date is a long way back one month at a time. The chosen day is
@@ -54,19 +55,32 @@ export function Calendar({ value, onValueChange, min, max, className, ...props }
       {...props}
     >
       <div className="flex items-center justify-between gap-1">
-        <CalendarPrevious
-          aria-label="Mes anterior"
-          render={<Button variant="ghost" size="icon-sm" />}
+        <IconTooltip
+          label="Mes anterior"
+          render={
+            <CalendarPrevious
+              aria-label="Mes anterior"
+              render={<Button variant="ghost" size="icon-sm" />}
+            />
+          }
         >
           <ChevronLeftIcon aria-hidden="true" />
-        </CalendarPrevious>
+        </IconTooltip>
         <div className="flex items-center">
           <CalendarMonthSelect aria-label="Mes" className={cn(selectClassName, "capitalize")} />
           <CalendarYearSelect aria-label="Año" className={selectClassName} />
         </div>
-        <CalendarNext aria-label="Mes siguiente" render={<Button variant="ghost" size="icon-sm" />}>
+        <IconTooltip
+          label="Mes siguiente"
+          render={
+            <CalendarNext
+              aria-label="Mes siguiente"
+              render={<Button variant="ghost" size="icon-sm" />}
+            />
+          }
+        >
           <ChevronRightIcon aria-hidden="true" />
-        </CalendarNext>
+        </IconTooltip>
       </div>
       <CalendarGrid className="border-collapse">
         <CalendarWeekdays>

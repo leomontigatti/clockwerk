@@ -4,7 +4,11 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm, customerFrom } from "#/components/records/customer-form.tsx";
+import {
+  CustomerForm,
+  customerFrom,
+  customerFromConversation,
+} from "#/components/records/customer-form.tsx";
 import { NotSaved } from "#/components/records/parts.tsx";
 import { RecordCombobox } from "#/components/records/record-combobox.tsx";
 import { HeaderButton } from "#/components/records/record-page.tsx";
@@ -14,6 +18,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customersQuery, vehiclesQuery } from "#/lib/customer-queries.ts";
@@ -82,7 +87,8 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   const [creating, setCreating] = useState<{ what: "customer" | "vehicle"; typed: string } | null>(
     null,
   );
-  const [noCustomer, setNoCustomer] = useState(false);
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const form = useFocusFirstProblem(missing);
   const customer = customers?.find(({ id }) => id === customerId);
 
   const saving = useSaving("could not create a quote", () =>
@@ -99,7 +105,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
 
   function pickCustomer(id: string | null) {
     choice.pickCustomer(id);
-    setNoCustomer(false);
+    setMissing(new Set());
     if (id !== null) {
       setStep(1);
     }
@@ -107,7 +113,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
 
   function goOn() {
     if (customerId === null && !conversation) {
-      setNoCustomer(true);
+      setMissing(new Set(["customer"]));
     } else if (step === 0) {
       setStep(1);
     } else {
@@ -127,7 +133,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         <CustomerForm
           start={
             conversation
-              ? { name: conversation.name, phone: conversation.phone && `+${conversation.phone}` }
+              ? customerFromConversation(conversation, creating.typed)
               : customerFrom(creating.typed)
           }
           onCancel={() => setCreating(null)}
@@ -151,6 +157,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   }
   return (
     <form
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
@@ -183,7 +190,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
             value={customerId}
             onPick={pickCustomer}
             onCreate={(typed) => setCreating({ what: "customer", typed })}
-            problem={noCustomer ? "Elegí para quién es." : null}
+            problem={missing.size > 0 ? "Este campo es obligatorio." : null}
             optional={conversation !== undefined}
             hint={
               conversation &&
@@ -205,7 +212,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
         </Step>
       </WizardSteps>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={saving.isPending} onClick={onClose}>
           Cancelar
         </Button>
         {step === 0 ? (

@@ -1,5 +1,4 @@
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { cn } from "cn";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +6,7 @@ import type { ComponentProps } from "react";
 
 import { Calendar } from "#/components/ui/calendar.tsx";
 import type { CalendarProps } from "#/components/ui/calendar.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import {
   InputGroup,
   InputGroupAddon,
@@ -14,7 +14,7 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { popupClassName, tooltipClassName } from "#/components/ui/popup.ts";
+import { popupClassName } from "#/components/ui/popup.ts";
 import { dateText, isDate, shownText, timeText, typedValue } from "#/components/ui/typed-text.ts";
 import type { TypedText } from "#/components/ui/typed-text.ts";
 
@@ -67,20 +67,18 @@ export function DateInput({ calendar, ...props }: DateInputProps) {
       <InputGroup>
         <InputGroupInput placeholder="dd/mm/aaaa" {...box} />
         <InputGroupAddon align="inline-end">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <PopoverTrigger
-                  render={<InputGroupButton size="icon-xs" />}
-                  aria-label="Elegir en el calendario"
-                  disabled={props.disabled}
-                />
-              }
-            >
-              <CalendarIcon aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent className={tooltipClassName}>Elegir en el calendario</TooltipContent>
-          </Tooltip>
+          <IconTooltip
+            label="Elegir en el calendario"
+            render={
+              <PopoverTrigger
+                render={<InputGroupButton size="icon-xs" />}
+                aria-label="Elegir en el calendario"
+                disabled={props.disabled}
+              />
+            }
+          >
+            <CalendarIcon aria-hidden="true" />
+          </IconTooltip>
         </InputGroupAddon>
       </InputGroup>
       <PopoverContent

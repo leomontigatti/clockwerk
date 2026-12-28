@@ -242,6 +242,9 @@ test("the box names the record the form holds, after a pick it refused and after
     fireEvent.click(await screen.findByRole("option", { name: /Beto/ }));
     await waitFor(() => expect(box).toHaveProperty("value", "Ana Núñez"));
   }
+  typeInto(box, "Ana");
+  typeInto(box, "Ana Núñez");
+  fireEvent.click(await screen.findByRole("option", { name: /Ana/ }));
   rerender(held([{ value: "1", label: "Ana Ruiz", detail: "" }]));
   await waitFor(() => expect(box).toHaveProperty("value", "Ana Ruiz"));
   rerender(held([{ value: "3", label: "Caro Gil", detail: "" }]));

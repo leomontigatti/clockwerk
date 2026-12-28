@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm } from "#/components/records/customer-form.tsx";
+import { CustomerForm, customerFromConversation } from "#/components/records/customer-form.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
@@ -139,19 +139,17 @@ const RecordPart = (props: { title: string; children: ReactNode }) => (
 function LinkCustomer(props: { conversation: Conversation; onClose: () => void }) {
   const { conversation, onClose } = props;
   const [picked, setPicked] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  if (creating) {
+  /** What was typed to find the customer who is not there, while they are created. */
+  const [creating, setCreating] = useState<string | null>(null);
+  if (creating !== null) {
     return (
       <>
         <DialogHeader title="Nuevo cliente" />
         <CustomerForm
-          start={{
-            name: conversation.name,
-            phone: conversation.phone && `+${conversation.phone}`,
-          }}
+          start={customerFromConversation(conversation, creating)}
           conversationId={conversation.id}
           onSaved={onClose}
-          onCancel={() => setCreating(false)}
+          onCancel={() => setCreating(null)}
         />
       </>
     );
@@ -169,7 +167,7 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
           problem={problem}
           value={picked}
           onPick={setPicked}
-          onCreate={() => setCreating(true)}
+          onCreate={setCreating}
         />
       )}
     </LinkForm>

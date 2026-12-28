@@ -334,7 +334,7 @@ describe("a customer's form", () => {
     expect(server.saveCustomer.mock.calls).toMatchObject([
       [
         {
-          data: { customerId: "lucia", phone: "+5491100000201", email: "lucia@prueba.example.com" },
+          data: { customerId: "lucia", phone: "11 0000-0201", email: "lucia@prueba.example.com" },
         },
       ],
     ]);
@@ -352,12 +352,29 @@ describe("a customer's form", () => {
   });
 });
 
+describe("a customer started from a search", () => {
+  it("takes a foreign number as one to correct, never as a customer's", async () => {
+    await open("/vehiculos");
+    press("Nuevo vehículo");
+    fireEvent.input(await screen.findByRole("combobox", { name: "Cliente" }), {
+      target: { value: "+598 99 123 456" },
+    });
+    fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
+    write(/Nombre/, "Nora Ejemplo");
+    press("Crear cliente");
+    await screen.findByText("Ingresá 10 números.");
+    expect(screen.getByRole("textbox", { name: /Teléfono/ })).toHaveProperty("readOnly", false);
+    expect(server.saveNewCustomer).not.toHaveBeenCalled();
+  });
+});
+
 describe("a vehicle's form", () => {
   it("asks whose a new vehicle is first, and can create them on the way", async () => {
     const router = await open("/vehiculos");
     press("Nuevo vehículo");
     press("Siguiente");
-    await screen.findByText("Elegí de quién es.");
+    await screen.findByText("Este campo es obligatorio.");
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
     write(/Nombre/, "Nora Ejemplo");
@@ -423,17 +440,21 @@ describe("beside a conversation", () => {
     ]);
   });
 
-  it("creates the customer from the contact, theirs at once", async () => {
+  it("creates the customer from the contact, under the name searched for", async () => {
     server.getConversation.mockResolvedValue(conversation(null));
     await open("/conversaciones/chat");
     fireEvent.click(await screen.findByRole("button", { name: "Vincular un cliente" }));
-    fireEvent.click(await screen.findByRole("combobox", { name: "Cliente" }));
+    press("Vincular");
+    await screen.findByText("Este campo es obligatorio.");
+    const box = screen.getByRole("combobox", { name: "Cliente" });
+    expect(document.activeElement).toBe(box);
+    fireEvent.input(box, { target: { value: "Carla" } });
     fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
     press("Crear cliente");
 
     await waitFor(() => expect(server.saveNewCustomer).toHaveBeenCalledTimes(1));
     expect(server.saveNewCustomer.mock.calls).toMatchObject([
-      [{ data: { name: "Lucía", phone: "+5491100000201", conversationId: "chat" } }],
+      [{ data: { name: "Carla", phone: "+5491100000201", conversationId: "chat" } }],
     ]);
   });
 });

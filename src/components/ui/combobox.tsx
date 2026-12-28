@@ -12,13 +12,13 @@ import {
   ComboboxValue,
 } from "@ui-sdk/react/combobox";
 import type { ListAnnouncement } from "@ui-sdk/react/combobox";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { cn } from "cn";
 import { CheckIcon, LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { matchesOption } from "#/components/ui/combobox-text.ts";
 import { useFieldRequired } from "#/components/ui/field-required.ts";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import {
   InputGroup,
   InputGroupAddon,
@@ -26,12 +26,7 @@ import {
   inputGroupControlClassName,
 } from "#/components/ui/input-group.tsx";
 import { Input, inputClassName } from "#/components/ui/input.tsx";
-import {
-  optionClassName,
-  optionTickClassName,
-  popupClassName,
-  tooltipClassName,
-} from "#/components/ui/popup.ts";
+import { optionClassName, optionTickClassName, popupClassName } from "#/components/ui/popup.ts";
 
 // Look: shadcn/ui's combobox (MIT, LICENSE-shadcn-ui.txt), as two components that take their options
 // as data: one pick, and several as chips. The create line is an option of the list, not a button
@@ -183,7 +178,13 @@ export function Combobox(props: ComboboxProps) {
         }
       }}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // The held name typed out in full is nothing typed, and UI SDK reports no query to undo it.
+        if (!next && draft === pickedLabel) {
+          setDraft(null);
+        }
+      }}
       itemToLabel={(one) => (one === value ? pickedLabel : "")}
       filter={(option, query) =>
         option.value === createValue || onSearch !== undefined || filterOption(option, query)
@@ -213,19 +214,17 @@ export function Combobox(props: ComboboxProps) {
         />
         {value !== null && (
           <InputGroupAddon align="inline-end">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ComboboxClear
-                    aria-label="Quitar lo elegido"
-                    render={<InputGroupButton size="icon-xs" />}
-                  />
-                }
-              >
-                <XIcon aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent className={tooltipClassName}>Quitar lo elegido</TooltipContent>
-            </Tooltip>
+            <IconTooltip
+              label="Quitar lo elegido"
+              render={
+                <ComboboxClear
+                  aria-label="Quitar lo elegido"
+                  render={<InputGroupButton size="icon-xs" />}
+                />
+              }
+            >
+              <XIcon aria-hidden="true" />
+            </IconTooltip>
           </InputGroupAddon>
         )}
       </InputGroup>
@@ -299,12 +298,17 @@ export function MultiCombobox(props: MultiComboboxProps) {
               className="flex h-5.5 max-w-full items-center gap-0.5 rounded-sm bg-muted pl-1.5 text-xs font-medium"
             >
               <span className="truncate">{labelOf(one)}</span>
-              <ComboboxChipRemove
-                aria-label={`Quitar ${labelOf(one)}`}
-                className="relative flex size-5 items-center justify-center rounded-sm opacity-60 outline-none after:absolute after:-inset-0.5 hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
+              <IconTooltip
+                label={`Quitar ${labelOf(one)}`}
+                render={
+                  <ComboboxChipRemove
+                    aria-label={`Quitar ${labelOf(one)}`}
+                    className="relative flex size-5 items-center justify-center rounded-sm opacity-60 outline-none after:absolute after:-inset-0.5 hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  />
+                }
               >
                 <XIcon aria-hidden="true" className="size-3" />
-              </ComboboxChipRemove>
+              </IconTooltip>
             </ComboboxChip>
           ))}
         </ComboboxValue>

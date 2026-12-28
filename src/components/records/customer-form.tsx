@@ -10,7 +10,13 @@ import { Select } from "#/components/ui/select.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
 import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
-import { phoneFieldValue, phoneHint, phoneProblem, phoneToSave } from "#/lib/argentine-phone.ts";
+import {
+  phoneDigits,
+  phoneFieldValue,
+  phoneHint,
+  phoneProblem,
+  phoneToSave,
+} from "#/lib/argentine-phone.ts";
 import { similarCustomersQuery } from "#/lib/customer-queries.ts";
 import { customerFields, ivaConditions, ivaLabels } from "#/lib/customers.ts";
 import { saveNewCustomer, saveCustomer } from "#/server/customers.functions.ts";
@@ -32,19 +38,25 @@ type CustomerStart = { id?: string } & Partial<Record<Key, string | null>>;
 
 /** A new customer from what was typed to find them: their phone, when it is a number, or their name. */
 export const customerFrom = (typed: string): CustomerStart =>
-  /\p{L}/u.test(typed) ? { name: typed } : { phone: typed };
+  /\p{L}/u.test(typed) ? { name: typed } : { phone: phoneDigits(typed) };
 
-const problems: Partial<Record<Key, string>> = {
-  email: "Revisá el email.",
-};
-function problemOf(key: Key, text: string) {
-  if (key === "phone") {
-    return phoneProblem(text) ?? undefined;
+/** The same for whose a conversation is. Its phone is known, so a number typed is only a search. */
+export function customerFromConversation(
+  { name, phone }: { name: string | null; phone: string | null },
+  typed: string,
+): CustomerStart {
+  const start = customerFrom(typed);
+  return { name: start.name ?? name, phone: phone ? `+${phone}` : start.phone };
+}
+
+/** What to do about a field that was refused. */
+function problemOf(key: PropertyKey, written: Record<Key, string>) {
+  if (key === "email") {
+    return "Revisá el email.";
   }
-  if (text.trim() === "") {
-    return "Este campo es obligatorio.";
-  }
-  return text.trim().length > 200 ? "Hasta 200 caracteres." : problems[key];
+  return key === "name" && written.name.trim() === ""
+    ? "Este campo es obligatorio."
+    : "Hasta 200 caracteres.";
 }
 
 const ivaItems = [
@@ -72,7 +84,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
     ivaCondition: start.ivaCondition ?? "",
     fiscalAddress: start.fiscalAddress ?? "",
   }));
-  const [wrong, setWrong] = useState<ReadonlySet<PropertyKey>>(new Set());
+  const [wrong, setWrong] = useState<ReadonlyMap<PropertyKey, string>>(new Map());
   const form = useFocusFirstProblem(wrong);
   const { id } = start;
   const saving = useSaving(
@@ -96,24 +108,27 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
   const field = (key: Key) => ({
     value: written[key],
     onChange: (value: string) => setWritten({ ...written, [key]: value }),
-    problem: wrong.has(key) ? problemOf(key, written[key]) : undefined,
+    problem: wrong.get(key),
   });
 
   function save() {
+    // One nobody touched stays as it is stored, whatever its form: an old one may hold a note.
+    const isPhoneKept = id !== undefined && written.phone === phoneFieldValue(start.phone ?? null);
+    const wrongPhone = isPhoneKept ? null : phoneProblem(written.phone);
     const read = customerFields.safeParse({
       ...written,
-      phone: phoneToSave(written.phone),
+      phone: isPhoneKept ? start.phone : phoneToSave(written.phone),
       email: written.email.trim(),
       ivaCondition: written.ivaCondition || null,
     });
-    const isPhoneWrong = phoneProblem(written.phone) !== null;
-    setWrong(
-      new Set([
-        ...(read.error?.issues.flatMap(({ path }) => path) ?? []),
-        ...(isPhoneWrong ? ["phone"] : []),
-      ]),
+    const problems = new Map(
+      read.error?.issues.flatMap(({ path }) => path.map((key) => [key, problemOf(key, written)])),
     );
-    if (read.success && !isPhoneWrong) {
+    if (wrongPhone !== null) {
+      problems.set("phone", wrongPhone);
+    }
+    setWrong(problems);
+    if (read.success && wrongPhone === null) {
       saving.mutate(read.data, { onSuccess: ({ customerId }) => onSaved(customerId) });
     }
   }
@@ -159,7 +174,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
         <TextField label="Domicilio fiscal" {...field("fiscalAddress")} />
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" disabled={saving.isPending} onClick={onCancel}>
           Cancelar
         </Button>
         <Button type="submit" pending={saving.isPending}>

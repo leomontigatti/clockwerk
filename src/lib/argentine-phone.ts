@@ -11,21 +11,36 @@ export const phoneHint = "Código de área sin 0 y número sin 15.";
 
 const tenDigits = /^(?:11\d{8}|[23]\d{9})$/;
 
+const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
+
 const isForeign = (phone: string) => /^\+(?!54)/.test(phone.trim());
 
-/** The ten digits a text spells, with or without its 54, 9, 0 and 15; `null` when it spells none. */
+/**
+ * The ten digits a text spells, with or without its 54, 9, 0 and 15; `null` when it spells none, or
+ * says more than a number: a note, an extension or a second phone.
+ */
 function nationalDigits(text: string): string | null {
   const national = parsePhoneNumberFromString(
     text,
     "AR",
     argentinePhoneMetadata,
   )?.nationalNumber.replace(/^9(?=\d{10}$)/, "");
-  return national !== undefined && tenDigits.test(national) ? national : null;
+  if (national === undefined || !tenDigits.test(national) || /\p{L}/u.test(text)) {
+    return null;
+  }
+  // An area code may be split from its number by a 15, so only the end is sure to be as written.
+  return digitsOf(text).endsWith(national.slice(-6)) ? national : null;
 }
 
-/** What the field holds of what is typed or pasted in it: the ten digits it spells, or its digits. */
+/**
+ * What the field holds of what is typed or pasted in it: the ten digits it spells, or its digits. A
+ * foreign number whose digits would pass for an Argentine one gets the `00` that calls abroad.
+ */
 export function phoneDigits(typed: string): string {
-  return nationalDigits(typed) ?? typed.replaceAll(/\D/g, "");
+  const digits = digitsOf(typed);
+  return (
+    nationalDigits(typed) ?? (isForeign(typed) && tenDigits.test(digits) ? `00${digits}` : digits)
+  );
 }
 
 /** A saved phone as the field takes it: its ten digits, or a foreign one whole. */

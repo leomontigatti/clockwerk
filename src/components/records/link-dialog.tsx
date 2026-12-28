@@ -6,6 +6,7 @@ import { NotSaved } from "#/components/records/parts.tsx";
 import { RecordCombobox } from "#/components/records/record-combobox.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { contactLabel, phoneLabel } from "#/lib/inbox-copy.ts";
 import { conversationsQuery } from "#/lib/inbox-queries.ts";
@@ -21,16 +22,18 @@ export function LinkForm(props: {
 }) {
   const { conversationId, customerId, onClose } = props;
   const linking = useLinking();
-  const [isMissing, setIsMissing] = useState(false);
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const form = useFocusFirstProblem(missing);
   const known = conversationId !== null && customerId !== null;
   return (
     <form
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        setIsMissing(!known);
+        setMissing(new Set(known ? [] : ["picked"]));
         if (known) {
           linking.mutate({ conversationId, customerId }, { onSuccess: onClose });
         }
@@ -38,9 +41,9 @@ export function LinkForm(props: {
     >
       <DialogHeader title={props.title} />
       {linking.isError && <NotSaved />}
-      {props.children(isMissing && !known ? "Este campo es obligatorio." : null)}
+      {props.children(missing.size > 0 ? "Este campo es obligatorio." : null)}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={linking.isPending} onClick={onClose}>
           Cancelar
         </Button>
         <Button type="submit" pending={linking.isPending}>
