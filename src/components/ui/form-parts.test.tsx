@@ -209,6 +209,41 @@ test("several picks are chips in the options' order, each removed by its button"
   expect(onChange).toHaveBeenLastCalledWith(["1"]);
 });
 
+test("a pick that left the options stays picked when another is added", async () => {
+  const onChange = vi.fn<(value: string[]) => void>();
+  render(
+    <MultiCombobox
+      aria-label="Clientes"
+      options={people}
+      value={["archived"]}
+      onValueChange={onChange}
+      emptyText="Ninguno coincide."
+    />,
+  );
+  typeInto(screen.getByRole("combobox", { name: "Clientes" }), "ana");
+  fireEvent.click(await screen.findByRole("option", { name: /Ana/ }));
+  expect(onChange).toHaveBeenLastCalledWith(["archived", "1"]);
+});
+
+test("the box names the record the form holds, after a pick it refused and after a rename", async () => {
+  const held = (options: typeof people) => (
+    <Combobox
+      aria-label="Cliente"
+      options={options}
+      value="1"
+      onValueChange={vi.fn()}
+      emptyText="Ninguno coincide."
+    />
+  );
+  const { rerender } = render(held(people));
+  const box = screen.getByRole("combobox", { name: "Cliente" });
+  typeInto(box, "beto");
+  fireEvent.click(await screen.findByRole("option", { name: /Beto/ }));
+  await waitFor(() => expect(box).toHaveProperty("value", "Ana Núñez"));
+  rerender(held([{ value: "1", label: "Ana Ruiz", detail: "" }]));
+  await waitFor(() => expect(box).toHaveProperty("value", "Ana Ruiz"));
+});
+
 test("a date is typed day first or picked, and one that does not exist stays as typed", async () => {
   const onChange = vi.fn<(value: string) => void>();
   render(
@@ -260,6 +295,11 @@ test("a phone takes a pasted number as its ten digits, and a foreign one cannot 
   const { rerender } = render(phone(""));
   typeInto(screen.getByRole("textbox", { name: "Teléfono" }), "+54 9 351 555-1234");
   expect(onChange).toHaveBeenLastCalledWith("3515551234");
+  const box = screen.getByRole<HTMLInputElement>("textbox", { name: "Teléfono" });
+  box.value = "351 5551234";
+  box.setSelectionRange(4, 4);
+  fireEvent.input(box);
+  expect([box.value, box.selectionStart]).toEqual(["3515551234", 3]);
   rerender(phone("+59899123456"));
   const foreign = screen.getByRole("textbox", { name: "Teléfono" });
   expect(foreign).toHaveProperty("value", "+59899123456");

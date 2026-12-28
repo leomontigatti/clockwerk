@@ -12,6 +12,8 @@ export type PhoneInputProps = Omit<
   onValueChange: (value: string) => void;
 };
 
+const digitsOf = (text: string) => text.replaceAll(/\D/g, "");
+
 /** An Argentine phone: takes digits alone, and cleans a whole number pasted in to its ten. */
 export function PhoneInput({ value, onValueChange, readOnly, ...props }: PhoneInputProps) {
   return (
@@ -22,7 +24,21 @@ export function PhoneInput({ value, onValueChange, readOnly, ...props }: PhoneIn
       type="tel"
       inputMode="numeric"
       value={value}
-      onValueChange={(typed) => onValueChange(phoneDigits(typed))}
+      onValueChange={(typed, { event }) => {
+        const digits = phoneDigits(typed);
+        if (
+          digits !== typed &&
+          digits === digitsOf(typed) &&
+          event?.target instanceof HTMLInputElement
+        ) {
+          // Written here, so the caret stays where a character was dropped: React would leave it at the end.
+          const box = event.target;
+          const caret = digitsOf(typed.slice(0, box.selectionStart ?? typed.length)).length;
+          box.value = digits;
+          box.setSelectionRange(caret, caret);
+        }
+        onValueChange(digits);
+      }}
       readOnly={readOnly || isForeignPhone(value)}
     />
   );

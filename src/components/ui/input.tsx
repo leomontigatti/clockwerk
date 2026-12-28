@@ -1,7 +1,7 @@
 import { Input as InputPrimitive } from "@ui-sdk/react/input";
 import { cn } from "cn";
 import { LockIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { useFieldRequired } from "#/components/ui/field-required.ts";
 
@@ -15,6 +15,17 @@ export const inputClassName =
 
 /** What cannot change here: muted, on the sidebar's background. Its lock goes beside it. */
 export const readOnlyClassName = "bg-sidebar text-muted-foreground dark:bg-sidebar";
+
+/** A small lock at the end of a box's first line. */
+export const Locked = (props: { children: ReactNode }) => (
+  <div className="relative w-full">
+    {props.children}
+    <LockIcon
+      aria-hidden="true"
+      className="pointer-events-none absolute top-2.5 right-2.5 size-3 text-muted-foreground"
+    />
+  </div>
+);
 
 export type InputProps = Omit<ComponentProps<typeof InputPrimitive>, "className"> & {
   className?: string;
@@ -30,15 +41,5 @@ export function Input({ className, required, readOnly, ...props }: InputProps) {
       {...props}
     />
   );
-  return readOnly ? (
-    <div className="relative w-full">
-      {input}
-      <LockIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-2.5 my-auto size-3 text-muted-foreground"
-      />
-    </div>
-  ) : (
-    input
-  );
+  return readOnly ? <Locked>{input}</Locked> : input;
 }

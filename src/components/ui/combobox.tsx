@@ -135,11 +135,18 @@ export function Combobox(props: ComboboxProps) {
   const fieldRequired = useFieldRequired();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
-  // What was typed, and nothing once a record is picked: its name is in the box, not a search.
-  const [typed, setTyped] = useState("");
+  // What is being typed. With nothing typed the box shows the name of `value`, whatever was pressed:
+  // a pick the form did not take, or a record renamed meanwhile, never leaves another name in it.
+  const [draft, setDraft] = useState<string | null>(null);
+  const typed = draft ?? "";
+  // A search's next answers may leave out the record picked from the last ones.
+  const [lastPick, setLastPick] = useState<ComboboxOption | null>(null);
 
-  const picked = options?.find((option) => option.value === value);
-  const pickedLabel = picked?.label ?? props.valueLabel ?? "";
+  const pickedLabel =
+    [...(options ?? []), ...(lastPick ? [lastPick] : [])].find((one) => one.value === value)
+      ?.label ??
+    props.valueLabel ??
+    "";
   if (readOnly) {
     return <Input id={props.id} aria-label={props["aria-label"]} value={pickedLabel} readOnly />;
   }
@@ -159,12 +166,14 @@ export function Combobox(props: ComboboxProps) {
           setOpen(false);
           onCreate?.(typed.trim());
         } else {
+          setLastPick(options?.find((option) => option.value === next) ?? null);
           props.onValueChange(next);
         }
       }}
-      onQueryChange={(query, details) => {
-        const isTyping = details.reason === "input-change";
-        setTyped(isTyping ? query : "");
+      query={draft ?? pickedLabel}
+      onQueryChange={(query, { reason }) => {
+        const isTyping = reason === "input-change";
+        setDraft(isTyping ? query : null);
         if (isTyping) {
           onSearch?.(query);
         }
@@ -251,7 +260,8 @@ export function MultiCombobox(props: MultiComboboxProps) {
   const { options = [], value } = props;
   const fieldRequired = useFieldRequired();
   const [typed, setTyped] = useState("");
-  const labelOf = (one: string) => options.find((option) => option.value === one)?.label ?? "";
+  const labelOf = (one: string) =>
+    options.find((option) => option.value === one)?.label ?? "Ya no está en la lista";
   let line = props.options === undefined ? "Buscando…" : null;
   if (props.options && !options.some((option) => isMatch(option, typed))) {
     line = props.emptyText;
@@ -261,8 +271,13 @@ export function MultiCombobox(props: MultiComboboxProps) {
       multiple
       value={[...value]}
       onValueChange={(next) => {
-        // In the options' order: the same picks are always the same value.
-        props.onValueChange(options.flatMap((one) => (next.includes(one.value) ? one.value : [])));
+        // In the options' order, so the same picks are always the same value, after any that is no
+        // longer an option: only its own button removes it.
+        const known = options.map((option) => option.value);
+        props.onValueChange([
+          ...next.filter((one) => !known.includes(one)),
+          ...known.filter((one) => next.includes(one)),
+        ]);
       }}
       onQueryChange={(query, { reason }) => setTyped(reason === "input-change" ? query : "")}
       itemToLabel={labelOf}

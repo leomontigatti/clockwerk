@@ -3,7 +3,7 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import { useFieldRequired } from "#/components/ui/field-required.ts";
-import { inputClassName, readOnlyClassName } from "#/components/ui/input.tsx";
+import { inputClassName, Locked, readOnlyClassName } from "#/components/ui/input.tsx";
 
 // The input's look, over several lines, growing with its text.
 
@@ -13,12 +13,12 @@ export type TextareaProps = Omit<ComponentProps<typeof TextareaPrimitive>, "clas
 
 export function Textarea({ className, required, readOnly, ...props }: TextareaProps) {
   const fieldRequired = useFieldRequired();
-  return (
+  const textarea = (
     <TextareaPrimitive
       className={cn(
         inputClassName,
         "field-sizing-content h-auto min-h-16 py-2",
-        readOnly && readOnlyClassName,
+        readOnly && [readOnlyClassName, "pr-8"],
         className,
       )}
       readOnly={readOnly}
@@ -26,4 +26,5 @@ export function Textarea({ className, required, readOnly, ...props }: TextareaPr
       {...props}
     />
   );
+  return readOnly ? <Locked>{textarea}</Locked> : textarea;
 }
