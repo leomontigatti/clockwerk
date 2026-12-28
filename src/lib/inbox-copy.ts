@@ -1,3 +1,4 @@
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import type { MessageStatus } from "#/lib/conversations.ts";
 import type { ConversationSummary, ShownMessage } from "#/lib/inbox-queries.ts";
 
@@ -36,11 +37,8 @@ export function previewOf(message: Summarized) {
   }
 }
 
-/** A phone as it is written in Argentina, or with only its `+` when it is from elsewhere. */
-export function phoneLabel(phone: string) {
-  const buenosAires = /^549(11)(\d{4})(\d{4})$/.exec(phone);
-  return buenosAires ? `+54 9 ${buenosAires.slice(1, 3).join(" ")}-${buenosAires[3]}` : `+${phone}`;
-}
+/** A conversation's phone, which WhatsApp gives with no `+`, as every other one reads. */
+export const phoneLabel = (phone: string) => formatPhone(`+${phone}`);
 
 export function contactLabel({ name, phone }: Pick<ConversationSummary, "name" | "phone">) {
   return name ?? (phone === null ? "Sin nombre" : phoneLabel(phone));

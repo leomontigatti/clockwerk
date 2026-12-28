@@ -32,6 +32,7 @@ import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { customerLacks, ivaLabels } from "#/lib/customers.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
@@ -88,7 +89,7 @@ export function CustomerPage({ customerId }: { customerId: string }) {
                   icon: PhoneIcon,
                   label: "Teléfono",
                   missing: "Sin teléfono",
-                  value: customer.phone,
+                  value: customer.phone && formatPhone(customer.phone),
                 },
                 { icon: MailIcon, label: "Email", missing: "Sin email", value: customer.email },
                 {

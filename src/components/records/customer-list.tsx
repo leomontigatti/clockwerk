@@ -20,6 +20,7 @@ import {
   completeness,
 } from "#/components/records/record-page.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customersQuery, vehiclesQuery } from "#/lib/customer-queries.ts";
 import type { Customer } from "#/lib/customer-queries.ts";
 import { customerLacks, ivaConditions, ivaLabels } from "#/lib/customers.ts";
@@ -39,7 +40,11 @@ const columns: Column<Row>[] = [
       </RecordLink>
     ),
   },
-  { id: "phone", header: "Teléfono", cell: ({ phone }) => orMissing(phone, "Sin teléfono") },
+  {
+    id: "phone",
+    header: "Teléfono",
+    cell: ({ phone }) => orMissing(phone && formatPhone(phone), "Sin teléfono"),
+  },
   { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orMissing(taxId, "Sin CUIT o DNI") },
   {
     id: "vehicles",

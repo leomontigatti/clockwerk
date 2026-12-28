@@ -18,13 +18,13 @@ import {
   useQuoteActions,
 } from "#/components/quotes/quote-actions.tsx";
 import { StatusBadge, quoteRow } from "#/components/quotes/quote-table.tsx";
-import { Optional, RecordLink } from "#/components/records/parts.tsx";
+import { RecordLink } from "#/components/records/parts.tsx";
 import { Facts, MissingRecord, RecordCard, RecordPage } from "#/components/records/record-page.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { WhatsAppText } from "#/components/whatsapp-text.tsx";
 import { useQuoteDraft } from "#/hooks/use-quote-draft.ts";
 import { vehiclesQuery } from "#/lib/customer-queries.ts";
@@ -109,18 +109,17 @@ function DraftPage({ open }: { open: OpenQuote }) {
                 onPick={(vehicleId) => draft.edit({ vehicleId })}
               />
               <Field
-                orientation="horizontal"
-                className="w-auto"
-                invalid={draft.wrong.has("validDays")}
+                label="Válido por"
+                problem={draft.wrong.has("validDays") && "Entre 1 y 365 días."}
               >
-                <FieldLabel>Válido por</FieldLabel>
-                <Input
-                  className="w-14"
-                  inputMode="numeric"
-                  value={draft.written.validDays}
-                  onValueChange={(validDays) => draft.edit({ validDays })}
-                />
-                <span className="text-sm">días</span>
+                <InputGroup>
+                  <InputGroupInput
+                    inputMode="numeric"
+                    value={draft.written.validDays}
+                    onValueChange={(validDays) => draft.edit({ validDays })}
+                  />
+                  <InputGroupAddon align="inline-end">días</InputGroupAddon>
+                </InputGroup>
               </Field>
             </div>
           </RecordCard>
@@ -278,30 +277,19 @@ function VehicleChoice(props: {
       .map((vehicle) => ({ value: vehicle.id, label: vehicleName(vehicle) })),
   ];
   return (
-    <Field>
-      <FieldLabel>
-        Vehículo
-        <Optional />
-      </FieldLabel>
-      {props.customerId === null ? (
-        <FieldDescription>
-          Para elegirlo, primero vinculá la conversación a un cliente.
-        </FieldDescription>
-      ) : (
+    <Field
+      optional
+      label="Vehículo"
+      hint={
+        props.customerId === null && "Para elegirlo, primero vinculá la conversación a un cliente."
+      }
+    >
+      {props.customerId !== null && (
         <Select
+          options={items}
           value={props.value ?? ""}
           onValueChange={(value) => props.onPick(value || null)}
-          items={items}
-        >
-          <SelectTrigger className="w-full" />
-          <SelectContent>
-            {items.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       )}
     </Field>
   );

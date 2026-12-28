@@ -6,43 +6,47 @@ import { NotSaved } from "#/components/records/parts.tsx";
 import { RecordCombobox } from "#/components/records/record-combobox.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { contactLabel, phoneLabel } from "#/lib/inbox-copy.ts";
 import { conversationsQuery } from "#/lib/inbox-queries.ts";
 
-/** Links the conversation and the customer once both are known: `children` picks the one that is not. */
+/** Links the conversation and the customer once both are known. */
 export function LinkForm(props: {
   title: string;
   conversationId: string | null;
   customerId: string | null;
   onClose: () => void;
-  children: ReactNode;
+  /** Picks the one that is not known, with the problem of leaving it unpicked. */
+  children: (problem: string | null) => ReactNode;
 }) {
   const { conversationId, customerId, onClose } = props;
   const linking = useLinking();
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const form = useFocusFirstProblem(missing);
+  const known = conversationId !== null && customerId !== null;
   return (
     <form
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (conversationId !== null && customerId !== null) {
+        setMissing(new Set(known ? [] : ["picked"]));
+        if (known) {
           linking.mutate({ conversationId, customerId }, { onSuccess: onClose });
         }
       }}
     >
       <DialogHeader title={props.title} />
       {linking.isError && <NotSaved />}
-      {props.children}
+      {props.children(missing.size > 0 ? "Este campo es obligatorio." : null)}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={linking.isPending} onClick={onClose}>
           Cancelar
         </Button>
-        <Button
-          type="submit"
-          disabled={conversationId === null || customerId === null || linking.isPending}
-        >
+        <Button type="submit" pending={linking.isPending}>
           Vincular
         </Button>
       </DialogFooter>
@@ -70,22 +74,25 @@ function LinkConversation(props: { customerId: string; onClose: () => void }) {
   );
   return (
     <LinkForm title="Vincular una conversación" conversationId={picked} {...props}>
-      <RecordCombobox
-        autoFocus
-        label="Conversación"
-        placeholder="Buscar por nombre o teléfono"
-        none="Ninguna conversación sin cliente coincide con la búsqueda."
-        records={data?.conversations
-          .filter(({ customer }) => customer === null)
-          .map(({ id, name, phone }) => ({
-            id,
-            name: contactLabel({ name, phone }),
-            note: name === null || phone === null ? null : phoneLabel(phone),
-          }))}
-        isError={isError}
-        value={picked}
-        onPick={setPicked}
-      />
+      {(problem) => (
+        <RecordCombobox
+          autoFocus
+          problem={problem}
+          label="Conversación"
+          placeholder="Buscar por nombre o teléfono"
+          none="Ninguna conversación sin cliente coincide con la búsqueda."
+          records={data?.conversations
+            .filter(({ customer }) => customer === null)
+            .map(({ id, name, phone }) => ({
+              value: id,
+              label: contactLabel({ name, phone }),
+              detail: name === null || phone === null ? null : phoneLabel(phone),
+            }))}
+          isError={isError}
+          value={picked}
+          onPick={setPicked}
+        />
+      )}
     </LinkForm>
   );
 }

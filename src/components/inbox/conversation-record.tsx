@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm } from "#/components/records/customer-form.tsx";
+import { CustomerForm, customerFromConversation } from "#/components/records/customer-form.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
@@ -17,9 +17,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { quotesQuery } from "#/lib/quote-queries.ts";
-import { phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 
 // Beside a conversation: whose it is, in short, and the way to each page.
@@ -84,7 +84,7 @@ function Record({ conversation }: { conversation: Conversation }) {
                 {customer.name}
               </RecordLink>
             }
-            note={data?.customer.phone}
+            note={data?.customer.phone && formatPhone(data.customer.phone)}
             action={
               <IconButton
                 icon={UnlinkIcon}
@@ -139,19 +139,17 @@ const RecordPart = (props: { title: string; children: ReactNode }) => (
 function LinkCustomer(props: { conversation: Conversation; onClose: () => void }) {
   const { conversation, onClose } = props;
   const [picked, setPicked] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  if (creating) {
+  /** What was typed to find the customer who is not there, while they are created. */
+  const [creating, setCreating] = useState<string | null>(null);
+  if (creating !== null) {
     return (
       <>
         <DialogHeader title="Nuevo cliente" />
         <CustomerForm
-          start={{
-            name: conversation.name,
-            phone: conversation.phone && phoneLabel(conversation.phone),
-          }}
+          start={customerFromConversation(conversation, creating)}
           conversationId={conversation.id}
           onSaved={onClose}
-          onCancel={() => setCreating(false)}
+          onCancel={() => setCreating(null)}
         />
       </>
     );
@@ -163,12 +161,15 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
       customerId={picked}
       onClose={onClose}
     >
-      <CustomerCombobox
-        autoFocus
-        value={picked}
-        onPick={setPicked}
-        onCreate={() => setCreating(true)}
-      />
+      {(problem) => (
+        <CustomerCombobox
+          autoFocus
+          problem={problem}
+          value={picked}
+          onPick={setPicked}
+          onCreate={setCreating}
+        />
+      )}
     </LinkForm>
   );
 }

@@ -22,7 +22,8 @@ part, and where it differs. Here it wins over them; lint wins over all three.
 | A list                        | `DataTable`, `src/components/records/data-table.tsx` |
 | A record's page and its cards | `src/components/records/record-page.tsx`             |
 | An empty state                | `src/components/empty-state.tsx`                     |
-| A form's fields               | `src/components/records/parts.tsx`                   |
+| A form's fields               | `Field` around a control, `src/components/ui/`       |
+| A field that finds a record   | `src/components/records/record-combobox.tsx`         |
 | A long form's steps           | `src/components/records/wizard-steps.tsx`            |
 | The inbox                     | `src/components/inbox/`                              |
 

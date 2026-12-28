@@ -15,6 +15,7 @@ import {
   InputGroup,
   InputGroupAddon,
   inputGroupButtonVariants,
+  inputGroupControlClassName,
 } from "#/components/ui/input-group.tsx";
 
 export {
@@ -81,13 +82,7 @@ export const PasswordInputInput = (
 
   return (
     <PasswordInputControl
-      className={cn(
-        inputClassName,
-        "rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 disabled:bg-transparent not-focus-visible:aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent flex-1",
-        className,
-      )}
-      // The styles ring the group while its control has focus, by this slot.
-      render={<input data-slot="input-group-control" />}
+      className={cn(inputClassName, inputGroupControlClassName, className)}
       {...rest}
     />
   );

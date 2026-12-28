@@ -62,8 +62,9 @@ two fit the project's own [style-guide.md](style-guide.md).
   whose picks are chips.
 - **A combobox whose record can be created offers it on its last line, always**, whether or not
   something matches: `¿No está en la lista? Crear uno nuevo`. When nothing matches, the line above says
-  so. It opens the create form with the text typed already in it, and saving returns to the field with
-  the new record picked. Whoever may not create one does not see the line.
+  so. The arrows and Enter reach it like any option. It opens the create form with the text typed
+  already in it, and saving returns to the field with the new record picked. Whoever may not create one
+  does not see the line.
 
 ## Checking a form
 
@@ -75,8 +76,8 @@ After GOV.UK's [validation pattern](https://design-system.service.gov.uk/pattern
   the user learns what is missing. While saving it is disabled, with a spinner, and so are the others.
 - **Each error sits under its field**, and focus goes to the first. It stays until the next submit, and
   no summary repeats it. The input is `aria-invalid` and points at it with `aria-describedby`.
-- **An empty required field says `Este campo es obligatorio.`** A wrong one says what is wrong, with an
-  example.
+- **An empty required field says `Este campo es obligatorio.`** A wrong one says what to do in a few
+  words (`Ingresá 10 números.`), with no example, and never repeats the hint above it.
 - **A server refusal about one field shows under that field**; any other is an alert above the form, and
   takes the focus. When a record is what blocks it, the refusal names and links it.
 - **A refusal keeps everything the user typed.**

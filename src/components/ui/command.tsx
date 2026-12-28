@@ -250,7 +250,7 @@ export const CommandInput = (props: CommandInputProps) => {
 
   return (
     <div className="p-1 pb-0 w-full" data-slot="command-input-wrapper">
-      <InputGroup className="bg-input/30 border-input/30 h-8! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:ps-2! w-full">
+      <InputGroup className="bg-input/30 border-input/30 h-8! rounded-lg! has-[>input:focus-visible]:ring-0 has-[>input:focus-visible]:not-has-[>input[aria-invalid=true]]:border-input/30">
         <CommandInputPrimitive
           aria-label={rest["aria-label"] ?? shared?.label ?? placeholder ?? "Buscar"}
           className={cn(
