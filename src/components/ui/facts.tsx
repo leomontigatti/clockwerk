@@ -10,13 +10,16 @@ export interface Fact {
   wide?: boolean;
 }
 
-/** What is known of a record: each value under its name, in two columns where they fit. */
+/**
+ * What is known of a record: each value under its name, in two columns where they fit. The name is as
+ * dark as a form's label, so that only what is missing is grey.
+ */
 export const Facts = ({ facts }: { facts: readonly Fact[] }) => (
   <div className="@container">
     <dl className="grid gap-x-4 gap-y-3 text-sm @2xs:grid-cols-2">
       {facts.map(({ label, value, missing = "Sin cargar", wide = false }) => (
         <div key={label} className={wide ? "col-span-full" : undefined}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dt className="text-xs font-medium">{label}</dt>
           <dd className="wrap-anywhere">
             {value ?? <span className="text-muted-foreground">{missing}</span>}
           </dd>

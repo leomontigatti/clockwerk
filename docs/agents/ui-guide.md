@@ -155,8 +155,9 @@ someone does next. These states look the same in every project; a project lists 
   its history, and a narrow one for its own data and the records linked to it.
 - **A card has its title and at most one action**, at the title's right: `Editar`, or a plus named by
   its tooltip.
-- **Each value goes under its name**, in two columns where they fit, with no icon to guess at. One that
-  is not known says `Sin cargar` in muted text; in a table, which has no name beside it, `Sin email`.
+- **Each value goes under its name**, in two columns where they fit, with no icon to guess at. The name
+  is small and as dark as a form's label, so only what is not known is muted: `Sin cargar`. In a table,
+  away from its name, that says `Sin email`.
 - **A small record inside a card is a row that opens it whole**, with no pencil. What else can be done
   with it there, such as unlinking it, is a button of its own at the row's end.
 - **Whoever can't edit it sees the same page without the actions.** A list links a name only for
