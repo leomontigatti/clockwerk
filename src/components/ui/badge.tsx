@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 
 import { tones } from "#/components/ui/tones.ts";
 
-// Look: shadcn/ui's badge (MIT, LICENSE-shadcn-ui.md), with a state's colours from `tones`, so
+// Look: shadcn/ui's badge (MIT, LICENSE-shadcn-ui.txt), with a state's colours from `tones`, so
 // a badge, an alert and a toast of one state match. `variant` has no default: each use says
 // what its colour means. A badge is never pressed: what is pressed is a button.
 

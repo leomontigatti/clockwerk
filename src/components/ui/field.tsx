@@ -1,462 +1,184 @@
-"use client";
-
 import {
-  FieldDescription as FieldDescriptionPrimitive,
-  FieldError as FieldErrorPrimitive,
-  FieldLabel as FieldLabelPrimitive,
-  FieldLegend as FieldLegendPrimitive,
   Field as FieldPrimitive,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
   FieldSet as FieldSetPrimitive,
-  type FieldState,
 } from "@ui-sdk/react/field";
-import { type RenderProp, renderElement } from "@ui-sdk/react/primitive";
-import { cva, type VariantProps } from "class-variance-authority";
-import type React from "react";
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { cn } from "#/lib/utils.ts";
-import { Separator } from "#/components/ui/separator.tsx";
+import { cn } from "cn";
+import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
-/** shadcn/ui's shape: a class string and plain children, around UI SDK's part props. */
-type WithClassName<T> = Omit<T, "className" | "children"> & {
-  className?: string;
-  children?: React.ReactNode;
-};
+import { FieldRequiredContext } from "#/components/ui/field-required.ts";
 
-export const FieldSet = (props: WithClassName<React.ComponentProps<typeof FieldSetPrimitive>>) => {
-  const { className, ...rest } = props;
+// Look: shadcn/ui's field (MIT, LICENSE-shadcn-ui.txt), as one component: the label, the control and
+// the lines under it, always in that order. UI SDK ties them together by id. Whoever holds the form
+// checks it on submit and passes the `problem`; the browser's own checks never show.
 
-  return (
-    <FieldSetPrimitive
-      className={cn(
-        "gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3 flex flex-col",
-        className,
-      )}
-      {...rest}
-    />
-  );
-};
+/** Of twelve columns, `quarter` takes three, `third` four, `half` six, `full` the row; see `FieldGrid`. */
+export type FieldSize = "quarter" | "third" | "half" | "full";
 
-export const FieldLegend = (
-  props: WithClassName<React.ComponentProps<typeof FieldLegendPrimitive>> & {
-    variant?: "legend" | "label";
-  },
-) => {
-  const { className, variant = "legend", ...rest } = props;
-
-  return (
-    <FieldLegendPrimitive
-      className={cn(
-        "mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base",
-        className,
-      )}
-      data-variant={variant}
-      {...rest}
-    />
-  );
-};
-
-// A plain `<div>`, as UI SDK's FieldGroup is, so an author's `data-slot`
-// (`checkbox-group`, which the skins space tighter) still lands.
-export const FieldGroup = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
-
-  return (
-    <div
-      className={cn(
-        "gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4 group/field-group @container/field-group flex w-full flex-col",
-        className,
-      )}
-      data-slot="field-group"
-      {...rest}
-    />
-  );
-};
-
-/**
- * Stacks the label over the control (`vertical`), puts them side by side
- * (`horizontal`), or side by side on wide containers only (`responsive`).
- * The widths skip a popup rendered in place (`[popover]`), which sizes itself.
- */
-const fieldVariants = cva("data-invalid:text-destructive gap-2 group/field flex w-full", {
-  defaultVariants: {
-    orientation: "vertical",
-  },
-  variants: {
-    orientation: {
-      horizontal:
-        "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      responsive:
-        "@md/field-group:flex-row flex-col @md/field-group:items-center @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto *:[&:where(:not([popover]))]:w-full @md/field-group:*:[&:where(:not([popover]))]:w-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      vertical: "flex-col *:[&:where(:not([popover]))]:w-full [&>.sr-only]:w-auto",
-    },
-  },
-});
-
-/**
- * Whether a part sits inside a `FieldLabel`, as a choice card's `Field` does:
- * there the field is only layout, and a `group` role would keep the card's
- * text out of its control's name.
- */
-const InsideLabelContext = createContext(false);
-
-/** Whether a part sits inside a `Field`, which announces its errors itself. */
-const InsideFieldContext = createContext(false);
-
-/**
- * The native controls a field may hold beside the one UI SDK wires. Hidden
- * ones are a control's form field, like the `<textarea>` a Select submits.
- */
-const NATIVE_CONTROLS =
-  ':is(input:not([type="hidden"]), select, textarea):not([aria-hidden="true"])';
-/** What the field added to a control, so it replaces only that. */
-const ADDED = {
-  describedBy: "data-field-describedby",
-  invalid: "data-field-invalid",
-  labelledBy: "data-field-labelledby",
-} as const;
-
-const SPACES = /\s+/;
-
-const tokens = (value: string | null) => (value ? value.split(SPACES).filter(Boolean) : []);
-
-const setOrRemove = (el: Element, name: string, value: string) => {
-  if (value) {
-    el.setAttribute(name, value);
-  } else {
-    el.removeAttribute(name);
-  }
-};
-
-/**
- * Puts `want` in an id list, drops the ids it added before that it no longer
- * wants, and keeps everything else where it is. It writes only what's missing
- * or stale, so UI SDK writing the same list never fights it.
- */
-const syncIds = (el: Element, name: string, mark: string, want: string[]) => {
-  const before = tokens(el.getAttribute(mark));
-  const current = tokens(el.getAttribute(name));
-  const kept = [...new Set(current.filter((id) => want.includes(id) || !before.includes(id)))];
-  const next = [...kept, ...want.filter((id) => !kept.includes(id))];
-  if (next.join(" ") !== current.join(" ")) {
-    setOrRemove(el, name, next.join(" "));
-  }
-  if (want.join(" ") !== before.join(" ")) {
-    setOrRemove(el, mark, want.join(" "));
-  }
-};
-
-/**
- * UI SDK wires one control to a field's label, description and errors. This
- * reaches the native inputs, selects and textareas it leaves out, as the
- * other bases' fields describe every control they hold: each is described by
- * the field's descriptions and showing errors, invalid with the field, and
- * named by its label when it has no name of its own. Controls of a nested
- * field, and those inside a control UI SDK wired, are left alone.
- */
-const linkControls = (field: HTMLElement) => {
-  const own = (el: Element) => el.closest('[data-slot="field"]') === field;
-  const idsOf = (slot: string) =>
-    [...field.querySelectorAll(`[data-slot="${slot}"][id]`)].filter(own).map((el) => el.id);
-  const labels = idsOf("field-label");
-  const described = [...idsOf("field-description"), ...idsOf("field-error")];
-  const parts = new Set([...labels, ...described]);
-  const invalid = field.hasAttribute("data-invalid");
-
-  // Pointing at the field's parts with ids the field didn't add here means
-  // UI SDK (or the author) wired it.
-  const wired = (el: Element) => {
-    const added = [
-      ...tokens(el.getAttribute(ADDED.describedBy)),
-      ...tokens(el.getAttribute(ADDED.labelledBy)),
-    ];
-    return [
-      ...tokens(el.getAttribute("aria-describedby")),
-      ...tokens(el.getAttribute("aria-labelledby")),
-    ].some((id) => parts.has(id) && !added.includes(id));
-  };
-  const insideWired = (control: Element) => {
-    for (let node: Element | null = control; node && node !== field; node = node.parentElement) {
-      if (wired(node)) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  for (const control of field.querySelectorAll<HTMLElement>(NATIVE_CONTROLS)) {
-    if (!own(control)) {
-      continue;
-    }
-    const linked = !insideWired(control);
-    syncIds(control, "aria-describedby", ADDED.describedBy, linked ? described : []);
-    const addedLabels = tokens(control.getAttribute(ADDED.labelledBy));
-    const named =
-      control.hasAttribute("aria-label") ||
-      tokens(control.getAttribute("aria-labelledby")).some((id) => !addedLabels.includes(id)) ||
-      ((control as HTMLInputElement).labels?.length ?? 0) > 0;
-    syncIds(control, "aria-labelledby", ADDED.labelledBy, linked && !named ? labels : []);
-    const markedInvalid = control.hasAttribute(ADDED.invalid);
-    if (linked && invalid && !control.hasAttribute("aria-invalid")) {
-      control.setAttribute("aria-invalid", "true");
-      control.setAttribute(ADDED.invalid, "");
-    } else if (markedInvalid && !(linked && invalid)) {
-      control.removeAttribute("aria-invalid");
-      control.removeAttribute(ADDED.invalid);
-    }
-  }
-};
-
-/** Keeps a field's native controls linked as controls, parts and ids change. */
-const useLinkedControls = () => {
-  const root = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const field = root.current;
-    if (!field) {
-      return;
-    }
-    // A task later, once UI SDK has wired its control in its microtasks.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => linkControls(field));
-    };
-    schedule();
-    const observer = new MutationObserver(schedule);
-    observer.observe(field, {
-      attributeFilter: [
-        "aria-describedby",
-        "aria-hidden",
-        "aria-label",
-        "aria-labelledby",
-        "data-invalid",
-        "id",
-      ],
-      childList: true,
-      subtree: true,
-    });
-    return () => {
-      clearTimeout(timer);
-      observer.disconnect();
-    };
-  }, []);
-
-  return root;
-};
-
-/** Whether a hand-written `data-*` mark is on, as an attribute would be. */
-const isMarked = (mark: unknown) => mark !== undefined && mark !== false && mark !== "false";
-
-export interface FieldProps extends WithClassName<React.ComponentProps<typeof FieldPrimitive>> {
-  /**
-   * Marks the field invalid, as a form library reports it: the field shows
-   * as invalid (`data-invalid`) and its control gets `aria-invalid`. Leave it
-   * out (or `false`) and the browser's own validation shows after a submit.
-   */
-  invalid?: boolean;
-  /**
-   * Stacks the label over the control (`vertical`), puts them side by side
-   * (`horizontal`), or side by side on wide containers only (`responsive`).
-   */
-  orientation?: Exclude<VariantProps<typeof fieldVariants>["orientation"], null>;
+interface FieldPlace {
+  size?: FieldSize;
+  /** It starts a new subject, so it starts a new row. */
+  startsRow?: boolean;
 }
 
-export const Field = (props: FieldProps) => {
-  const { className, invalid, disabled, orientation = "vertical", ref, ...rest } = props;
-  const insideLabel = useContext(InsideLabelContext);
-  const root = useLinkedControls();
-  const setRef = (el: HTMLDivElement | null) => {
-    root.current = el;
-    if (typeof ref === "function") {
-      ref(el);
-    } else if (ref) {
-      ref.current = el;
-    }
-  };
-  // The other bases mark a field by hand with `data-disabled` and
-  // `data-invalid`; UI SDK writes those attributes itself, so they become the
-  // field's own `disabled` and `invalid`, which reach its control.
-  const marks = rest as {
-    "data-disabled"?: unknown;
-    "data-invalid"?: unknown;
-  };
-  const markedDisabled = isMarked(marks["data-disabled"]);
-  const markedInvalid = isMarked(marks["data-invalid"]);
+interface FieldLines {
+  /** A rule needed while typing. */
+  hint?: ReactNode;
+  /** Something to look at twice, such as a likely duplicate, which stops nothing. */
+  warning?: ReactNode;
+  /** Why it cannot be saved as it is. */
+  problem?: ReactNode;
+}
 
+export interface FieldProps extends FieldPlace, FieldLines {
+  label: string;
+  /** Says `Opcional`. Without it the control is required, unless it says otherwise itself. */
+  optional?: boolean;
+  /** One control, which takes the label's name: an `Input`, `Select`, `Combobox`, `DateInput`… */
+  children: ReactNode;
+  className?: string;
+}
+
+const placeAttributes = ({ size = "full", startsRow }: FieldPlace) => ({
+  "data-size": size,
+  "data-starts-row": startsRow ? "" : undefined,
+});
+
+const Optional = () => (
+  <span className="text-sm leading-snug font-normal text-muted-foreground">Opcional</span>
+);
+
+function Line(props: { icon: typeof CircleAlertIcon; children: ReactNode }) {
   return (
-    <InsideFieldContext.Provider value={true}>
-      <FieldPrimitive
-        className={cn(fieldVariants({ orientation }), className)}
-        data-orientation={orientation}
-        disabled={disabled ?? (markedDisabled || undefined)}
-        // `false` would hide the browser's validation too; Base UI's leaves it.
-        invalid={invalid || markedInvalid ? true : undefined}
-        ref={setRef}
-        role={insideLabel ? undefined : "group"}
-        {...rest}
-      />
-    </InsideFieldContext.Provider>
+    <span className="flex items-start gap-1.5">
+      <props.icon aria-hidden="true" className="mt-0.75 size-3.5 shrink-0" />
+      <span className="min-w-0">{props.children}</span>
+    </span>
   );
-};
+}
 
-export const FieldContent = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
-
+function Lines({ hint, warning }: Pick<FieldLines, "hint" | "warning">) {
   return (
-    <div
-      className={cn("gap-0.5 group/field-content flex flex-1 flex-col leading-snug", className)}
-      data-slot="field-content"
-      {...rest}
-    />
+    <>
+      {hint && (
+        <FieldDescription className="text-sm text-muted-foreground">{hint}</FieldDescription>
+      )}
+      {warning && (
+        <FieldDescription className="text-sm text-warning-foreground">
+          <Line icon={TriangleAlertIcon}>{warning}</Line>
+        </FieldDescription>
+      )}
+    </>
   );
-};
+}
+
+const ProblemLine = (props: { children: ReactNode }) => (
+  <Line icon={CircleAlertIcon}>{props.children}</Line>
+);
+
+export function Field(props: FieldProps) {
+  const { label, optional = false, problem, children, className } = props;
+  return (
+    <FieldPrimitive
+      invalid={Boolean(problem)}
+      className={cn("group/field flex w-full min-w-0 flex-col gap-2", className)}
+      {...placeAttributes(props)}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <FieldLabel className="text-sm leading-snug font-medium select-none group-data-disabled/field:opacity-50 group-has-[[readonly],[data-readonly]]/field:text-muted-foreground data-invalid:text-destructive">
+          {label}
+        </FieldLabel>
+        {optional && <Optional />}
+      </div>
+      <FieldRequiredContext value={!optional}>{children}</FieldRequiredContext>
+      <Lines hint={props.hint} warning={props.warning} />
+      {problem && (
+        <FieldError match className="text-sm text-destructive">
+          <ProblemLine>{problem}</ProblemLine>
+        </FieldError>
+      )}
+    </FieldPrimitive>
+  );
+}
+
+export interface FieldSetProps
+  extends
+    FieldPlace,
+    FieldLines,
+    Omit<ComponentProps<typeof FieldSetPrimitive>, "children" | "className"> {
+  legend: string;
+  optional?: boolean;
+  /** Several controls that answer one question, such as a `CheckboxGroup`. */
+  children: ReactNode;
+  className?: string;
+}
+
+/** A question answered by several controls, each named by its own caption. */
+export function FieldSet({
+  legend,
+  optional = false,
+  hint,
+  warning,
+  problem,
+  size,
+  startsRow,
+  children,
+  className,
+  ...props
+}: FieldSetProps) {
+  return (
+    <FieldSetPrimitive
+      className={cn("flex min-w-0 flex-col gap-2", className)}
+      {...placeAttributes({ size, startsRow })}
+      {...props}
+    >
+      <FieldLegend
+        className={cn(
+          "mb-2 flex w-full items-baseline justify-between gap-2 text-sm leading-snug font-medium",
+          problem && "text-destructive",
+        )}
+      >
+        {legend}
+        {optional && <Optional />}
+      </FieldLegend>
+      {children}
+      <Lines hint={hint} warning={warning} />
+      {problem && (
+        <FieldDescription className="text-sm text-destructive">
+          <ProblemLine>{problem}</ProblemLine>
+        </FieldDescription>
+      )}
+    </FieldSetPrimitive>
+  );
+}
 
 /**
- * A label pointed at its control's id by hand. UI SDK's label points at the
- * control only once it mounts, so a control with an id of its own would get a
- * label for another id in the server's HTML.
+ * A form's fields in rows by their size, as wide as the form is, not the window: one column below
+ * 448px, then six, where a quarter or a third takes half the row, then twelve from 900px. A child
+ * that is no field takes the whole row.
  */
-const labelFor =
-  (htmlFor: string, render: RenderProp<FieldState> | undefined) =>
-  (props: Record<string, unknown>, state: FieldState) =>
-    renderElement("label", { ...props, htmlFor }, render, state);
-
-export const FieldLabel = (
-  props: WithClassName<React.ComponentProps<typeof FieldLabelPrimitive>>,
-) => {
-  const { className, htmlFor, render, ...rest } = props;
-
+export function FieldGrid({
+  pairs = false,
+  className,
+  ...props
+}: ComponentProps<"div"> & {
+  /** Halves side by side from 576px, for a wide dialog, which never gets to 900px. */
+  pairs?: boolean;
+}) {
   return (
-    <InsideLabelContext.Provider value={true}>
-      <FieldLabelPrimitive
+    <div className="@container w-full">
+      <div
         className={cn(
-          "gap-2 text-sm leading-none font-medium group-data-disabled:opacity-50 peer-disabled:opacity-50 [:where(.peer):disabled~[data-wrapper]_&[data-wrapped]]:opacity-50 peer-data-disabled:opacity-50 [:where(.peer)[data-disabled]~[data-wrapper]_&[data-wrapped]]:opacity-50 flex select-none items-center peer-disabled:cursor-not-allowed group-data-[disabled=true]:pointer-events-none",
-          "has-data-checked:bg-primary/5 has-data-checked:border-primary/30 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10 gap-2 leading-snug group-data-disabled/field:opacity-50 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 *:data-[slot=field]:p-2.5 group/field-label peer/field-label flex w-fit",
-          "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
-          "group-data-disabled/field:pointer-events-none",
+          "grid grid-cols-1 items-start gap-4 @md:grid-cols-6 @md:[&>*]:col-span-6 @md:[&>[data-size=quarter]]:col-span-3 @md:[&>[data-size=third]]:col-span-3 @md:[&>[data-size][data-starts-row]]:col-start-1 @[56.25rem]:grid-cols-12 @[56.25rem]:[&>*]:col-span-12 @[56.25rem]:[&>[data-size=half]]:col-span-6 @[56.25rem]:[&>[data-size=quarter]]:col-span-3 @[56.25rem]:[&>[data-size=third]]:col-span-4",
+          pairs && "@xl:[&>[data-size=half]]:col-span-3",
           className,
         )}
-        render={htmlFor ? labelFor(htmlFor, render) : render}
-        {...rest}
+        {...props}
       />
-    </InsideLabelContext.Provider>
-  );
-};
-
-export const FieldTitle = (props: React.ComponentProps<"div">) => {
-  const { className, ...rest } = props;
-
-  return (
-    <div
-      className={cn(
-        "gap-2 leading-snug text-sm font-medium group-data-disabled/field:opacity-50 flex w-fit items-center",
-        className,
-      )}
-      data-slot="field-label"
-      {...rest}
-    />
-  );
-};
-
-export const FieldDescription = (
-  props: WithClassName<React.ComponentProps<typeof FieldDescriptionPrimitive>>,
-) => {
-  const { className, ...rest } = props;
-
-  return (
-    // Inside a Field it describes the control; right inside a FieldSet, the set.
-    <FieldDescriptionPrimitive
-      className={cn(
-        "text-muted-foreground text-start text-sm [[data-variant=legend]+&]:-mt-1.5 font-normal leading-normal group-has-data-horizontal/field:text-balance",
-        "nth-last-2:-mt-1 last:mt-0",
-        "[&>a:hover]:text-primary [&>a]:underline [&>a]:underline-offset-4",
-        className,
-      )}
-      {...rest}
-    />
-  );
-};
-
-export const FieldSeparator = (
-  props: React.ComponentProps<"div"> & {
-    children?: React.ReactNode;
-  },
-) => {
-  const { children, className, ...rest } = props;
-
-  return (
-    <div
-      className={cn(
-        "-my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2 relative",
-        className,
-      )}
-      data-content={!!children}
-      data-slot="field-separator"
-      {...rest}
-    >
-      <Separator className="absolute inset-0 top-1/2" />
-      {children ? (
-        <span
-          className="text-muted-foreground px-2 relative mx-auto block w-fit bg-background"
-          data-slot="field-separator-content"
-        >
-          {children}
-        </span>
-      ) : null}
     </div>
   );
-};
-
-type FieldErrorPrimitiveProps = React.ComponentProps<typeof FieldErrorPrimitive>;
-
-export const FieldError = (
-  props: WithClassName<FieldErrorPrimitiveProps> & {
-    /**
-     * Errors to show, such as a form library's (`{ message }` each): one as
-     * text, several as a list, repeats once.
-     */
-    errors?: Array<{ message?: string } | undefined>;
-  },
-) => {
-  const { className, children, errors, match, ...rest } = props;
-  const insideField = useContext(InsideFieldContext);
-
-  const content = useMemo(() => {
-    if (children) {
-      return children;
-    }
-
-    if (!errors?.length) {
-      return null;
-    }
-
-    const uniqueErrors = [...new Map(errors.map((error) => [error?.message, error])).values()];
-
-    if (uniqueErrors.length === 1) {
-      return uniqueErrors[0]?.message;
-    }
-
-    return (
-      <ul className="ms-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map(
-          (error) => error?.message && <li key={error.message}>{error.message}</li>,
-        )}
-      </ul>
-    );
-  }, [children, errors]);
-
-  return (
-    // Text of its own shows whenever it's given, as the other bases' errors
-    // do. With none, UI SDK shows the browser's message once a submit finds
-    // the field invalid. In a Field, UI SDK announces an error that appears
-    // while the person stays put, so only one outside a Field is an alert.
-    <FieldErrorPrimitive
-      className={cn("text-destructive text-sm font-normal", className)}
-      match={match ?? (content ? true : undefined)}
-      role={insideField ? undefined : "alert"}
-      {...rest}
-    >
-      {content || undefined}
-    </FieldErrorPrimitive>
-  );
-};
+}

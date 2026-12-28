@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { NotSaved, Optional, TextField, Warning } from "#/components/records/parts.tsx";
+import { NotSaved, TextField } from "#/components/records/parts.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { PhoneInput } from "#/components/ui/phone-input.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
+import { phoneFieldValue, phoneHint, phoneProblem, phoneToSave } from "#/lib/argentine-phone.ts";
 import { similarCustomersQuery } from "#/lib/customer-queries.ts";
 import { customerFields, ivaConditions, ivaLabels } from "#/lib/customers.ts";
 import { saveNewCustomer, saveCustomer } from "#/server/customers.functions.ts";
@@ -27,12 +30,22 @@ type Key = keyof typeof blank;
 /** What the form starts with: a customer to edit has an `id`. */
 type CustomerStart = { id?: string } & Partial<Record<Key, string | null>>;
 
+/** A new customer from what was typed to find them: their phone, when it is a number, or their name. */
+export const customerFrom = (typed: string): CustomerStart =>
+  /\p{L}/u.test(typed) ? { name: typed } : { phone: typed };
+
 const problems: Partial<Record<Key, string>> = {
-  phone: "Un teléfono tiene números.",
   email: "Revisá el email: parece incompleto.",
 };
-const problemOf = (key: Key, text: string) =>
-  text.trim().length > 200 ? "Es muy largo: van hasta 200 caracteres." : problems[key];
+function problemOf(key: Key, text: string) {
+  if (key === "phone") {
+    return phoneProblem(text) ?? undefined;
+  }
+  if (text.trim() === "") {
+    return "Este campo es obligatorio.";
+  }
+  return text.trim().length > 200 ? "Es muy largo: van hasta 200 caracteres." : problems[key];
+}
 
 const ivaItems = [
   { value: "", label: "Sin condición de IVA" },
@@ -51,7 +64,7 @@ interface CustomerFormProps {
 export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: CustomerFormProps) {
   const [written, setWritten] = useState(() => ({
     name: start.name ?? "",
-    phone: start.phone ?? "",
+    phone: phoneFieldValue(start.phone ?? null),
     email: start.email ?? "",
     deliveryAddress: start.deliveryAddress ?? "",
     legalName: start.legalName ?? "",
@@ -60,6 +73,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
     fiscalAddress: start.fiscalAddress ?? "",
   }));
   const [wrong, setWrong] = useState<ReadonlySet<PropertyKey>>(new Set());
+  const form = useFocusFirstProblem(wrong);
   const { id } = start;
   const saving = useSaving(
     "could not save a customer",
@@ -88,17 +102,25 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
   function save() {
     const read = customerFields.safeParse({
       ...written,
+      phone: phoneToSave(written.phone),
       email: written.email.trim(),
       ivaCondition: written.ivaCondition || null,
     });
-    setWrong(new Set(read.error?.issues.flatMap(({ path }) => path)));
-    if (read.success) {
+    const isPhoneWrong = phoneProblem(written.phone) !== null;
+    setWrong(
+      new Set([
+        ...(read.error?.issues.flatMap(({ path }) => path) ?? []),
+        ...(isPhoneWrong ? ["phone"] : []),
+      ]),
+    );
+    if (read.success && !isPhoneWrong) {
       saving.mutate(read.data, { onSuccess: ({ customerId }) => onSaved(customerId) });
     }
   }
 
   return (
     <form
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
@@ -110,39 +132,29 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
       {saving.isError && <NotSaved />}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField required label="Nombre" {...field("name")} />
-        <TextField
+        <Field
+          optional
           label="Teléfono"
-          inputMode="tel"
-          {...field("phone")}
-          hint={samePhone && <Warning>{samePhone.name} tiene el mismo teléfono.</Warning>}
-        />
+          hint={phoneHint}
+          problem={field("phone").problem}
+          warning={samePhone && `${samePhone.name} tiene el mismo teléfono.`}
+        >
+          <PhoneInput value={written.phone} onValueChange={field("phone").onChange} />
+        </Field>
         <TextField label="Email" inputMode="email" {...field("email")} />
         <TextField label="Domicilio de entrega" {...field("deliveryAddress")} />
         <TextField label="Razón social" {...field("legalName")} />
         <TextField
           label="CUIT o DNI"
           {...field("taxId")}
-          hint={sameTaxId && <Warning>{sameTaxId.name} tiene el mismo número.</Warning>}
+          warning={sameTaxId && `${sameTaxId.name} tiene el mismo número.`}
         />
-        <Field>
-          <FieldLabel>
-            Condición de IVA
-            <Optional />
-          </FieldLabel>
+        <Field optional label="Condición de IVA">
           <Select
+            options={ivaItems}
             value={written.ivaCondition}
-            onValueChange={(value) => setWritten({ ...written, ivaCondition: value ?? "" })}
-            items={ivaItems}
-          >
-            <SelectTrigger className="w-full" />
-            <SelectContent>
-              {ivaItems.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onValueChange={field("ivaCondition").onChange}
+          />
         </Field>
         <TextField label="Domicilio fiscal" {...field("fiscalAddress")} />
       </div>
@@ -150,7 +162,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
         <Button variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={written.name.trim() === "" || saving.isPending}>
+        <Button type="submit" pending={saving.isPending}>
           Guardar
         </Button>
       </DialogFooter>

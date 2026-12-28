@@ -2,7 +2,7 @@ import { Label as LabelPrimitive } from "@ui-sdk/react/label";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-// Look: shadcn/ui's label (MIT, LICENSE-shadcn-ui.md), with room between its lines when it wraps.
+// Look: shadcn/ui's label (MIT, LICENSE-shadcn-ui.txt), with room between its lines when it wraps.
 
 export type LabelProps = Omit<ComponentProps<typeof LabelPrimitive>, "className"> & {
   className?: string;

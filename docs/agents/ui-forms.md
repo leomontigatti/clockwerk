@@ -62,8 +62,9 @@ two fit the project's own [style-guide.md](style-guide.md).
   whose picks are chips.
 - **A combobox whose record can be created offers it on its last line, always**, whether or not
   something matches: `¿No está en la lista? Crear uno nuevo`. When nothing matches, the line above says
-  so. It opens the create form with the text typed already in it, and saving returns to the field with
-  the new record picked. Whoever may not create one does not see the line.
+  so. The arrows and Enter reach it like any option. It opens the create form with the text typed
+  already in it, and saving returns to the field with the new record picked. Whoever may not create one
+  does not see the line.
 
 ## Checking a form
 

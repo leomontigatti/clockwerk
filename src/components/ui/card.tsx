@@ -2,7 +2,7 @@ import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primit
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-// Look: shadcn/ui's card (MIT, LICENSE-shadcn-ui.md). It does not clip what overflows, which
+// Look: shadcn/ui's card (MIT, LICENSE-shadcn-ui.txt). It does not clip what overflows, which
 // would keep a form page's footer from sticking to the window, and the footer is solid, so the
 // form that scrolls under it stays hidden.
 

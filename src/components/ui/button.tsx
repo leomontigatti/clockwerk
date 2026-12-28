@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { LoaderCircleIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-// Look: shadcn/ui's button (MIT, LICENSE-shadcn-ui.md), with one grey focus ring for every
+// Look: shadcn/ui's button (MIT, LICENSE-shadcn-ui.txt), with one grey focus ring for every
 // variant (red around a control means an error), no movement under reduced motion, and on a
 // touch screen an area of up to 44px that never reaches past the 8px between two buttons.
 

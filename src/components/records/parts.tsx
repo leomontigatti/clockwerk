@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
-import { CircleAlertIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, SearchIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import type { FieldProps } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -81,39 +82,21 @@ export function SearchBox(props: {
   );
 }
 
-export const Optional = () => <span className="text-muted-foreground font-normal">(opcional)</span>;
-
-export function TextField(props: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  required?: boolean;
-  inputMode?: "numeric" | "tel" | "email";
-  /** Said under it, whatever it holds. */
-  hint?: ReactNode;
-  /** Why it cannot be saved as it is. */
-  problem?: string;
-}) {
+export function TextField(
+  props: Pick<FieldProps, "hint" | "label" | "problem" | "warning"> & {
+    value: string;
+    onChange: (value: string) => void;
+    required?: boolean;
+    inputMode?: "numeric" | "tel" | "email";
+  },
+) {
+  const { value, onChange, required = false, inputMode, ...field } = props;
   return (
-    <Field invalid={props.problem !== undefined}>
-      <FieldLabel>
-        {props.label}
-        {!props.required && <Optional />}
-      </FieldLabel>
-      <Input value={props.value} onValueChange={props.onChange} inputMode={props.inputMode} />
-      {props.problem && <FieldError>{props.problem}</FieldError>}
-      {props.hint && <FieldDescription>{props.hint}</FieldDescription>}
+    <Field optional={!required} {...field}>
+      <Input value={value} onValueChange={onChange} inputMode={inputMode} />
     </Field>
   );
 }
-
-/** Something to look at twice, which does not stop a form. */
-export const Warning = ({ children }: { children: ReactNode }) => (
-  <span className="text-warning-foreground flex items-start gap-1">
-    <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-    <span>{children}</span>
-  </span>
-);
 
 /** What a form says when what it holds was not saved. */
 export const NotSaved = () => (

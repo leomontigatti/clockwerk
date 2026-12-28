@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm } from "#/components/records/customer-form.tsx";
-import { NotSaved, TextField, Warning } from "#/components/records/parts.tsx";
+import { CustomerForm, customerFrom } from "#/components/records/customer-form.tsx";
+import { NotSaved, TextField } from "#/components/records/parts.tsx";
 import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { customersQuery } from "#/lib/customer-queries.ts";
 import { isOddVin, vehicleFields } from "#/lib/vehicles.ts";
@@ -54,10 +55,12 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   }));
   const [customerId, setCustomerId] = useState(start?.customerId ?? null);
   const [step, setStep] = useState(customerId === null ? 0 : 1);
-  const [creating, setCreating] = useState(false);
+  /** What was typed for a customer who is not there yet, while they are created. */
+  const [creating, setCreating] = useState<string | null>(null);
   const [noCustomer, setNoCustomer] = useState(false);
   const [wrong, setWrong] = useState<ReadonlySet<PropertyKey>>(new Set());
   const { data: customers } = useQuery(customersQuery());
+  const form = useFocusFirstProblem(wrong);
   const id = start?.id;
   const isNew = id === undefined;
   const saving = useSaving(
@@ -105,14 +108,15 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     }
   }
 
-  if (creating) {
+  if (creating !== null) {
     return (
       <>
         <DialogHeader title="Nuevo cliente" />
         <CustomerForm
-          onCancel={() => setCreating(false)}
+          start={customerFrom(creating)}
+          onCancel={() => setCreating(null)}
           onSaved={(created) => {
-            setCreating(false);
+            setCreating(null);
             pick(created);
           }}
         />
@@ -123,15 +127,15 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     <CustomerCombobox
       value={customerId}
       onPick={pick}
-      onCreate={() => setCreating(true)}
+      onCreate={setCreating}
       problem={noCustomer ? "Elegí de quién es." : null}
       autoFocus={isNew}
     />
   );
   const fields = <VehicleInputs written={written} onChange={setWritten} wrong={wrong} />;
-  const isNamed = written.brand.trim() !== "" && written.model.trim() !== "";
   return (
     <form
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
@@ -177,7 +181,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
             Siguiente
           </Button>
         ) : (
-          <Button key="save" type="submit" disabled={!isNamed || saving.isPending}>
+          <Button key="save" type="submit" pending={saving.isPending}>
             {isNew ? "Crear vehículo" : "Guardar"}
           </Button>
         )}
@@ -193,8 +197,12 @@ function VehicleInputs(props: {
 }) {
   const { written, onChange, wrong } = props;
   const field = (key: keyof Written) => {
-    const problem =
-      key === "year" ? "Escribí el año con 4 números." : "Es muy largo: van hasta 200 caracteres.";
+    let problem = "Es muy largo: van hasta 200 caracteres.";
+    if (key === "year") {
+      problem = "Escribí el año con 4 números.";
+    } else if (written[key].trim() === "") {
+      problem = "Este campo es obligatorio.";
+    }
     return {
       value: written[key],
       onChange: (value: string) => onChange({ ...written, [key]: value }),
@@ -211,9 +219,7 @@ function VehicleInputs(props: {
       <TextField
         label="VIN o chasis"
         {...field("vin")}
-        hint={
-          isOddVin(written.vin) && <Warning>Un VIN tiene 17 letras y números. Revisalo.</Warning>
-        }
+        warning={isOddVin(written.vin) && "Un VIN tiene 17 letras y números. Revisalo."}
       />
     </div>
   );

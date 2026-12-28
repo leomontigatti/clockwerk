@@ -17,9 +17,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { quotesQuery } from "#/lib/quote-queries.ts";
-import { phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 
 // Beside a conversation: whose it is, in short, and the way to each page.
@@ -84,7 +84,7 @@ function Record({ conversation }: { conversation: Conversation }) {
                 {customer.name}
               </RecordLink>
             }
-            note={data?.customer.phone}
+            note={data?.customer.phone && formatPhone(data.customer.phone)}
             action={
               <IconButton
                 icon={UnlinkIcon}
@@ -147,7 +147,7 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
         <CustomerForm
           start={{
             name: conversation.name,
-            phone: conversation.phone && phoneLabel(conversation.phone),
+            phone: conversation.phone && `+${conversation.phone}`,
           }}
           conversationId={conversation.id}
           onSaved={onClose}
@@ -163,12 +163,15 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
       customerId={picked}
       onClose={onClose}
     >
-      <CustomerCombobox
-        autoFocus
-        value={picked}
-        onPick={setPicked}
-        onCreate={() => setCreating(true)}
-      />
+      {(problem) => (
+        <CustomerCombobox
+          autoFocus
+          problem={problem}
+          value={picked}
+          onPick={setPicked}
+          onCreate={() => setCreating(true)}
+        />
+      )}
     </LinkForm>
   );
 }

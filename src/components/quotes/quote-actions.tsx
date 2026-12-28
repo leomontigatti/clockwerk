@@ -14,8 +14,8 @@ import {
 } from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
@@ -119,18 +119,8 @@ export function SendButton(props: { open: OpenQuote; canSend: boolean; actions: 
           description={`Le llega por WhatsApp, por ${pesos(quote.total ?? 0)}. Una vez enviado no se puede cambiar, solo duplicar.`}
         />
         {items.length > 1 && (
-          <Field>
-            <FieldLabel>Conversación</FieldLabel>
-            <Select value={to?.id ?? null} onValueChange={setPicked} items={items}>
-              <SelectTrigger className="w-full" />
-              <SelectContent>
-                {items.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Field label="Conversación">
+            <Select options={items} value={to?.id ?? ""} onValueChange={setPicked} />
           </Field>
         )}
         <AlertDialogFooter>

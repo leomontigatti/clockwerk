@@ -291,7 +291,7 @@ describe("finding a conversation to link", () => {
 
     await waitFor(() =>
       expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-        "+54 9 11 0000-0103",
+        "11 0000-0103",
       ]),
     );
   });
@@ -312,7 +312,11 @@ describe("a customer's form", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/clientes/new"));
     expect(server.saveNewCustomer.mock.calls).toMatchObject([
-      [{ data: { name: "Nora Ejemplo", phone: "11 0000-0102", email: null, ivaCondition: null } }],
+      [
+        {
+          data: { name: "Nora Ejemplo", phone: "+5491100000102", email: null, ivaCondition: null },
+        },
+      ],
     ]);
   });
 
@@ -328,7 +332,11 @@ describe("a customer's form", () => {
     press("Guardar");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(server.saveCustomer.mock.calls).toMatchObject([
-      [{ data: { customerId: "lucia", phone: lucia.phone, email: "lucia@prueba.example.com" } }],
+      [
+        {
+          data: { customerId: "lucia", phone: "+5491100000201", email: "lucia@prueba.example.com" },
+        },
+      ],
     ]);
   });
 
@@ -351,7 +359,7 @@ describe("a vehicle's form", () => {
     press("Siguiente");
     await screen.findByText("Elegí de quién es.");
     fireEvent.click(screen.getByRole("combobox", { name: "Cliente" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Crear uno nuevo" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
     write(/Nombre/, "Nora Ejemplo");
     press("Guardar");
 
@@ -420,12 +428,12 @@ describe("beside a conversation", () => {
     await open("/conversaciones/chat");
     fireEvent.click(await screen.findByRole("button", { name: "Vincular un cliente" }));
     fireEvent.click(await screen.findByRole("combobox", { name: "Cliente" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Crear uno nuevo" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Crear uno nuevo/ }));
     press("Guardar");
 
     await waitFor(() => expect(server.saveNewCustomer).toHaveBeenCalledTimes(1));
     expect(server.saveNewCustomer.mock.calls).toMatchObject([
-      [{ data: { name: "Lucía", phone: "+54 9 11 0000-0201", conversationId: "chat" } }],
+      [{ data: { name: "Lucía", phone: "+5491100000201", conversationId: "chat" } }],
     ]);
   });
 });
