@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFormContext } from "#/components/ui/dialog-form.ts";
@@ -46,9 +47,9 @@ export function Dialog(props: {
 }) {
   const { onOpenChange } = props;
   const [forms, setForms] = useState<ReadonlyMap<string, DialogFormState>>(new Map());
-  const [question, setQuestion] = useState<{ discard: () => void } | null>(null);
-  const states = [...forms.values()];
-  const isSaving = states.some((form) => form.isSaving);
+  const [question, setQuestion] = useState<{ id: string; discard: () => void } | null>(null);
+  const isSaving = [...forms.values()].some((form) => form.isSaving);
+  const changed = [...forms].find(([, form]) => form.isChanged);
 
   const report = useCallback((id: string, form: DialogFormState | null) => {
     setForms((last) => {
@@ -61,12 +62,22 @@ export function Dialog(props: {
       return next;
     });
     if (!form) {
-      // Only once the form is gone: it would show again while the dialog fades.
-      setQuestion(null);
+      // Only once its form is gone: it would show again while the dialog fades.
+      setQuestion((last) => (last?.id === id ? null : last));
     }
   }, []);
-  const ask = useCallback((discard: () => void) => setQuestion({ discard }), []);
-  const keepEditing = useCallback(() => setQuestion(null), []);
+  const focused = useRef<Element | null>(null);
+  const ask = useCallback((id: string, discard: () => void) => {
+    // Read before the form hides, which takes the focus from it.
+    focused.current = document.activeElement;
+    setQuestion({ id, discard });
+  }, []);
+  const keepEditing = useCallback(() => {
+    flushSync(() => setQuestion(null));
+    if (focused.current instanceof HTMLElement) {
+      focused.current.focus();
+    }
+  }, []);
   const formContext = useMemo(() => ({ report, ask }), [report, ask]);
   const questionContext = useMemo(
     () => ({ question, keepEditing, isSaving }),
@@ -87,9 +98,9 @@ export function Dialog(props: {
             } else if (question) {
               details.cancel();
               keepEditing();
-            } else if (states.some((form) => form.isChanged)) {
+            } else if (changed) {
               details.cancel();
-              ask(() => onOpenChange(false));
+              ask(changed[0], () => onOpenChange(false));
             } else {
               onOpenChange(false);
             }
@@ -132,26 +143,25 @@ export function DialogContent(props: { size?: "normal" | "wide"; children: React
             )}
           </div>
         </div>
-        {!isAsking && (
-          <IconTooltip
-            label="Cerrar"
-            render={
-              <DialogClose
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Cerrar"
-                    disabled={context?.isSaving}
-                    className="absolute top-2 right-2 z-20"
-                  />
-                }
-              />
-            }
-          >
-            <XIcon aria-hidden />
-          </IconTooltip>
-        )}
+        {/* Hidden the same way, so the focus can go back to it. */}
+        <IconTooltip
+          label="Cerrar"
+          render={
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Cerrar"
+                  disabled={context?.isSaving}
+                  className={cn("absolute top-2 right-2 z-20", isAsking && "hidden")}
+                />
+              }
+            />
+          }
+        >
+          <XIcon aria-hidden />
+        </IconTooltip>
       </DialogPart>
     </>
   );
@@ -160,16 +170,7 @@ export function DialogContent(props: { size?: "normal" | "wide"; children: React
 function DiscardQuestion(props: { discard: () => void; onKeep: () => void }) {
   const id = useId();
   const keep = useRef<HTMLButtonElement>(null);
-  // Whoever goes on writing goes on where they were.
-  useEffect(() => {
-    const last = document.activeElement;
-    keep.current?.focus();
-    return () => {
-      if (last instanceof HTMLElement && last.isConnected) {
-        last.focus();
-      }
-    };
-  }, []);
+  useEffect(() => keep.current?.focus(), []);
   return (
     <div
       role="group"

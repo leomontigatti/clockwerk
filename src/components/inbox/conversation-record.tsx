@@ -15,7 +15,6 @@ import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
 import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
-import { toast } from "#/components/ui/toast.ts";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
@@ -62,7 +61,7 @@ export const ConversationRecordButton = ({ conversation }: { conversation: Conve
 function Record({ conversation }: { conversation: Conversation }) {
   const { customer } = conversation;
   const linking = useDialog();
-  const unlinking = useLinking();
+  const unlinking = useLinking("No pudimos desvincularlo. Probá de nuevo.");
   const { data } = useQuery({
     ...customerQuery(customer?.id ?? ""),
     enabled: customer !== null,
@@ -91,12 +90,7 @@ function Record({ conversation }: { conversation: Conversation }) {
                 tooltip="Desvincular"
                 disabled={unlinking.isPending}
                 onClick={() =>
-                  unlinking.mutate(
-                    { conversationId: conversation.id, customerId: null },
-                    {
-                      onError: () => toast.destructive("No pudimos desvincularlo. Probá de nuevo."),
-                    },
-                  )
+                  unlinking.mutate({ conversationId: conversation.id, customerId: null })
                 }
               />
             }

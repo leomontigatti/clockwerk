@@ -89,7 +89,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             {props.description}
           </AlertDialogDescription>
         </div>
-        {props.children}
+        {/* What was picked stays as it was sent, while it is. */}
+        <fieldset disabled={running !== null} className="contents">
+          {props.children}
+        </fieldset>
         <div className={cn(footerClassName, "-mx-4 -mb-4")}>
           <AlertDialogClose
             data-cancel=""

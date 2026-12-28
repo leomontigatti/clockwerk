@@ -167,7 +167,20 @@ test("a confirmation starts on Cancelar, and stays until its action ends", async
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
-test("a confirmation closes after an action that failed, which tells it itself", async () => {
+test("what a confirmation asks to pick cannot change while its action runs", async () => {
+  render(
+    <Confirmation onConfirm={() => new Promise(() => {})}>
+      <Button>Elegir otra</Button>
+    </Confirmation>,
+  );
+  await screen.findByRole("alertdialog");
+  press("Eliminar");
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Elegir otra" }).matches(":disabled")).toBe(true),
+  );
+});
+
+test("a confirmation closes after an action that failed", async () => {
   render(<Confirmation onConfirm={() => Promise.reject(new Error("refused"))} />);
   await screen.findByRole("alertdialog");
   press("Eliminar");

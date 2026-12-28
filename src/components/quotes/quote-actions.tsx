@@ -8,7 +8,6 @@ import { ConfirmDialog } from "#/components/ui/confirm-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Select } from "#/components/ui/select.tsx";
-import { toast } from "#/components/ui/toast.ts";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
@@ -22,43 +21,49 @@ import {
   sendQuoteMessage,
 } from "#/server/quotes.functions.ts";
 
-const failed = () => toast.destructive("No pudimos hacer el cambio. Probá de nuevo.");
+const failed = { failure: "No pudimos hacer el cambio. Probá de nuevo." };
 
 /** What can be done with a quote from its page's header; a toast says what could not. */
 export function useQuoteActions(quoteId: string) {
   const navigate = useNavigate();
   // The page leaves before the lists read again: it would show a quote that is not there.
-  const removing = useSaving("could not delete a quote", async () => {
-    const removed = await removeQuote({ data: { quoteId } });
-    if (removed.ok) {
-      await navigate({ to: "/presupuestos" });
-    }
-    return removed;
-  });
-  const copying = useSaving("could not copy a quote", () => copyQuote({ data: { quoteId } }));
-  const answering = useSaving("could not mark an answer", (status: Exclude<QuoteStatus, "draft">) =>
-    saveQuoteAnswer({ data: { quoteId, status } }),
+  const removing = useSaving(
+    "could not delete a quote",
+    async () => {
+      const removed = await removeQuote({ data: { quoteId } });
+      if (removed.ok) {
+        await navigate({ to: "/presupuestos" });
+      }
+      return removed;
+    },
+    failed,
+  );
+  const copying = useSaving(
+    "could not copy a quote",
+    () => copyQuote({ data: { quoteId } }),
+    failed,
+  );
+  const answering = useSaving(
+    "could not mark an answer",
+    (status: Exclude<QuoteStatus, "draft">) => saveQuoteAnswer({ data: { quoteId, status } }),
+    failed,
   );
   const sending = useSaving(
     "could not send a quote",
     (input: { conversationId: string; revision: string }) =>
       sendQuoteMessage({ data: { quoteId, ...input } }),
+    { failure: "No pudimos enviarlo. Revisalo y probá de nuevo." },
   );
   return {
     isPending: [removing, copying, answering, sending].some(({ isPending }) => isPending),
-    remove: () => removing.mutateAsync(undefined, { onError: failed }),
+    remove: () => removing.mutateAsync(undefined),
     copy: () =>
       copying.mutate(undefined, {
         onSuccess: (copy) =>
           void navigate({ to: "/presupuestos/$id", params: { id: copy.quoteId } }),
-        onError: failed,
       }),
-    answer: (status: Exclude<QuoteStatus, "draft">) =>
-      answering.mutate(status, { onError: failed }),
-    send: (input: { conversationId: string; revision: string }) =>
-      sending.mutateAsync(input, {
-        onError: () => toast.destructive("No pudimos enviarlo. Revisalo y probá de nuevo."),
-      }),
+    answer: (status: Exclude<QuoteStatus, "draft">) => answering.mutate(status),
+    send: (input: { conversationId: string; revision: string }) => sending.mutateAsync(input),
   };
 }
 

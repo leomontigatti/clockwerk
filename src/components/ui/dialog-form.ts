@@ -8,8 +8,8 @@ export interface DialogFormState {
 
 export const DialogFormContext = createContext<{
   report: (id: string, form: DialogFormState | null) => void;
-  /** Asks before losing what was written; `discard` runs on the answer. */
-  ask: (discard: () => void) => void;
+  /** Asks before losing what the form with this id holds; `discard` runs on the answer. */
+  ask: (id: string, discard: () => void) => void;
 } | null>(null);
 
 /**
@@ -37,7 +37,7 @@ export function useDialogForm(props: { values: unknown; isSaving: boolean }) {
       return;
     }
     if (isChanged) {
-      ask(leave);
+      ask(id, leave);
     } else {
       leave();
     }
