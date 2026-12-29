@@ -364,6 +364,7 @@ describe("answering", () => {
     press("Enviar el mensaje de voz");
 
     await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
+    expect(server.toVoiceNote.mock.calls[0]?.[0]).toHaveProperty("size", 3);
   });
 
   it("queues nothing when the reply's file is refused, and says why", async () => {

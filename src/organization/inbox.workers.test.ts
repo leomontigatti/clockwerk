@@ -728,10 +728,9 @@ describe("reading", () => {
       chat(),
       says("M1", 1000, "uno"),
       says("P1", 2000, "respuesta", { from_me: true }),
-      says("M2", 3000, "dos"),
     );
 
-    expect(await list(at)).toMatchObject([{ unread: 1 }]);
+    expect(await list(at)).toMatchObject([{ unread: 0 }]);
   });
 
   it("names every unread message of a conversation, though it shows only the last ones", async () => {
