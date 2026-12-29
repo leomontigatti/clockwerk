@@ -3,7 +3,7 @@ import { FileTextIcon, UsersIcon } from "lucide-react";
 
 import { quoteColumns, quoteRow } from "#/components/quotes/quote-table.tsx";
 import { NewQuoteButton } from "#/components/quotes/quote-wizard.tsx";
-import { ListPage } from "#/components/records/record-page.tsx";
+import { ListPage } from "#/components/ui/record-page.tsx";
 import { DataTable } from "#/components/ui/data-table.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { optionsOf, useList } from "#/components/ui/use-list.ts";

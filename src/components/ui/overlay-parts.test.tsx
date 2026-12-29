@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
 import "#/test-support/jsdom.ts";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PencilIcon } from "lucide-react";
 import { useState } from "react";
@@ -17,6 +24,8 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Field } from "#/components/ui/field.tsx";
+import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.ts";
@@ -92,6 +101,78 @@ test.each(waysOut)("%s asks before losing what was written", async (_name, leave
   press("Descartar");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+/** The dialog on a page of its own, reached from `/`. */
+async function openOnPage(dialog: React.ReactNode) {
+  const root = createRootRoute();
+  const page = (path: string, content: React.ReactNode) =>
+    createRoute({ getParentRoute: () => root, path, component: () => content });
+  const router = createRouter({
+    routeTree: root.addChildren([page("/", "Inicio"), page("/clientes", dialog)]),
+    history: createMemoryHistory({ initialEntries: ["/", "/clientes"], initialIndex: 1 }),
+  });
+  render(<RouterProvider router={router as never} />);
+  await screen.findByRole("dialog");
+  return router;
+}
+test("leaving the page asks before losing what was written, each time", async () => {
+  const router = await openOnPage(<FormDialog onClose={() => {}} />);
+  write("Bea");
+  void router.navigate({ to: "/" });
+  await screen.findByRole("group", { name: "¿Descartar los cambios?" });
+  press("Seguir editando");
+  expect(nameBox()).toHaveProperty("value", "Bea");
+  expect(router.state.location.pathname).toBe("/clientes");
+
+  void router.navigate({ to: "/" });
+  await screen.findByRole("group", { name: "¿Descartar los cambios?" });
+  press("Descartar");
+  await screen.findByText("Inicio");
+});
+
+test("the page stays while a form saves", async () => {
+  const router = await openOnPage(<FormDialog isSaving onClose={() => {}} />);
+  write("Bea");
+  void router.navigate({ to: "/" });
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      }),
+  );
+  expect(router.state.location.pathname).toBe("/clientes");
+  expect(nameBox()).toHaveProperty("value", "Bea");
+  expect(screen.queryByRole("group", { name: "¿Descartar los cambios?" })).toBeNull();
+});
+
+test("a dialog that closes and goes on to another page asks nothing", async () => {
+  let goOn = () => {};
+  const router = await openOnPage(<FormDialog onClose={() => goOn()} />);
+  goOn = () => void router.navigate({ to: "/" });
+  write("Bea");
+  press("Cancelar");
+  press("Descartar");
+  await screen.findByText("Inicio");
+});
+
+test("a form that failed as a whole puts the focus on what it says", () => {
+  function Failing({ hasFailed }: { hasFailed: boolean }) {
+    const [none] = useState(new Map());
+    const form = useFocusFirstProblem(none, hasFailed);
+    return (
+      <form ref={form} method="post" noValidate>
+        {hasFailed && (
+          <Alert variant="destructive">
+            <AlertTitle>No se guardó</AlertTitle>
+          </Alert>
+        )}
+      </form>
+    );
+  }
+  const { rerender } = render(<Failing hasFailed={false} />);
+  rerender(<Failing hasFailed />);
+  expect(document.activeElement).toBe(screen.getByRole("alert"));
 });
 
 test("Escape at the question goes back to the form, where it was", async () => {

@@ -2,14 +2,9 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CarIcon, CircleAlertIcon, PlusIcon, TagIcon, UsersIcon } from "lucide-react";
 
-import { RecordLink, orMissing } from "#/components/records/parts.tsx";
-import {
-  IncompleteBadge,
-  HeaderButton,
-  ListPage,
-  completeness,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, completeness } from "#/components/records/completeness.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
+import { HeaderButton, ListPage, RecordLink, orMissing } from "#/components/ui/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DataTable } from "#/components/ui/data-table.tsx";
 import type { Column } from "#/components/ui/data-table.tsx";

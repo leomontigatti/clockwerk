@@ -17,6 +17,14 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { AccountMenu } from "#/components/ui/account-menu.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { FailedPage, MissingRecord } from "#/components/ui/page-notice.tsx";
+import {
+  ActionsMenu,
+  EditButton,
+  HeaderButton,
+  ListPage,
+  RecordLink,
+  RecordPage,
+} from "#/components/ui/record-page.tsx";
 import { AppFrame, MainMenu, MenuLink } from "#/components/ui/sidebar.tsx";
 import type { MenuGroup } from "#/components/ui/sidebar.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
@@ -159,14 +167,12 @@ test("on a record, the links to its list are not marked as the page that is open
   const root = createRootRoute();
   const record = createRoute({
     getParentRoute: () => root,
-    path: "/clientes/$id",
-    component: () => (
-      <TopBar parents={[{ label: "Clientes", to: "/clientes" }]} title="Ana Prueba" />
-    ),
+    path: "/$id",
+    component: () => <TopBar parents={[{ label: "Clientes", to: "/" }]} title="Ana Prueba" />,
   });
   const router = createRouter({
     routeTree: root.addChildren([record]),
-    history: createMemoryHistory({ initialEntries: ["/clientes/1"] }),
+    history: createMemoryHistory({ initialEntries: ["/1"] }),
   });
   render(<RouterProvider router={router as never} />);
   await screen.findByRole("heading", { name: "Ana Prueba" });
@@ -270,4 +276,50 @@ test("a page that failed to load tries again", async () => {
   fireEvent.click(button("Probar de nuevo"));
   await screen.findByText("Todo bien");
   vi.restoreAllMocks();
+});
+
+test("a list's page has its name, its create and the links to its records", async () => {
+  const onClick = vi.fn();
+  await open(
+    <ListPage
+      title="Clientes"
+      action={<HeaderButton icon={HouseIcon} label="Nuevo cliente" onClick={onClick} />}
+    >
+      <RecordLink to="/">Ana Prueba</RecordLink>
+    </ListPage>,
+  );
+  expect(screen.getByRole("heading", { level: 1, name: "Clientes" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Ana Prueba" }).getAttribute("href")).toBe("/");
+  fireEvent.click(screen.getByRole("button", { name: "Nuevo cliente" }));
+  expect(onClick).toHaveBeenCalledOnce();
+});
+
+test("a record's page has the way back to its list, its actions and its narrow column", async () => {
+  const onArchive = vi.fn();
+  const onEdit = vi.fn();
+  const parent = { label: "Clientes", to: "/" as const };
+  await open(
+    <RecordPage
+      title="Ana Prueba"
+      parent={parent}
+      actions={
+        <ActionsMenu>
+          <DropdownMenuItem value="archive" onClick={onArchive}>
+            Archivar
+          </DropdownMenuItem>
+        </ActionsMenu>
+      }
+      side={<p>Vehículos</p>}
+    >
+      <EditButton onClick={onEdit} />
+    </RecordPage>,
+  );
+  expect(screen.getByRole("heading", { level: 1, name: "Ana Prueba" })).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: /Clientes/ }).length).toBeGreaterThan(0);
+  expect(screen.getByText("Vehículos")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+  expect(onEdit).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Acciones" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Archivar" }));
+  await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
 });

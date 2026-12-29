@@ -11,9 +11,9 @@ import {
 } from "#/components/records/customer-form.tsx";
 import { NotSaved } from "#/components/records/parts.tsx";
 import { RecordCombobox } from "#/components/records/record-combobox.tsx";
-import { HeaderButton } from "#/components/records/record-page.tsx";
 import { VehicleForm } from "#/components/records/vehicle-dialog.tsx";
 import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
+import { HeaderButton } from "#/components/ui/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
@@ -101,7 +101,6 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
     null,
   );
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
-  const form = useFocusFirstProblem(missing);
   const customer = customers?.find(({ id }) => id === customerId);
 
   const saving = useSaving("could not create a quote", () =>
@@ -116,6 +115,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
     }),
   );
 
+  const form = useFocusFirstProblem(missing, saving.isError);
   const leave = useDialogForm({ values: choice.chosen, isSaving: saving.isPending });
 
   function pickCustomer(id: string | null) {
@@ -172,6 +172,7 @@ function Wizard({ from, onClose }: { from: QuoteStart; onClose: () => void }) {
   }
   return (
     <form
+      inert={saving.isPending}
       ref={form}
       method="post"
       noValidate

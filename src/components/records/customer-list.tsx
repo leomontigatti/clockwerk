@@ -10,13 +10,8 @@ import {
 } from "lucide-react";
 
 import { CustomerDialog } from "#/components/records/customer-form.tsx";
-import { RecordLink, orMissing } from "#/components/records/parts.tsx";
-import {
-  IncompleteBadge,
-  HeaderButton,
-  ListPage,
-  completeness,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, completeness } from "#/components/records/completeness.tsx";
+import { HeaderButton, ListPage, RecordLink, orMissing } from "#/components/ui/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DataTable } from "#/components/ui/data-table.tsx";
 import type { Column } from "#/components/ui/data-table.tsx";

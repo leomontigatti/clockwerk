@@ -13,6 +13,8 @@ export interface Filter<Row> extends Pick<
   id: string;
   /** Whether a row stays when the filter is set to `value`. */
   holds: (row: Row, value: string) => boolean;
+  /** Whether a row stays while it is off, such as only what is not archived. Without it, every one does. */
+  holdsWhenOff?: (row: Row) => boolean;
 }
 
 /** Each value once, in order, as a filter's options. */
@@ -56,7 +58,7 @@ export function useList<Row>(list: {
         )) &&
       filters.every((filter) => {
         const value = valueOf(filter);
-        return value === null || filter.holds(row, value);
+        return value === null ? (filter.holdsWhenOff?.(row) ?? true) : filter.holds(row, value);
       }),
   );
   const sortBy = columns.find(({ id }) => id === sort?.id)?.sortBy;

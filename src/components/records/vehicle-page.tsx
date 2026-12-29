@@ -1,15 +1,10 @@
+import { EditButton, RecordLink, RecordPage } from "#/components/ui/record-page.tsx";
 import { MissingRecord } from "#/components/ui/page-notice.tsx";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { QuotesCard } from "#/components/quotes/quote-table.tsx";
 import { NewQuoteButton } from "#/components/quotes/quote-wizard.tsx";
-import { RecordLink } from "#/components/records/parts.tsx";
-import {
-  IncompleteBadge,
-  EditButton,
-  IncompleteAlert,
-  RecordPage,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, IncompleteAlert } from "#/components/records/completeness.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
 import { Facts } from "#/components/ui/facts.tsx";
 import { RecordCard } from "#/components/ui/record-card.tsx";

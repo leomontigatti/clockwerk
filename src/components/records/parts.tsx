@@ -1,8 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import type { LinkProps } from "@tanstack/react-router";
-import { Button as ButtonPart } from "@ui-sdk/react/button";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -39,23 +35,6 @@ export const IconButton = (props: {
     <props.icon aria-hidden />
   </IconTooltip>
 );
-
-/** A record's name, which opens it. */
-export const RecordLink = (props: LinkProps & { children: ReactNode }) => {
-  const { children, ...to } = props;
-  return (
-    <ButtonPart
-      render={<Link {...to} />}
-      className="text-start font-medium underline-offset-4 hover:underline"
-    >
-      {children}
-    </ButtonPart>
-  );
-};
-
-/** What is known, or in muted text that it is not. */
-export const orMissing = (text: string | null, missing: string) =>
-  text ?? <span className="text-muted-foreground">{missing}</span>;
 
 export function TextField(
   props: Pick<FieldProps, "hint" | "label" | "problem" | "warning"> & {

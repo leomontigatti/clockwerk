@@ -15,6 +15,7 @@ import { FilterButton } from "#/components/ui/filter-button.tsx";
 import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
 import { SearchInput } from "#/components/ui/search-input.tsx";
 import { optionsOf, useList } from "#/components/ui/use-list.ts";
+import type { Filter } from "#/components/ui/use-list.ts";
 
 interface Person {
   id: string;
@@ -209,6 +210,34 @@ const filterOf = (count: number, required = false) => (
     onPick={onPick}
   />
 );
+
+test("a filter that hides while it is off shows the rest once picked", async () => {
+  const hidden: Filter<Person>[] = [
+    {
+      id: "far",
+      label: "Lejos",
+      icon: TagIcon,
+      options: [{ value: "included", label: "Incluidos" }],
+      holds: () => true,
+      holdsWhenOff: ({ city }) => city === "Córdoba",
+    },
+  ];
+  function Near() {
+    const rows = [person("Ana"), person("Bea", undefined, "Salta")];
+    return (
+      <DataTable
+        icon={UsersIcon}
+        columns={columns}
+        {...useList({ rows, columns, filters: hidden })}
+      />
+    );
+  }
+  render(<Near />);
+  expect(names()).toHaveLength(1);
+  press("Filtrar por Lejos");
+  fireEvent.click(await screen.findByRole("option", { name: "Incluidos" }));
+  expect(names()).toHaveLength(2);
+});
 
 test("a filter has a search box past seven values", async () => {
   const { unmount } = render(filterOf(7));
