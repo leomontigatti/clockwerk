@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppConversacionesRouteRouteImport } from './routes/_app/conversaciones/route'
+import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiEnVivoRouteImport } from './routes/api/en-vivo'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as AppClientesIndexRouteImport } from './routes/_app/clientes/index'
@@ -41,10 +43,20 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSplatRoute = AppSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppConversacionesRouteRoute = AppConversacionesRouteRouteImport.update({
   id: '/conversaciones',
   path: '/conversaciones',
   getParentRoute: () => AppRoute,
+} as any)
+const ApiSplatRoute = ApiSplatRouteImport.update({
+  id: '/api/$',
+  path: '/api/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEnVivoRoute = ApiEnVivoRouteImport.update({
   id: '/api/en-vivo',
@@ -118,6 +130,8 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/ingresar': typeof IngresarRoute
   '/conversaciones': typeof AppConversacionesRouteRouteWithChildren
+  '/$': typeof AppSplatRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
   '/clientes/$id': typeof AppClientesIdRoute
@@ -134,6 +148,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
+  '/$': typeof AppSplatRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
   '/': typeof AppIndexRoute
@@ -154,6 +170,8 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/ingresar': typeof IngresarRoute
   '/_app/conversaciones': typeof AppConversacionesRouteRouteWithChildren
+  '/_app/$': typeof AppSplatRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/en-vivo': typeof ApiEnVivoRoute
   '/api/setup': typeof ApiSetupRoute
   '/_app/': typeof AppIndexRoute
@@ -175,6 +193,8 @@ export interface FileRouteTypes {
     | '/'
     | '/ingresar'
     | '/conversaciones'
+    | '/$'
+    | '/api/$'
     | '/api/en-vivo'
     | '/api/setup'
     | '/clientes/$id'
@@ -191,6 +211,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ingresar'
+    | '/$'
+    | '/api/$'
     | '/api/en-vivo'
     | '/api/setup'
     | '/'
@@ -210,6 +232,8 @@ export interface FileRouteTypes {
     | '/_app'
     | '/ingresar'
     | '/_app/conversaciones'
+    | '/_app/$'
+    | '/api/$'
     | '/api/en-vivo'
     | '/api/setup'
     | '/_app/'
@@ -229,6 +253,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   IngresarRoute: typeof IngresarRoute
+  ApiSplatRoute: typeof ApiSplatRoute
   ApiEnVivoRoute: typeof ApiEnVivoRoute
   ApiSetupRoute: typeof ApiSetupRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -258,12 +283,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/$': {
+      id: '/_app/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof AppSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/conversaciones': {
       id: '/_app/conversaciones'
       path: '/conversaciones'
       fullPath: '/conversaciones'
       preLoaderRoute: typeof AppConversacionesRouteRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/$': {
+      id: '/api/$'
+      path: '/api/$'
+      fullPath: '/api/$'
+      preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/en-vivo': {
       id: '/api/en-vivo'
@@ -377,6 +416,7 @@ const AppConversacionesRouteRouteWithChildren =
 
 interface AppRouteChildren {
   AppConversacionesRouteRoute: typeof AppConversacionesRouteRouteWithChildren
+  AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
   AppClientesIdRoute: typeof AppClientesIdRoute
   AppPresupuestosIdRoute: typeof AppPresupuestosIdRoute
@@ -389,6 +429,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppConversacionesRouteRoute: AppConversacionesRouteRouteWithChildren,
+  AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
   AppClientesIdRoute: AppClientesIdRoute,
   AppPresupuestosIdRoute: AppPresupuestosIdRoute,
@@ -404,6 +445,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   IngresarRoute: IngresarRoute,
+  ApiSplatRoute: ApiSplatRoute,
   ApiEnVivoRoute: ApiEnVivoRoute,
   ApiSetupRoute: ApiSetupRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

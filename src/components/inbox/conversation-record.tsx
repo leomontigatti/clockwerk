@@ -1,25 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { LinkIcon, PanelRightIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { LinkIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm } from "#/components/records/customer-form.tsx";
+import { CustomerForm, customerFromConversation } from "#/components/records/customer-form.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
-import { IconButton, NotSaved, RecordLink } from "#/components/records/parts.tsx";
-import { LinkedItem } from "#/components/records/record-page.tsx";
+import { IconButton } from "#/components/records/parts.tsx";
+import { ChatDetails, ChatDetailsButton } from "#/components/ui/chat-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
-import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { quotesQuery } from "#/lib/quote-queries.ts";
-import { phoneLabel } from "#/lib/inbox-copy.ts";
 import type { ConversationSummary } from "#/lib/inbox-queries.ts";
 
 // Beside a conversation: whose it is, in short, and the way to each page.
@@ -28,42 +28,22 @@ type Conversation = Pick<ConversationSummary, "id" | "name" | "phone" | "custome
 
 /** The column at the end of a wide screen. */
 export const ConversationRecord = ({ conversation }: { conversation: Conversation }) => (
-  <aside aria-label="Ficha" className="hidden w-72 shrink-0 flex-col border-l xl:flex">
-    <header className="flex h-14 shrink-0 items-center border-b px-4 text-sm font-medium">
-      Ficha
-    </header>
+  <ChatDetails title="Ficha">
     <Record conversation={conversation} />
-  </aside>
+  </ChatDetails>
 );
 
 /** What opens the same over the conversation, where the column does not fit. */
 export const ConversationRecordButton = ({ conversation }: { conversation: Conversation }) => (
-  <Sheet>
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <SheetTrigger
-            render={
-              <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
-            }
-          />
-        }
-      >
-        <PanelRightIcon aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>Ver la ficha</TooltipContent>
-    </Tooltip>
-    <SheetContent>
-      <SheetHeader title="Ficha" />
-      <Record conversation={conversation} />
-    </SheetContent>
-  </Sheet>
+  <ChatDetailsButton label="Ver la ficha" title="Ficha">
+    <Record conversation={conversation} />
+  </ChatDetailsButton>
 );
 
 function Record({ conversation }: { conversation: Conversation }) {
   const { customer } = conversation;
   const linking = useDialog();
-  const unlinking = useLinking();
+  const unlinking = useLinking("No pudimos desvincularlo. Probá de nuevo.");
   const { data } = useQuery({
     ...customerQuery(customer?.id ?? ""),
     enabled: customer !== null,
@@ -74,35 +54,33 @@ function Record({ conversation }: { conversation: Conversation }) {
     quotesQuery(customer ? { customerId: customer.id } : { conversationId: conversation.id }),
   );
   return (
-    <div className="flex flex-col gap-5 overflow-y-auto p-4">
+    <div className="flex flex-col gap-5">
       <RecordPart title="Cliente">
         {customer ? (
-          <LinkedItem
-            icon={UsersIcon}
-            link={
-              <RecordLink to="/clientes/$id" params={{ id: customer.id }}>
-                {customer.name}
-              </RecordLink>
-            }
-            note={data?.customer.phone}
-            action={
-              <IconButton
-                icon={UnlinkIcon}
-                label="Desvincular el cliente"
-                tooltip="Desvincular"
-                disabled={unlinking.isPending}
-                onClick={() =>
-                  unlinking.mutate({ conversationId: conversation.id, customerId: null })
-                }
-              />
-            }
-          />
+          <RecordRows>
+            <RecordRow
+              icon={UsersIcon}
+              link={<Link to="/clientes/$id" params={{ id: customer.id }} />}
+              title={customer.name}
+              description={data?.customer.phone && formatPhone(data.customer.phone)}
+              action={
+                <IconButton
+                  icon={UnlinkIcon}
+                  label="Desvincular el cliente"
+                  tooltip="Desvincular"
+                  disabled={unlinking.isPending}
+                  onClick={() =>
+                    unlinking.mutate({ conversationId: conversation.id, customerId: null })
+                  }
+                />
+              }
+            />
+          </RecordRows>
         ) : (
           <Button variant="outline" className="self-start" onClick={linking.show}>
             <LinkIcon aria-hidden /> Vincular un cliente
           </Button>
         )}
-        {unlinking.isError && <NotSaved />}
       </RecordPart>
       {vehicles.length > 0 && (
         <RecordPart title="Vehículos">
@@ -117,7 +95,7 @@ function Record({ conversation }: { conversation: Conversation }) {
       </RecordPart>
       <QuoteWizard from={{ conversation }} {...quoting.shown} />
       <Dialog {...linking.shown}>
-        <DialogContent size="xl">
+        <DialogContent size="wide">
           <LinkCustomer
             conversation={conversation}
             onClose={() => linking.shown.onOpenChange(false)}
@@ -139,19 +117,17 @@ const RecordPart = (props: { title: string; children: ReactNode }) => (
 function LinkCustomer(props: { conversation: Conversation; onClose: () => void }) {
   const { conversation, onClose } = props;
   const [picked, setPicked] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  if (creating) {
+  /** What was typed to find the customer who is not there, while they are created. */
+  const [creating, setCreating] = useState<string | null>(null);
+  if (creating !== null) {
     return (
       <>
         <DialogHeader title="Nuevo cliente" />
         <CustomerForm
-          start={{
-            name: conversation.name,
-            phone: conversation.phone && phoneLabel(conversation.phone),
-          }}
+          start={customerFromConversation(conversation, creating)}
           conversationId={conversation.id}
           onSaved={onClose}
-          onCancel={() => setCreating(false)}
+          onCancel={() => setCreating(null)}
         />
       </>
     );
@@ -163,12 +139,15 @@ function LinkCustomer(props: { conversation: Conversation; onClose: () => void }
       customerId={picked}
       onClose={onClose}
     >
-      <CustomerCombobox
-        autoFocus
-        value={picked}
-        onPick={setPicked}
-        onCreate={() => setCreating(true)}
-      />
+      {(problem) => (
+        <CustomerCombobox
+          autoFocus
+          problem={problem}
+          value={picked}
+          onPick={setPicked}
+          onCreate={setCreating}
+        />
+      )}
     </LinkForm>
   );
 }

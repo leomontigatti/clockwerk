@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { CustomerCombobox } from "#/components/records/customer-combobox.tsx";
-import { CustomerForm } from "#/components/records/customer-form.tsx";
-import { NotSaved, TextField, Warning } from "#/components/records/parts.tsx";
+import { CustomerForm, customerFrom } from "#/components/records/customer-form.tsx";
+import { NotSaved, TextField } from "#/components/records/parts.tsx";
 import { Step, WizardSteps } from "#/components/records/wizard-steps.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
+import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
 import { customersQuery } from "#/lib/customer-queries.ts";
 import { isOddVin, vehicleFields } from "#/lib/vehicles.ts";
@@ -35,7 +37,7 @@ export const VehicleDialog = (
   props: Editing & { open: boolean; onOpenChange: (open: boolean) => void },
 ) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-    <DialogContent size="xl">
+    <DialogContent size="wide">
       <VehicleForm {...props} onClose={() => props.onOpenChange(false)} />
     </DialogContent>
   </Dialog>
@@ -54,9 +56,9 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   }));
   const [customerId, setCustomerId] = useState(start?.customerId ?? null);
   const [step, setStep] = useState(customerId === null ? 0 : 1);
-  const [creating, setCreating] = useState(false);
-  const [noCustomer, setNoCustomer] = useState(false);
-  const [wrong, setWrong] = useState<ReadonlySet<PropertyKey>>(new Set());
+  /** What was typed for a customer who is not there yet, while they are created. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<ReadonlyMap<PropertyKey, string>>(new Map());
   const { data: customers } = useQuery(customersQuery());
   const id = start?.id;
   const isNew = id === undefined;
@@ -71,9 +73,17 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     },
   );
 
+  const form = useFocusFirstProblem(wrong, saving.isError);
+  const leave = useDialogForm({
+    values: { written, customerId },
+    isSaving: saving.isPending,
+  });
+
   function pick(picked: string | null) {
     setCustomerId(picked);
-    setNoCustomer(false);
+    if (isNew) {
+      setWrong(new Map());
+    }
     if (picked !== null) {
       setStep(1);
     }
@@ -81,7 +91,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
 
   function save() {
     if (customerId === null) {
-      setNoCustomer(true);
+      setWrong(new Map([["customerId", "Este campo es obligatorio."]]));
       return;
     }
     if (step === 0) {
@@ -94,7 +104,11 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
       customerId,
       year: year === "" ? null : Number(year),
     });
-    setWrong(new Set(read.error?.issues.flatMap(({ path }) => path)));
+    setWrong(
+      new Map(
+        read.error?.issues.flatMap(({ path }) => path.map((key) => [key, problemOf(key, written)])),
+      ),
+    );
     if (read.success) {
       saving.mutate(read.data, {
         onSuccess: ({ vehicleId }) => {
@@ -105,14 +119,15 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     }
   }
 
-  if (creating) {
+  if (creating !== null) {
     return (
       <>
         <DialogHeader title="Nuevo cliente" />
         <CustomerForm
-          onCancel={() => setCreating(false)}
+          start={customerFrom(creating)}
+          onCancel={() => setCreating(null)}
           onSaved={(created) => {
-            setCreating(false);
+            setCreating(null);
             pick(created);
           }}
         />
@@ -123,15 +138,16 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     <CustomerCombobox
       value={customerId}
       onPick={pick}
-      onCreate={() => setCreating(true)}
-      problem={noCustomer ? "Elegí de quién es." : null}
+      onCreate={setCreating}
+      problem={wrong.get("customerId")}
       autoFocus={isNew}
     />
   );
   const fields = <VehicleInputs written={written} onChange={setWritten} wrong={wrong} />;
-  const isNamed = written.brand.trim() !== "" && written.model.trim() !== "";
   return (
     <form
+      inert={saving.isPending}
+      ref={form}
       method="post"
       noValidate
       className="flex flex-col gap-4"
@@ -169,7 +185,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
         </>
       )}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={saving.isPending} onClick={() => leave(onClose)}>
           Cancelar
         </Button>
         {step === 0 ? (
@@ -177,8 +193,8 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
             Siguiente
           </Button>
         ) : (
-          <Button key="save" type="submit" disabled={!isNamed || saving.isPending}>
-            {isNew ? "Crear vehículo" : "Guardar"}
+          <Button key="save" type="submit" pending={saving.isPending}>
+            {isNew ? "Crear vehículo" : "Guardar cambios"}
           </Button>
         )}
       </DialogFooter>
@@ -186,34 +202,39 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   );
 }
 
+/** What to do about a field that was refused. */
+function problemOf(key: PropertyKey, written: Written) {
+  if (key === "year") {
+    return "Ingresá 4 números.";
+  }
+  return (key === "brand" || key === "model") && written[key].trim() === ""
+    ? "Este campo es obligatorio."
+    : "Hasta 200 caracteres.";
+}
+
 function VehicleInputs(props: {
   written: Written;
   onChange: (written: Written) => void;
-  wrong: ReadonlySet<PropertyKey>;
+  wrong: ReadonlyMap<PropertyKey, string>;
 }) {
   const { written, onChange, wrong } = props;
-  const field = (key: keyof Written) => {
-    const problem =
-      key === "year" ? "Escribí el año con 4 números." : "Es muy largo: van hasta 200 caracteres.";
-    return {
-      value: written[key],
-      onChange: (value: string) => onChange({ ...written, [key]: value }),
-      problem: wrong.has(key) ? problem : undefined,
-    };
-  };
+  const field = (key: keyof Written) => ({
+    value: written[key],
+    onChange: (value: string) => onChange({ ...written, [key]: value }),
+    problem: wrong.get(key),
+  });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField required label="Marca" {...field("brand")} />
       <TextField required label="Modelo" {...field("model")} />
-      <TextField label="Año" inputMode="numeric" {...field("year")} />
+      <TextField label="Año" inputMode="numeric" placeholder="2015" {...field("year")} />
       <TextField label="Motor o versión" {...field("engine")} />
-      <TextField label="Patente" {...field("licencePlate")} />
+      <TextField label="Patente" placeholder="AB123CD" {...field("licencePlate")} />
       <TextField
         label="VIN o chasis"
+        placeholder="9BD00000000123456"
         {...field("vin")}
-        hint={
-          isOddVin(written.vin) && <Warning>Un VIN tiene 17 letras y números. Revisalo.</Warning>
-        }
+        warning={isOddVin(written.vin) && "Van 17 letras y números."}
       />
     </div>
   );

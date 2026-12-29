@@ -10,16 +10,16 @@ import {
 } from "lucide-react";
 
 import { CustomerDialog } from "#/components/records/customer-form.tsx";
-import { DataTable } from "#/components/records/data-table.tsx";
-import type { Column, Filter } from "#/components/records/data-table.tsx";
-import { RecordLink, orMissing } from "#/components/records/parts.tsx";
-import {
-  CompletenessBadge,
-  HeaderButton,
-  ListPage,
-  completeness,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, completeness } from "#/components/records/completeness.tsx";
+import { HeaderButton, ListPage, RecordLink, orMissing } from "#/components/ui/record-page.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { DataTable } from "#/components/ui/data-table.tsx";
+import type { Column } from "#/components/ui/data-table.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { useList } from "#/components/ui/use-list.ts";
+import type { Filter } from "#/components/ui/use-list.ts";
 import { useDialog } from "#/hooks/use-dialog.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customersQuery, vehiclesQuery } from "#/lib/customer-queries.ts";
 import type { Customer } from "#/lib/customer-queries.ts";
 import { customerLacks, ivaConditions, ivaLabels } from "#/lib/customers.ts";
@@ -38,19 +38,24 @@ const columns: Column<Row>[] = [
         {name}
       </RecordLink>
     ),
+    badge: (customer) => <IncompleteBadge lacks={customerLacks(customer)} />,
   },
-  { id: "phone", header: "Teléfono", cell: ({ phone }) => orMissing(phone, "Sin teléfono") },
-  { id: "taxId", header: "CUIT o DNI", cell: ({ taxId }) => orMissing(taxId, "Sin CUIT o DNI") },
+  {
+    id: "phone",
+    header: "Teléfono",
+    cell: ({ phone }) => orMissing(phone && formatPhone(phone), "Sin teléfono"),
+  },
+  {
+    id: "taxId",
+    header: "CUIT o DNI",
+    hideOnPhone: true,
+    cell: ({ taxId }) => orMissing(taxId, "Sin CUIT o DNI"),
+  },
   {
     id: "vehicles",
     header: "Vehículos",
+    hideOnPhone: true,
     cell: ({ vehicles }) => orMissing(vehicles.join(", ") || null, "Sin vehículos"),
-  },
-  {
-    id: "status",
-    header: "Estado",
-    sortBy: (customer) => (customerLacks(customer).length > 0 ? 0 : 1),
-    cell: (customer) => <CompletenessBadge lacks={customerLacks(customer)} />,
   },
 ];
 
@@ -96,6 +101,19 @@ export function CustomerList() {
   const { data: vehicles } = useSuspenseQuery(vehiclesQuery());
   const navigate = useNavigate();
   const adding = useDialog();
+  const list = useList({
+    rows: customers.map((customer) => ({
+      ...customer,
+      vehicles: vehicles.filter((one) => one.customer.id === customer.id).map(vehicleName),
+    })),
+    columns,
+    filters,
+    search: {
+      label: "Buscar cliente",
+      placeholder: "Buscar por nombre, teléfono o CUIT",
+      of: ({ name, legalName, phone, taxId }) => [name, legalName, phone, taxId],
+    },
+  });
   return (
     <ListPage
       title="Clientes"
@@ -103,24 +121,19 @@ export function CustomerList() {
     >
       <DataTable
         icon={UsersIcon}
-        rows={customers.map((customer) => ({
-          ...customer,
-          vehicles: vehicles.filter((one) => one.customer.id === customer.id).map(vehicleName),
-        }))}
         columns={columns}
-        search={{
-          label: "Buscar cliente",
-          placeholder: "Nombre, teléfono o CUIT",
-          of: ({ name, legalName, phone, taxId }) => ({
-            texts: [name, legalName],
-            numbers: [phone, taxId],
-          }),
-        }}
-        filters={filters}
-        empty={{
-          title: "Todavía no hay clientes",
-          description: "Creá el primero, o vinculá uno desde una conversación.",
-        }}
+        {...list}
+        empty={
+          <EmptyState
+            icon={UsersIcon}
+            title="Sin clientes"
+            description="Todavía no hay clientes. Empezá creando el primero."
+          >
+            <Button onClick={adding.show}>
+              <PlusIcon aria-hidden /> Nuevo cliente
+            </Button>
+          </EmptyState>
+        }
       />
       <CustomerDialog
         {...adding.shown}

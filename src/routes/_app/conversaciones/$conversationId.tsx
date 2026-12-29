@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { FailedConversation } from "#/components/inbox/conversation-notice.tsx";
 import { OpenConversation } from "#/components/inbox/open-conversation.tsx";
 import { conversationQuery } from "#/lib/inbox-queries.ts";
 
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   pendingMs: 0,
   pendingMinMs: 0,
   pendingComponent: () => null,
+  errorComponent: FailedConversation,
   component: Conversation,
 });
 

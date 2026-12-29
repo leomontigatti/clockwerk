@@ -1,40 +1,27 @@
+import { ActionsMenu, EditButton, RecordPage } from "#/components/ui/record-page.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  BuildingIcon,
-  IdCardIcon,
-  LinkIcon,
-  MailIcon,
-  MapPinIcon,
-  MessagesSquareIcon,
-  PhoneIcon,
-  PlusIcon,
-  ReceiptTextIcon,
-  TruckIcon,
-} from "lucide-react";
+import { LinkIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
 
 import { QuotesCard } from "#/components/quotes/quote-table.tsx";
 import { NewQuoteButton } from "#/components/quotes/quote-wizard.tsx";
 import { CustomerDialog } from "#/components/records/customer-form.tsx";
 import { LinkConversationDialog } from "#/components/records/link-dialog.tsx";
 import { IconButton } from "#/components/records/parts.tsx";
-import {
-  ActionsMenu,
-  CompletenessBadge,
-  EditButton,
-  Facts,
-  IncompleteAlert,
-  MissingRecord,
-  RecordCard,
-  RecordPage,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, IncompleteAlert } from "#/components/records/completeness.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { Facts } from "#/components/ui/facts.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { customerQuery } from "#/lib/customer-queries.ts";
 import { customerLacks, ivaLabels } from "#/lib/customers.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
+
+const list = { label: "Clientes", to: "/clientes" } as const;
 
 export function CustomerPage({ customerId }: { customerId: string }) {
   const { data } = useSuspenseQuery(customerQuery(customerId));
@@ -42,15 +29,15 @@ export function CustomerPage({ customerId }: { customerId: string }) {
   const adding = useDialog();
   const linking = useDialog();
   if (!data) {
-    return <MissingRecord title="Clientes">No encontramos este cliente.</MissingRecord>;
+    return <MissingRecord title="No encontramos este cliente" list={list} />;
   }
   const { customer, vehicles, conversations } = data;
   const lacks = customerLacks(customer);
   return (
     <RecordPage
       title={customer.name}
-      parent={{ label: "Clientes", to: "/clientes" }}
-      status={lacks.length > 0 && <CompletenessBadge lacks={lacks} />}
+      parent={list}
+      status={<IncompleteBadge lacks={lacks} />}
       alert={<IncompleteAlert what="Cliente" lacks={lacks} />}
       actions={
         <>
@@ -84,42 +71,15 @@ export function CustomerPage({ customerId }: { customerId: string }) {
           <RecordCard title="Datos" action={<EditButton onClick={editing.show} />}>
             <Facts
               facts={[
+                { label: "Teléfono", value: customer.phone && formatPhone(customer.phone) },
+                { label: "CUIT o DNI", value: customer.taxId },
+                { label: "Email", value: customer.email, wide: true },
+                { label: "Domicilio de entrega", value: customer.deliveryAddress },
+                { label: "Domicilio fiscal", value: customer.fiscalAddress },
+                { label: "Razón social", value: customer.legalName },
                 {
-                  icon: PhoneIcon,
-                  label: "Teléfono",
-                  missing: "Sin teléfono",
-                  value: customer.phone,
-                },
-                { icon: MailIcon, label: "Email", missing: "Sin email", value: customer.email },
-                {
-                  icon: TruckIcon,
-                  label: "Domicilio de entrega",
-                  missing: "Sin domicilio de entrega",
-                  value: customer.deliveryAddress,
-                },
-                {
-                  icon: BuildingIcon,
-                  label: "Razón social",
-                  missing: "Sin razón social",
-                  value: customer.legalName,
-                },
-                {
-                  icon: IdCardIcon,
-                  label: "CUIT o DNI",
-                  missing: "Sin CUIT o DNI",
-                  value: customer.taxId,
-                },
-                {
-                  icon: ReceiptTextIcon,
                   label: "Condición de IVA",
-                  missing: "Sin condición de IVA",
                   value: customer.ivaCondition && ivaLabels[customer.ivaCondition],
-                },
-                {
-                  icon: MapPinIcon,
-                  label: "Domicilio fiscal",
-                  missing: "Sin domicilio fiscal",
-                  value: customer.fiscalAddress,
                 },
               ]}
             />

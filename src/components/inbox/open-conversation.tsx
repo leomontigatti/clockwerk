@@ -1,23 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircleOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import { EmptyState } from "#/components/empty-state.tsx";
 import { ConversationHeader } from "#/components/inbox/conversation-header.tsx";
+import { MissingConversation } from "#/components/inbox/conversation-notice.tsx";
 import { ConversationRecord } from "#/components/inbox/conversation-record.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
 import { ReplyBox } from "#/components/inbox/reply-box.tsx";
 import { WaitingNotice } from "#/components/inbox/waiting-notice.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "#/components/ui/message-scroller.tsx";
+import { Chat, ChatItem } from "#/components/ui/chat.tsx";
 import { useMarkRead } from "#/hooks/use-mark-read.ts";
 import { dayLabel } from "#/lib/dates.ts";
 import { conversationQuery, pageSize } from "#/lib/inbox-queries.ts";
@@ -49,69 +40,52 @@ export function OpenConversation({ conversationId }: { conversationId: string })
   }
 
   if (!data) {
-    return (
-      <div className="flex flex-1 p-4">
-        <EmptyState
-          icon={MessageCircleOffIcon}
-          title="No encontramos esta conversación"
-          description="Elegí otra de la lista."
-        />
-      </div>
-    );
+    return <MissingConversation />;
   }
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <ConversationHeader conversation={data.conversation} />
-        <MessageScrollerProvider autoScroll>
-          <div className="flex min-h-0 flex-1 flex-col">
-            <MessageScroller>
-              <MessageScrollerViewport className="[scrollbar-width:none]">
-                {/* Outside the messages, whose first is what the scroller keeps the reader's place by. */}
-                {data.hasEarlier && (
-                  <div className="flex flex-col items-center gap-2 pt-6">
-                    <Button variant="outline" size="sm" onClick={() => void showEarlier()}>
-                      Ver mensajes anteriores
-                    </Button>
-                    {failed && (
-                      <p role="alert" className="text-destructive text-sm">
-                        No pudimos traerlos. Probá de nuevo.
-                      </p>
-                    )}
-                  </div>
+        <Chat
+          messages={data.messages}
+          before={
+            data.hasEarlier && (
+              <div className="flex flex-col items-center gap-2">
+                <Button variant="outline" size="sm" onClick={showEarlier}>
+                  Ver mensajes anteriores
+                </Button>
+                {failed && (
+                  <p role="alert" className="text-sm text-destructive">
+                    No pudimos traerlos. Probá de nuevo.
+                  </p>
                 )}
-                <MessageScrollerContent className="gap-6 px-4 py-6">
-                  {/* A day's name goes with its first messages: the scroller keeps the reader's place
-                    by what was first, so that must outlast the earlier ones coming above it. */}
-                  {daysOf(data.messages, starts).flatMap(({ at, history, runs }) =>
-                    runs.map((run, index) => (
-                      <MessageScrollerItem
-                        key={run[0].id}
-                        messageId={String(run[0].id)}
-                        className="flex flex-col gap-6"
-                      >
-                        {index === 0 && (
-                          <Marker variant="separator">
-                            <MarkerContent>
-                              {dayLabel(at, data.readAt)}
-                              {history && " · Importado del teléfono"}
-                            </MarkerContent>
-                          </Marker>
-                        )}
-                        <MessageRun messages={run} />
-                      </MessageScrollerItem>
-                    )),
-                  )}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </div>
-          <div className="flex flex-col gap-2 p-3 pt-0">
-            <WaitingNotice />
-            <ReplyBox conversationId={conversationId} />
-          </div>
-        </MessageScrollerProvider>
+              </div>
+            )
+          }
+          footer={(scrollToNewest) => (
+            <div className="flex flex-col gap-2 p-3 pt-0">
+              <WaitingNotice />
+              <ReplyBox conversationId={conversationId} onSent={scrollToNewest} />
+            </div>
+          )}
+        >
+          {/* A day's name goes with its first messages: the chat keeps the reader's place by what
+            was first, so that must outlast the earlier ones coming above it. */}
+          {daysOf(data.messages, starts).flatMap(({ at, history, runs }) =>
+            runs.map((run, index) => (
+              <ChatItem
+                key={run[0].id}
+                day={
+                  index === 0
+                    ? `${dayLabel(at, data.readAt)}${history ? " · Importado del teléfono" : ""}`
+                    : undefined
+                }
+              >
+                <MessageRun messages={run} />
+              </ChatItem>
+            )),
+          )}
+        </Chat>
       </div>
       <ConversationRecord conversation={data.conversation} />
     </div>

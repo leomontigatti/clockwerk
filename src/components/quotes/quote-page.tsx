@@ -1,13 +1,4 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  CalendarClockIcon,
-  CalendarIcon,
-  CarIcon,
-  CircleAlertIcon,
-  SendIcon,
-  TriangleAlertIcon,
-  UsersIcon,
-} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { LineEditor, LineTable } from "#/components/quotes/line-editor.tsx";
@@ -18,17 +9,19 @@ import {
   useQuoteActions,
 } from "#/components/quotes/quote-actions.tsx";
 import { StatusBadge, quoteRow } from "#/components/quotes/quote-table.tsx";
-import { Optional, RecordLink } from "#/components/records/parts.tsx";
-import { Facts, MissingRecord, RecordCard, RecordPage } from "#/components/records/record-page.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { RecordLink, RecordPage } from "#/components/ui/record-page.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { Facts } from "#/components/ui/facts.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { WhatsAppText } from "#/components/whatsapp-text.tsx";
 import { useQuoteDraft } from "#/hooks/use-quote-draft.ts";
 import { vehiclesQuery } from "#/lib/customer-queries.ts";
-import { statusLabel } from "#/lib/inbox-copy.ts";
+import { statusLabel, unconfirmedHint } from "#/lib/inbox-copy.ts";
 import { totalLabel, whomOf, whyNotSent } from "#/lib/quote-copy.ts";
 import { quoteQuery } from "#/lib/quote-queries.ts";
 import type { OpenQuote } from "#/lib/quote-queries.ts";
@@ -39,7 +32,7 @@ import { vehicleName } from "#/lib/vehicles.ts";
 export function QuotePage({ quoteId }: { quoteId: string }) {
   const { data } = useSuspenseQuery(quoteQuery(quoteId));
   if (!data) {
-    return <MissingRecord title="Presupuestos">No encontramos este presupuesto.</MissingRecord>;
+    return <MissingRecord title="No encontramos este presupuesto" list={parent} />;
   }
   return data.quote.status === "draft" ? <DraftPage open={data} /> : <SentPage open={data} />;
 }
@@ -76,24 +69,17 @@ function DraftPage({ open }: { open: OpenQuote }) {
       mainFirst
       alert={
         <>
-          {actions.error && <Failed>{actions.error}</Failed>}
           {why !== null && (
             <Alert variant="warning">
-              <TriangleAlertIcon aria-hidden />
               <AlertTitle>Todavía no se puede enviar</AlertTitle>
-              <AlertDescription>
-                {why}
-                {open.unready === "anotherCustomersVehicle" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-2 flex"
-                    onClick={() => draft.edit({})}
-                  >
+              <AlertDescription>{why}</AlertDescription>
+              {open.unready === "anotherCustomersVehicle" && (
+                <AlertAction>
+                  <Button variant="link" onClick={() => draft.edit({})}>
                     Dejarlo sin vehículo
                   </Button>
-                )}
-              </AlertDescription>
+                </AlertAction>
+              )}
             </Alert>
           )}
         </>
@@ -102,25 +88,24 @@ function DraftPage({ open }: { open: OpenQuote }) {
         <>
           <RecordCard title="Datos">
             <Facts facts={[whomFact(open), dayFact(open)]} />
-            <div className="flex flex-col gap-4 pt-3">
+            <div className="flex flex-col gap-4 pt-4">
               <VehicleChoice
                 customerId={quote.customer?.id ?? null}
                 value={draft.written.vehicleId}
                 onPick={(vehicleId) => draft.edit({ vehicleId })}
               />
               <Field
-                orientation="horizontal"
-                className="w-auto"
-                invalid={draft.wrong.has("validDays")}
+                label="Válido por"
+                problem={draft.wrong.has("validDays") && "Entre 1 y 365 días."}
               >
-                <FieldLabel>Válido por</FieldLabel>
-                <Input
-                  className="w-14"
-                  inputMode="numeric"
-                  value={draft.written.validDays}
-                  onValueChange={(validDays) => draft.edit({ validDays })}
-                />
-                <span className="text-sm">días</span>
+                <InputGroup>
+                  <InputGroupInput
+                    inputMode="numeric"
+                    value={draft.written.validDays}
+                    onValueChange={(validDays) => draft.edit({ validDays })}
+                  />
+                  <InputGroupAddon align="inline-end">días</InputGroupAddon>
+                </InputGroup>
               </Field>
             </div>
           </RecordCard>
@@ -167,7 +152,6 @@ function SentPage({ open }: { open: OpenQuote }) {
       mainFirst
       alert={
         <>
-          {actions.error && <Failed>{actions.error}</Failed>}
           {message?.status === "failed" && (
             <Failed>El mensaje no salió: el cliente no lo recibió. Duplicalo para mandarlo.</Failed>
           )}
@@ -180,9 +164,8 @@ function SentPage({ open }: { open: OpenQuote }) {
               facts={[
                 whomFact(open),
                 {
-                  icon: CarIcon,
                   label: "Vehículo",
-                  missing: "Sin vehículo",
+                  missing: "Ninguno",
                   value: vehicle && (
                     <RecordLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
                       {vehicleName(vehicle)}
@@ -190,7 +173,6 @@ function SentPage({ open }: { open: OpenQuote }) {
                   ),
                 },
                 {
-                  icon: CalendarClockIcon,
                   label: "Validez",
                   value: `Válido por ${quote.validDays} ${quote.validDays === 1 ? "día" : "días"}`,
                 },
@@ -198,9 +180,10 @@ function SentPage({ open }: { open: OpenQuote }) {
                 ...(message?.status
                   ? [
                       {
-                        icon: SendIcon,
                         label: "Mensaje",
-                        value: statusLabel(message.status, message.error),
+                        value:
+                          statusLabel(message.status, message.error) +
+                          (message.status === "unknown" ? `. ${unconfirmedHint}` : ""),
                       },
                     ]
                   : []),
@@ -234,13 +217,11 @@ const Heading = ({ number }: { number: number }) => (
 
 const Failed = ({ children }: { children: ReactNode }) => (
   <Alert variant="destructive">
-    <CircleAlertIcon aria-hidden />
     <AlertTitle>{children}</AlertTitle>
   </Alert>
 );
 
 const whomFact = ({ quote }: OpenQuote) => ({
-  icon: UsersIcon,
   label: "Cliente",
   value: quote.customer ? (
     <RecordLink to="/clientes/$id" params={{ id: quote.customer.id }}>
@@ -252,7 +233,6 @@ const whomFact = ({ quote }: OpenQuote) => ({
 });
 
 const dayFact = ({ quote, readAt }: OpenQuote) => ({
-  icon: CalendarIcon,
   label: "Fecha",
   value: quoteRow(quote, readAt).day,
 });
@@ -278,30 +258,19 @@ function VehicleChoice(props: {
       .map((vehicle) => ({ value: vehicle.id, label: vehicleName(vehicle) })),
   ];
   return (
-    <Field>
-      <FieldLabel>
-        Vehículo
-        <Optional />
-      </FieldLabel>
-      {props.customerId === null ? (
-        <FieldDescription>
-          Para elegirlo, primero vinculá la conversación a un cliente.
-        </FieldDescription>
-      ) : (
+    <Field
+      optional
+      label="Vehículo"
+      hint={
+        props.customerId === null && "Para elegirlo, primero vinculá la conversación a un cliente."
+      }
+    >
+      {props.customerId !== null && (
         <Select
+          options={items}
           value={props.value ?? ""}
           onValueChange={(value) => props.onPick(value || null)}
-          items={items}
-        >
-          <SelectTrigger className="w-full" />
-          <SelectContent>
-            {items.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       )}
     </Field>
   );

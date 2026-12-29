@@ -1,5 +1,3 @@
-import { MonitorOffIcon } from "lucide-react";
-
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
 import type { Grimstroke } from "#/hooks/use-grimstroke.ts";
@@ -25,7 +23,6 @@ export function WaitingNotice() {
   return (
     reason && (
       <Alert variant="warning" role="status">
-        <MonitorOffIcon aria-hidden />
         <AlertTitle>{reason}</AlertTitle>
         <AlertDescription>Tus respuestas salen cuando vuelva.</AlertDescription>
       </Alert>

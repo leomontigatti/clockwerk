@@ -15,6 +15,7 @@ HTMLElement.prototype.showPopover = () => {};
 HTMLElement.prototype.hidePopover = () => {};
 Element.prototype.getAnimations = () => [];
 Element.prototype.scrollIntoView = () => {};
+Element.prototype.scrollTo = () => {};
 Element.prototype.checkVisibility = () => true;
 document.elementFromPoint = () => null;
 document.elementsFromPoint = () => [];

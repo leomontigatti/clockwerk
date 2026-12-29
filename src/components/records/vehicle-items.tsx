@@ -1,8 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { CarIcon } from "lucide-react";
 
-import { RecordLink } from "#/components/records/parts.tsx";
-import { LinkedItem } from "#/components/records/record-page.tsx";
-import { ItemGroup } from "#/components/ui/item.tsx";
+import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
 import { vehicleName } from "#/lib/vehicles.ts";
 
 /** A customer's vehicles, each opening its page. */
@@ -15,18 +14,15 @@ export const VehicleItems = (props: {
     licencePlate: string | null;
   }[];
 }) => (
-  <ItemGroup>
+  <RecordRows>
     {props.vehicles.map((vehicle) => (
-      <LinkedItem
+      <RecordRow
         key={vehicle.id}
         icon={CarIcon}
-        link={
-          <RecordLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
-            {vehicleName(vehicle)}
-          </RecordLink>
-        }
-        note={vehicle.licencePlate}
+        link={<Link to="/vehiculos/$id" params={{ id: vehicle.id }} />}
+        title={vehicleName(vehicle)}
+        description={vehicle.licencePlate}
       />
     ))}
-  </ItemGroup>
+  </RecordRows>
 );

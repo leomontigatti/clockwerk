@@ -1,177 +1,94 @@
-import { Link } from "@tanstack/react-router";
-import type { LinkProps } from "@tanstack/react-router";
-import { Button as ButtonPart } from "@ui-sdk/react/button";
+import { useQuery } from "@tanstack/react-query";
 import {
   CarIcon,
-  ChevronsUpDownIcon,
   FileTextIcon,
-  LogOutIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
   StoreIcon,
   UsersIcon,
 } from "lucide-react";
-import { useState } from "react";
-import type { ReactNode } from "react";
 
-import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuGroupLabel,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu.tsx";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "#/components/ui/sidebar.tsx";
+import { ConnectionDot, connectionCopy, connectionTones } from "#/components/grimstroke-state.tsx";
+import { AccountMenu } from "#/components/ui/account-menu.tsx";
+import { CornerDot, MainMenu, MenuLink } from "#/components/ui/sidebar.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
-import { useMenuClosesOnNavigation } from "#/hooks/use-menu-closes-on-navigation.ts";
+import { unreadQuery } from "#/lib/inbox-queries.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { signOut } from "#/server/sign-in.functions.ts";
 
-interface Viewer {
-  name: string;
-  email: string;
-  organizationName: string;
-}
+// What the app's frame shows: the member's account, the pages and the office computer.
 
-/** The organization, opening the signed-in member's account: who they are, and the way out. */
-function AccountMenu({ viewer }: { viewer: Viewer }) {
-  const [failed, setFailed] = useState(false);
-
-  async function leave() {
-    setFailed(false);
-    try {
-      await signOut();
-    } catch (error) {
-      log.error("sign-out", "a sign-out threw", { error: errorClass(error) });
-      setFailed(true);
-      return;
-    }
-    startNewSession("/ingresar");
+async function leave() {
+  try {
+    await signOut();
+  } catch (error) {
+    log.error("sign-out", "a sign-out threw", { error: errorClass(error) });
+    toast.destructive("No pudimos cerrar la sesión. Probá de nuevo.");
+    return;
   }
-
-  return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <SidebarMenuButton size="lg" render={<DropdownMenuTrigger />}>
-            <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full">
-              <StoreIcon aria-hidden />
-            </span>
-            <span className="truncate font-semibold">{viewer.organizationName}</span>
-            <ChevronsUpDownIcon aria-hidden className="ml-auto" />
-          </SidebarMenuButton>
-          <DropdownMenuContent>
-            <DropdownMenuGroup>
-              <DropdownMenuGroupLabel>
-                <span className="text-foreground block truncate text-sm">{viewer.name}</span>
-                <span className="block truncate font-normal">{viewer.email}</span>
-              </DropdownMenuGroupLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem value="sign-out" variant="destructive" onClick={() => void leave()}>
-              <LogOutIcon aria-hidden />
-              Cerrar sesión
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {failed && (
-          <p role="alert" className="text-destructive px-2 text-sm">
-            No pudimos cerrar la sesión. Probá de nuevo.
-          </p>
-        )}
-      </SidebarMenuItem>
-    </SidebarMenu>
-  );
+  startNewSession("/ingresar");
 }
 
-/**
- * A link in the app's menu, marked on its own page unless it is a `shortcut` to one
- * another row names. A button part, not a bare link: the assistant sees only UI SDK's parts.
- */
-function NavLink(props: { to: LinkProps["to"]; shortcut?: boolean; children: ReactNode }) {
-  const marked =
-    "aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:font-semibold";
+export const MemberMenu = ({
+  viewer,
+}: {
+  viewer: { name: string; email: string; organizationName: string };
+}) => (
+  <AccountMenu
+    organization={viewer.organizationName}
+    icon={StoreIcon}
+    member={viewer}
+    onSignOut={() => void leave()}
+  />
+);
+
+export function AppMenu() {
+  // Asked for once the page is up: no page waits for it.
+  const { data: unread = 0 } = useQuery(unreadQuery());
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        className={props.shortcut ? "" : marked}
-        render={<ButtonPart render={<Link to={props.to} />} />}
-      >
-        {props.children}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <MainMenu
+      groups={[
+        {
+          label: "General",
+          items: [
+            {
+              label: "Conversaciones",
+              to: "/conversaciones",
+              icon: MessagesSquareIcon,
+              count: { value: unread, words: "sin leer" },
+            },
+            { label: "Clientes", to: "/clientes", icon: UsersIcon },
+            { label: "Vehículos", to: "/vehiculos", icon: CarIcon },
+            { label: "Presupuestos", to: "/presupuestos", icon: FileTextIcon },
+            { label: "WhatsApp", to: "/whatsapp", icon: MessageCircleIcon },
+          ],
+        },
+      ]}
+    />
   );
 }
 
 /** The office computer's state, on every screen, opening the page that connects it. */
-function OfficeComputerLink() {
+export function OfficeComputerLink() {
   const { connection } = useGrimstroke();
+  const { label } = connectionCopy[connection];
   return (
-    <NavLink to="/whatsapp" shortcut>
-      <MonitorIcon aria-hidden />
-      <span className="flex-1">Computadora</span> <ConnectionDot connection={connection} />
-      <span className="text-muted-foreground text-xs whitespace-nowrap">
-        {connectionCopy[connection].label}
-      </span>
-    </NavLink>
-  );
-}
-
-/** The app's menu: beside every screen or, on a phone, a sheet its header's button opens. */
-export function AppSidebar({ viewer }: { viewer: Viewer }) {
-  useMenuClosesOnNavigation();
-  return (
-    <Sidebar variant="inset" role="complementary" className="fixed h-svh">
-      <SidebarHeader>
-        <AccountMenu viewer={viewer} />
-      </SidebarHeader>
-      <SidebarContent>
-        <nav>
-          <SidebarGroup>
-            <SidebarMenu className="gap-1">
-              <NavLink to="/conversaciones">
-                <MessagesSquareIcon aria-hidden />
-                <span>Conversaciones</span>
-              </NavLink>
-              <NavLink to="/clientes">
-                <UsersIcon aria-hidden />
-                <span>Clientes</span>
-              </NavLink>
-              <NavLink to="/vehiculos">
-                <CarIcon aria-hidden />
-                <span>Vehículos</span>
-              </NavLink>
-              <NavLink to="/presupuestos">
-                <FileTextIcon aria-hidden />
-                <span>Presupuestos</span>
-              </NavLink>
-              <NavLink to="/whatsapp">
-                <MessageCircleIcon aria-hidden />
-                <span>WhatsApp</span>
-              </NavLink>
-            </SidebarMenu>
-          </SidebarGroup>
-        </nav>
-      </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <OfficeComputerLink />
-        </SidebarMenu>
-      </SidebarFooter>
-    </Sidebar>
+    <MenuLink
+      to="/whatsapp"
+      isShortcut
+      icon={MonitorIcon}
+      label="Computadora"
+      note={label}
+      aside={
+        <>
+          <ConnectionDot connection={connection} />
+          <span className="text-xs text-muted-foreground">{label}</span>
+        </>
+      }
+      dot={<CornerDot className={connectionTones[connection]} />}
+    />
   );
 }

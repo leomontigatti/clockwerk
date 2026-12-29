@@ -5,6 +5,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { toaster } from "#/components/ui/toast.ts";
 import type { OpenQuote } from "#/lib/quote-queries.ts";
 import type { QuoteInput } from "#/organization/quotes.ts";
 import { getRouter } from "#/router.tsx";
@@ -136,6 +137,7 @@ const opened = (quote: Partial<Read["quote"]> = {}, rest: Partial<Read> = {}): R
 
 beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
+  toaster.dismiss();
   for (const call of [...Object.values(server), ...Object.values(customers)]) {
     call.mockReset();
   }
@@ -349,6 +351,38 @@ describe("sending", () => {
     );
   });
 
+  it("says in a toast that it was refused, and stops asking", async () => {
+    server.sendQuoteMessage.mockResolvedValue({ ok: false });
+    await open();
+    press("Enviar");
+    await screen.findByRole("alertdialog");
+    press("Enviar por WhatsApp");
+
+    const toasts = await screen.findByRole("region", { name: "Avisos" });
+    expect(toasts.textContent).toContain("No pudimos enviarlo.");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("says that it failed also to who left the page meanwhile", async () => {
+    let refuse = () => {};
+    server.sendQuoteMessage.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = () => reject(new Error("down"));
+      }),
+    );
+    const router = await open();
+    press("Enviar");
+    await screen.findByRole("alertdialog");
+    press("Enviar por WhatsApp");
+    await waitFor(() => expect(server.sendQuoteMessage).toHaveBeenCalled());
+    await act(() => router.navigate({ to: "/presupuestos" }));
+    expect(screen.queryByRole("region", { name: "Avisos" })).toBeNull();
+    await act(async () => refuse());
+
+    const toasts = await screen.findByRole("region", { name: "Avisos" });
+    expect(toasts.textContent).toContain("No pudimos enviarlo.");
+  });
+
   it("shows the vehicle as the draft was read with it, whatever the vehicles' list says", async () => {
     server.getQuote.mockResolvedValue(opened({ vehicle: { ...ka, model: "Ka Viral" } }));
     await open();
@@ -363,6 +397,20 @@ describe("sending", () => {
     press("Dejarlo sin vehículo");
 
     await waitFor(() => expect(saved()).toMatchObject([{ vehicleId: null, lines: [plug] }]));
+  });
+});
+
+describe("deleting a draft", () => {
+  it("asks first, and goes to the list once it is gone", async () => {
+    const router = await open();
+    press("Acciones");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+    await screen.findByRole("alertdialog", { name: "¿Eliminar el presupuesto N° 1?" });
+    expect(server.removeQuote).not.toHaveBeenCalled();
+    press("Eliminar");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/presupuestos"));
+    expect(server.removeQuote).toHaveBeenCalledOnce();
   });
 });
 
@@ -403,7 +451,8 @@ describe("a new quote", () => {
     const router = await open("/presupuestos");
     press("Nuevo presupuesto");
     press("Siguiente");
-    await screen.findByText("Elegí para quién es.");
+    await screen.findByText("Este campo es obligatorio.");
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Cliente" }));
     fireEvent.click(await screen.findByRole("option", { name: /Lucía/ }));
     fireEvent.click(await screen.findByRole("combobox", { name: /Vehículo/ }));

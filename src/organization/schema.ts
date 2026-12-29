@@ -76,7 +76,7 @@ export const customer = sqliteTable("customer", {
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
-  /** As staff wrote it; two are compared by `phoneKey`. */
+  /** In E.164, or as staff wrote it before the field asked for ten digits; compared by `phoneKey`. */
   phone: text("phone"),
   email: text("email"),
   deliveryAddress: text("delivery_address"),

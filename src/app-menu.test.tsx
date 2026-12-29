@@ -2,7 +2,7 @@
 import "#/test-support/jsdom.ts";
 
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { getRouter } from "#/router.tsx";
@@ -56,15 +56,15 @@ async function openMenuOnPhone() {
   );
   render(<RouterProvider router={router} />, { container: document });
   fireEvent.click(await screen.findByRole("button", { name: "Abrir menú" }));
-  await screen.findByRole("dialog", { name: "Menú" });
-  return router;
+  const menu = within(await screen.findByRole("dialog", { name: "Menú" }));
+  return { router, menu };
 }
 
 const menuIsClosed = () =>
   waitFor(() => expect(screen.queryByRole("dialog", { name: "Menú" })).toBeNull());
 
 it("closes the phone's menu when the browser goes back", async () => {
-  const router = await openMenuOnPhone();
+  const { router } = await openMenuOnPhone();
   router.history.back();
 
   await screen.findByRole("heading", { level: 1, name: "Conversaciones" });
@@ -72,8 +72,8 @@ it("closes the phone's menu when the browser goes back", async () => {
 });
 
 it("closes the phone's menu on a link to the page already open", async () => {
-  await openMenuOnPhone();
-  fireEvent.click(screen.getByRole("link", { name: "WhatsApp" }));
+  const { menu } = await openMenuOnPhone();
+  fireEvent.click(menu.getByRole("link", { name: "WhatsApp" }));
 
   await menuIsClosed();
 });

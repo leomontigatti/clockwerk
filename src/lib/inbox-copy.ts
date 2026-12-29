@@ -1,3 +1,4 @@
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import type { MessageStatus } from "#/lib/conversations.ts";
 import type { ConversationSummary, ShownMessage } from "#/lib/inbox-queries.ts";
 
@@ -36,17 +37,14 @@ export function previewOf(message: Summarized) {
   }
 }
 
-/** A phone as it is written in Argentina, or with only its `+` when it is from elsewhere. */
-export function phoneLabel(phone: string) {
-  const buenosAires = /^549(11)(\d{4})(\d{4})$/.exec(phone);
-  return buenosAires ? `+54 9 ${buenosAires.slice(1, 3).join(" ")}-${buenosAires[3]}` : `+${phone}`;
-}
+/** A conversation's phone, which WhatsApp gives with no `+`, as every other one reads. */
+export const phoneLabel = (phone: string) => formatPhone(`+${phone}`);
 
 export function contactLabel({ name, phone }: Pick<ConversationSummary, "name" | "phone">) {
   return name ?? (phone === null ? "Sin nombre" : phoneLabel(phone));
 }
 
-/** What became of a reply, and what to do about one that may not have gone. */
+/** What became of a reply. */
 export function statusLabel(status: MessageStatus, error: string | null) {
   switch (status) {
     case "waiting":
@@ -62,11 +60,14 @@ export function statusLabel(status: MessageStatus, error: string | null) {
     case "played":
       return "Escuchado";
     case "failed":
-      return error === "anotherNumber" ? "No salió: era para otro número" : "No salió";
+      return error === "anotherNumber" ? "No enviado: era para otro número" : "No enviado";
     case "unknown":
-      return "Puede haber salido: fijate en el teléfono";
+      return "Sin confirmar";
   }
 }
+
+/** What to do about a reply that may have gone: sent again, it could arrive twice. */
+export const unconfirmedHint = "Puede haber salido: fijate en el teléfono";
 
 /** Why a file cannot be sent, whether the browser or the server says so. */
 export const refusedFile = {

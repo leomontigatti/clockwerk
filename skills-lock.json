@@ -19,6 +19,11 @@
       "computedHash": "b02168c6d8af487b6e0965401514de4c09ee08e829b5329fb998d3538f374cf6",
       "source": "./node_modules/@tanstack/react-router",
       "sourceType": "local"
+    },
+    "ui-sdk": {
+      "computedHash": "68067a014d29174e27b80de46e3525dae8c5c9930a33d70b1a6aa9b6ddd50abd",
+      "source": "./node_modules/@ui-sdk/core",
+      "sourceType": "local"
     }
   },
   "version": 2

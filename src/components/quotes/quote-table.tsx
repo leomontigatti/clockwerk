@@ -1,21 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button as ButtonPart } from "@ui-sdk/react/button";
 import { FileTextIcon } from "lucide-react";
 
-import { DataTable } from "#/components/records/data-table.tsx";
-import type { Column } from "#/components/records/data-table.tsx";
-import { RecordLink } from "#/components/records/parts.tsx";
-import { RecordCard } from "#/components/records/record-page.tsx";
+import { RecordLink } from "#/components/ui/record-page.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "#/components/ui/item.tsx";
+import { DataTable } from "#/components/ui/data-table.tsx";
+import type { Column } from "#/components/ui/data-table.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
+import { useList } from "#/components/ui/use-list.ts";
 import { dayLabel } from "#/lib/dates.ts";
 import { partsLabel, statusLabels, totalLabel, whomOf } from "#/lib/quote-copy.ts";
 import { quotesQuery } from "#/lib/quote-queries.ts";
@@ -59,14 +52,13 @@ export const quoteColumns: Column<QuoteRow>[] = [
   {
     id: "customer",
     header: "Cliente",
-    className: "max-sm:max-w-20 truncate",
     sortBy: whomOf,
-    cell: whomOf,
+    cell: (quote) => <span className="block truncate max-sm:max-w-16">{whomOf(quote)}</span>,
   },
   {
     id: "parts",
     header: "Repuestos",
-    className: "max-sm:hidden",
+    hideOnPhone: true,
     cell: (quote) => (
       <span className="text-muted-foreground block max-w-80 truncate">{partsLabel(quote)}</span>
     ),
@@ -75,7 +67,7 @@ export const quoteColumns: Column<QuoteRow>[] = [
   {
     id: "day",
     header: "Fecha",
-    className: "max-sm:hidden",
+    hideOnPhone: true,
     sortBy: ({ sentAt, createdAt }) => sentAt ?? createdAt,
     cell: ({ day }) => day,
   },
@@ -89,7 +81,7 @@ export const quoteColumns: Column<QuoteRow>[] = [
 
 /** The columns for a card, less one: they do not sort, and the parts take the width the rest leave. */
 const reduced = (without: string): Column<QuoteRow>[] =>
-  quoteColumns.flatMap(({ id, header, cell, className }) => {
+  quoteColumns.flatMap(({ id, header, cell, className, hideOnPhone }) => {
     if (id === without) {
       return [];
     }
@@ -98,12 +90,17 @@ const reduced = (without: string): Column<QuoteRow>[] =>
           id,
           header,
           cell: (quote) => <span className="text-muted-foreground">{partsLabel(quote)}</span>,
-          className: "w-full max-w-0 truncate max-sm:hidden",
+          hideOnPhone,
+          className: "w-full max-w-0 truncate",
         }
-      : { id, header, cell, className };
+      : { id, header, cell, className, hideOnPhone };
   });
 const customerColumns = reduced("customer");
 const vehicleColumns = reduced("day");
+
+const QuoteTable = (props: { rows: QuoteRow[]; columns: Column<QuoteRow>[] }) => (
+  <DataTable inCard icon={FileTextIcon} columns={props.columns} {...useList(props)} />
+);
 
 /** The quotes of a customer or of a vehicle, on their page. */
 export function QuotesCard(props: { customerId: string } | { vehicleId: string }) {
@@ -112,8 +109,7 @@ export function QuotesCard(props: { customerId: string } | { vehicleId: string }
   return (
     <RecordCard title="Presupuestos">
       {data && data.quotes.length > 0 ? (
-        <DataTable
-          icon={FileTextIcon}
+        <QuoteTable
           rows={data.quotes.map((quote) => quoteRow(quote, data.readAt))}
           columns={"customerId" in props ? customerColumns : vehicleColumns}
         />
@@ -126,26 +122,15 @@ export function QuotesCard(props: { customerId: string } | { vehicleId: string }
 
 /** A conversation's quotes, where a table does not fit. */
 export const QuoteItems = ({ quotes, readAt }: { quotes: QuoteSummary[]; readAt: number }) => (
-  <ItemGroup>
+  <RecordRows>
     {quotes.map((quote) => (
-      <Item
+      <RecordRow
         key={quote.id}
-        size="sm"
-        variant="outline"
-        render={<ButtonPart render={<Link to="/presupuestos/$id" params={{ id: quote.id }} />} />}
-      >
-        <ItemContent className="min-w-0">
-          <ItemTitle>
-            N° {quote.number} · {totalOf(quote)}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-1">
-            {quoteRow(quote, readAt).day} · {partsLabel(quote)}
-          </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <StatusBadge status={quote.status} />
-        </ItemActions>
-      </Item>
+        link={<Link to="/presupuestos/$id" params={{ id: quote.id }} />}
+        title={`N° ${quote.number} · ${totalOf(quote)}`}
+        description={`${quoteRow(quote, readAt).day} · ${partsLabel(quote)}`}
+        badge={<StatusBadge status={quote.status} />}
+      />
     ))}
-  </ItemGroup>
+  </RecordRows>
 );
