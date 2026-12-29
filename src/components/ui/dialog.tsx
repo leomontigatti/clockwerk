@@ -16,6 +16,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -113,14 +114,17 @@ export function Dialog(props: {
           {props.children}
         </DialogRoot>
         {/* A test may draw a dialog with no router around it. */}
-        {router && props.open && changed !== undefined && !isSaving && (
+        {router && props.open && (changed !== undefined || isSaving) && (
           <AskOnLeaving
-            ask={(leave) =>
-              ask(changed, () => {
-                onOpenChange(false);
-                leave();
-              })
-            }
+            ask={(leave) => {
+              // While it saves the page only stays: whether anything is lost is not known yet.
+              if (changed !== undefined && !isSaving) {
+                ask(changed, () => {
+                  onOpenChange(false);
+                  leave();
+                });
+              }
+            }}
           />
         )}
       </QuestionContext>
@@ -128,17 +132,35 @@ export function Dialog(props: {
   );
 }
 
+/** An entry's place in the history, which the router keeps in its state. */
+const placeOf = (state: unknown) =>
+  typeof state === "object" &&
+  state !== null &&
+  "__TSR_index" in state &&
+  typeof state.__TSR_index === "number"
+    ? state.__TSR_index
+    : 0;
+
 /** The open dialogs that ask, the one on top last: only its question can be answered. */
 const asking: ((leave: () => void) => void)[] = [];
 
 /**
  * While it is there, leaving the page asks first: a link, the browser's back, or closing the tab. The
- * page stays at once, and `Descartar` leaves it again, so no navigation waits on an answer.
+ * page stays at once, and `Descartar` leaves it again, so no navigation waits on an answer. While a
+ * form saves, the page just stays.
  */
 function AskOnLeaving({ ask }: { ask: (leave: () => void) => void }) {
   const { history, navigate } = useRouter();
   const latest = useRef(ask);
   const isHere = useRef(false);
+  const [, draw] = useReducer((times: number) => times + 1, 0);
+  const waiting = useRef<(() => void)[]>([]);
+  const goOn = () => {
+    for (const resolve of waiting.current.splice(0)) {
+      resolve();
+    }
+  };
+  useEffect(goOn);
   useEffect(() => {
     latest.current = ask;
   }, [ask]);
@@ -148,33 +170,39 @@ function AskOnLeaving({ ask }: { ask: (leave: () => void) => void }) {
     asking.push(askLatest);
     return () => {
       isHere.current = false;
+      goOn();
       asking.splice(asking.indexOf(askLatest), 1);
     };
   }, []);
   useBlocker({
     enableBeforeUnload: asksBeforeUnload,
     shouldBlockFn: async ({ action, current, next }) => {
+      if (!isHere.current) {
+        return false;
+      }
+      // How far through the history a back or a forward went, read before it is undone.
+      const steps = placeOf(window.history.state) - placeOf(history.location.state);
       if (action === "PUSH" || action === "REPLACE") {
-        // A save closes the dialog and goes on to the record at once: let React close it first.
-        await new Promise((resolve) => {
-          setTimeout(resolve);
+        // A save closes the dialog and goes on to the record at once: let React close it first,
+        // which it does by the time it has drawn this too.
+        await new Promise<void>((resolve) => {
+          waiting.current.push(resolve);
+          draw();
         });
       }
       if (!isHere.current || current.pathname === next.pathname) {
         return false;
       }
       asking.at(-1)?.(() => {
-        if (action === "BACK") {
-          history.back({ ignoreBlocker: true });
-        } else if (action === "FORWARD") {
-          history.forward({ ignoreBlocker: true });
-        } else {
+        if (action === "PUSH" || action === "REPLACE") {
           void navigate({
             to: next.pathname as never,
             search: next.search as never,
             replace: action === "REPLACE",
             ignoreBlocker: true,
           });
+        } else {
+          history.go(steps, { ignoreBlocker: true });
         }
       });
       return true;

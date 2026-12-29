@@ -131,6 +131,21 @@ test("leaving the page asks before losing what was written, each time", async ()
   await screen.findByText("Inicio");
 });
 
+test("the page stays while a form saves", async () => {
+  const router = await openOnPage(<FormDialog isSaving onClose={() => {}} />);
+  write("Bea");
+  void router.navigate({ to: "/" });
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      }),
+  );
+  expect(router.state.location.pathname).toBe("/clientes");
+  expect(nameBox()).toHaveProperty("value", "Bea");
+  expect(screen.queryByRole("group", { name: "¿Descartar los cambios?" })).toBeNull();
+});
+
 test("a dialog that closes and goes on to another page asks nothing", async () => {
   let goOn = () => {};
   const router = await openOnPage(<FormDialog onClose={() => goOn()} />);

@@ -21,7 +21,8 @@ two fit the project's own [style-guide.md](style-guide.md).
 - **A click outside never closes it.** `Cancelar`, Escape and the close button do.
 - **Closing with changes asks first**, by any of the three: `¿Descartar los cambios?`, with
   `Seguir editando` and a red `Descartar`. So does leaving the page under it, by a link, the browser's
-  back or a closed tab. With nothing changed it closes at once, and while it saves nothing closes it.
+  back or a closed tab. With nothing changed it closes at once, and while it saves nothing closes it
+  or leaves the page.
 - **While it saves its fields cannot change**, so what is saved is what was written.
 - **A question asked from it replaces its content**, never a second dialog over it, and `Cancelar`
   goes back to the form as it was left. A record created on the way, such as a quote's new customer,
