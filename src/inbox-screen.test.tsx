@@ -353,7 +353,7 @@ describe("answering", () => {
     await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
   });
 
-  it("says when the microphone went away, and still sends a reply", async () => {
+  it("says when the microphone went away, and sends what was recorded before", async () => {
     await open("ana");
     server.uploadFile.mockResolvedValue({ ok: true, mediaId: "voz", seconds: 1 });
     press("Grabar un mensaje de voz");
@@ -364,6 +364,7 @@ describe("answering", () => {
     press("Enviar el mensaje de voz");
 
     await waitFor(() => expect(server.sendReply).toHaveBeenCalledTimes(1));
+    expect(server.toVoiceNote.mock.calls[0]?.[0]).toHaveProperty("size", 3);
   });
 
   it("queues nothing when the reply's file is refused, and says why", async () => {
