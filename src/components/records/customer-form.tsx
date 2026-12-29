@@ -18,6 +18,7 @@ import {
   phoneProblem,
   phoneToSave,
 } from "#/lib/argentine-phone.ts";
+import { changedFields } from "#/lib/changed-fields.ts";
 import { similarCustomersQuery } from "#/lib/customer-queries.ts";
 import { customerFields, ivaConditions, ivaLabels } from "#/lib/customers.ts";
 import { saveNewCustomer, saveCustomer } from "#/server/customers.functions.ts";
@@ -78,7 +79,8 @@ interface CustomerFormProps {
 /** A customer's fields, new or not, in a dialog, whose footer holds its buttons. */
 export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: CustomerFormProps) {
   // As it was stored when the form opened: another person may change it meanwhile.
-  const [storedPhone] = useState(start.phone ?? null);
+  const [stored] = useState(start);
+  const storedPhone = stored.phone ?? null;
   const [written, setWritten] = useState(() => ({
     name: start.name ?? "",
     phone: phoneFieldValue(storedPhone),
@@ -97,7 +99,9 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
       if (id === undefined) {
         return saveNewCustomer({ data: { ...fields, conversationId } });
       }
-      const saved = await saveCustomer({ data: { ...fields, customerId: id } });
+      const saved = await saveCustomer({
+        data: { ...changedFields(fields, stored), customerId: id },
+      });
       return saved.ok ? { ...saved, customerId: id } : saved;
     },
   );

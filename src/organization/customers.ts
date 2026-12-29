@@ -40,24 +40,31 @@ export function createCustomer(database: Database, input: NewCustomerInput) {
   });
 }
 
-const customerSchema = customerFields.extend({ customerId: z.string() });
+const customerIdSchema = z.object({ customerId: z.string() });
 
-export type CustomerInput = z.input<typeof customerSchema>;
+export type CustomerInput = z.input<typeof customerIdSchema> &
+  Partial<z.input<typeof customerFields>>;
 
-/** Replaces all that is known of a customer. */
+/** Changes the fields it is sent, null or blank to clear one, and leaves the rest as stored. */
 export function updateCustomer(database: Database, input: CustomerInput) {
-  const parsed = customerSchema.safeParse(input);
-  if (!parsed.success) {
+  const asked = customerIdSchema.safeParse(input);
+  if (!asked.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { customerId, ...values } = parsed.data;
-  const changed = database
-    .update(customer)
-    .set(values)
-    .where(eq(customer.id, customerId))
-    .returning({ id: customer.id })
-    .get();
-  return changed ? ({ ok: true } as const) : ({ ok: false, reason: "notFound" } as const);
+  const isAsked = eq(customer.id, asked.data.customerId);
+  return database.transaction((tx) => {
+    const stored = tx.select().from(customer).where(isAsked).get();
+    if (!stored) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    // Read whole, as it will be stored: `customerFields.partial()` would clear what was not sent.
+    const parsed = customerFields.safeParse({ ...stored, ...input });
+    if (!parsed.success) {
+      return { ok: false, reason: "invalidInput" } as const;
+    }
+    tx.update(customer).set(parsed.data).where(isAsked).run();
+    return { ok: true } as const;
+  });
 }
 
 export type ListInput = z.input<typeof listInput>;

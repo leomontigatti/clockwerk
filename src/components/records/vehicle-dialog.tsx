@@ -10,6 +10,7 @@ import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { useFocusFirstProblem } from "#/hooks/use-focus-first-problem.ts";
 import { useSaving } from "#/hooks/use-saving.ts";
+import { changedFields } from "#/lib/changed-fields.ts";
 import { customersQuery } from "#/lib/customer-queries.ts";
 import { isOddVin, vehicleFields } from "#/lib/vehicles.ts";
 import { saveNewVehicle, saveVehicle } from "#/server/customers.functions.ts";
@@ -46,6 +47,8 @@ export const VehicleDialog = (
 /** `isCustomerFixed` leaves out whose it is: `start` says it, and it is not to change here. */
 export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFixed?: boolean }) {
   const { start, onSaved, onClose, isCustomerFixed } = props;
+  // As it was stored when the form opened: another person may change it meanwhile.
+  const [stored] = useState(start);
   const [written, setWritten] = useState<Written>(() => ({
     brand: start?.brand ?? "",
     model: start?.model ?? "",
@@ -68,7 +71,9 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
       if (id === undefined) {
         return saveNewVehicle({ data: fields });
       }
-      const saved = await saveVehicle({ data: { ...fields, vehicleId: id } });
+      const saved = await saveVehicle({
+        data: { ...changedFields(fields, stored ?? {}), vehicleId: id },
+      });
       return saved.ok ? { ...saved, vehicleId: id } : saved;
     },
   );
