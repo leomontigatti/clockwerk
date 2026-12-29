@@ -64,12 +64,10 @@ async function pass(organization: Organization, ms: number) {
   await runDurableObjectAlarm(organization);
 }
 
+type QuotedFor = { leadId?: string; customerId?: string };
+
 /** Creates a priced quote and sends it to the conversation. */
-async function sendQuote(
-  organization: Organization,
-  conversationId: string,
-  of: { leadId?: string; customerId?: string } = {},
-) {
+async function sendQuote(organization: Organization, conversationId: string, of: QuotedFor = {}) {
   const created = await organization.createQuote(staffCaller, {
     ...(of.customerId === undefined ? { conversationId } : null),
     ...of,
@@ -95,22 +93,34 @@ async function setUpLead() {
       computer.answer(asked.message_id);
     }
   });
+  /** Waits until the computer heard what it was asked for, and its answers were taken. */
+  const settle = async () => {
+    await computer.handOverAndWait([]);
+    await computer.handOverAndWait([]);
+  };
   let written = 0;
   return {
     ...at,
     conversationId,
     leadId,
     computer,
+    settle,
+    /** Sends a quote to the conversation, and waits for what the computer makes of it. */
+    quotes: async (of: QuotedFor = {}) => {
+      const quoteId = await sendQuote(at.organization, conversationId, of);
+      await settle();
+      return quoteId;
+    },
     /** What the computer is asked to send waits for an answer. */
     holdSends: () => {
       isOff = true;
     },
-    writes: async (when = Date.now()) => {
+    writes: (when = Date.now(), chatId = "lid:Ana") => {
       written += 1;
-      const taken = computer.handOver([
+      return computer.handOverAndWait([
         {
           type: "message",
-          chat_id: "lid:Ana",
+          chat_id: chatId,
           message_id: `R${written}`,
           from_me: false,
           at: when,
@@ -119,17 +129,9 @@ async function setUpLead() {
           text: "Dale, lo quiero",
         },
       ]);
-      await vi.waitFor(() => expect(taken()).toBe(true));
     },
   };
 }
-
-/** Waits until the quote's message has this status. */
-const quoteReaches = (organization: Organization, quoteId: string, status: string) =>
-  vi.waitFor(async () => {
-    const found = await organization.quote(staffCaller, quoteId);
-    expect(found.ok && found.quote.message?.status).toBe(status);
-  });
 
 describe("a lead", () => {
   it("is created with or without a conversation, and says who created it", async () => {
@@ -198,9 +200,8 @@ describe("a lead", () => {
 
 describe("a quote's lead", () => {
   it("is quoted when it is sent, silent after two days, and quoted again when they write", async () => {
-    const { organization, conversationId, leadId, writes } = await setUpLead();
-    const quoteId = await sendQuote(organization, conversationId);
-    await quoteReaches(organization, quoteId, "sent");
+    const { organization, leadId, quotes, writes } = await setUpLead();
+    await quotes();
     expect(await read(organization, leadId)).toMatchObject({
       lead: { status: "quoted" },
       moves: [{ mover: "code", cause: "quoteSent", member: "Bruno Personal", quoteNumber: 1 }, {}],
@@ -225,56 +226,66 @@ describe("a quote's lead", () => {
   });
 
   it("is not silent once they answered, until another quote goes unanswered", async () => {
-    const { organization, conversationId, leadId, writes } = await setUpLead();
-    await sendQuote(organization, conversationId);
+    const { organization, leadId, quotes, writes } = await setUpLead();
+    await quotes();
     vi.setSystemTime(Date.now() + hour);
     await writes();
     await pass(organization, 5 * day);
     expect(await statusOf(organization, leadId)).toBe("quoted");
 
-    await sendQuote(organization, conversationId);
+    await quotes();
     await pass(organization, 2 * day);
     expect(await statusOf(organization, leadId)).toBe("noResponse");
   });
 
-  it("waits from when the message went out, and never for one that failed", async () => {
-    const at = await setUpLead();
-    const { organization, conversationId, leadId, computer } = at;
-    at.holdSends();
-    const quoteId = await sendQuote(organization, conversationId);
-    await quoteReaches(organization, quoteId, "sending");
+  it("waits from when the message went out", async () => {
+    const { organization, leadId, computer, holdSends, quotes, settle } = await setUpLead();
+    holdSends();
+    await quotes();
     await pass(organization, 3 * day);
     expect(await statusOf(organization, leadId)).toBe("quoted");
 
     computer.answer(computer.asked.at(-1)?.message_id ?? "");
-    await quoteReaches(organization, quoteId, "sent");
+    await settle();
     await pass(organization, 2 * day - hour);
     expect(await statusOf(organization, leadId)).toBe("quoted");
     await pass(organization, hour);
     expect(await statusOf(organization, leadId)).toBe("noResponse");
+  });
 
-    const failedId = await sendQuote(organization, conversationId);
-    await quoteReaches(organization, failedId, "sending");
-    const messageId = computer.asked.at(-1)?.message_id ?? "";
-    computer.answer(messageId, { status: "failed", error: "made_up" });
-    await quoteReaches(organization, failedId, "failed");
+  it("does not wait for a quote that failed, and still does for the one before", async () => {
+    const { organization, leadId, computer, holdSends, quotes, settle } = await setUpLead();
+    const fails = async () => {
+      await quotes();
+      const messageId = computer.asked.at(-1)?.message_id ?? "";
+      computer.answer(messageId, { status: "failed", error: "made_up" });
+      await settle();
+    };
+    holdSends();
+    await fails();
     await pass(organization, 5 * day);
     expect(await statusOf(organization, leadId)).toBe("quoted");
+
+    await quotes();
+    computer.answer(computer.asked.at(-1)?.message_id ?? "");
+    await settle();
+    await pass(organization, day);
+    await fails();
+    await pass(organization, day);
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
   });
 
   it("is not answered by a message from before the quote that arrives late", async () => {
-    const { organization, conversationId, leadId, writes } = await setUpLead();
-    const quoteId = await sendQuote(organization, conversationId);
-    await quoteReaches(organization, quoteId, "sent");
+    const { organization, leadId, quotes, writes } = await setUpLead();
+    await quotes();
     await pass(organization, 2 * day);
     await writes(start - hour);
     expect(await statusOf(organization, leadId)).toBe("noResponse");
   });
 
   it("waits two more days when a member undoes its silence", async () => {
-    const { organization, conversationId, leadId } = await setUpLead();
-    const quoteId = await sendQuote(organization, conversationId);
-    await quoteReaches(organization, quoteId, "sent");
+    const { organization, leadId, quotes } = await setUpLead();
+    await quotes();
     await pass(organization, 2 * day);
     await undo(organization, leadId);
     await pass(organization, 2 * day - hour);
@@ -283,9 +294,57 @@ describe("a quote's lead", () => {
     expect(await statusOf(organization, leadId)).toBe("noResponse");
   });
 
+  it("goes on with the wait it had when a move from it is undone, or starts over if that is past", async () => {
+    const { organization, leadId, quotes } = await setUpLead();
+    await quotes();
+    await pass(organization, day);
+    await move(organization, leadId, "quoting");
+    await move(organization, leadId, "quoted");
+    await undo(organization, leadId);
+    await undo(organization, leadId);
+    await pass(organization, day);
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
+
+    await undo(organization, leadId);
+    await move(organization, leadId, "quoting");
+    await pass(organization, 3 * day);
+    await undo(organization, leadId);
+    await pass(organization, 2 * day - hour);
+    expect(await statusOf(organization, leadId)).toBe("quoted");
+    await pass(organization, hour);
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
+  });
+
+  it("said to be silent by a member, is quoted again only by a message after that", async () => {
+    const { organization, leadId, quotes, writes } = await setUpLead();
+    await quotes();
+    vi.setSystemTime(Date.now() + day);
+    await move(organization, leadId, "noResponse");
+    await writes(start + hour);
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
+    vi.setSystemTime(Date.now() + hour);
+    await writes();
+    expect(await statusOf(organization, leadId)).toBe("quoted");
+  });
+
+  it("waits where its quote went when that conversation has an open lead of its own", async () => {
+    const { organization, conversationId, leadId, quotes, writes } = await setUpLead();
+    const customerId = await addCustomer(organization, { name: "Ana Ejemplo", conversationId });
+    const second = await addLead(organization, { customerId });
+    await quotes({ customerId, leadId: second });
+    expect((await read(organization, second)).lead.conversation).toBeNull();
+    await pass(organization, 2 * day);
+    expect(await statusOf(organization, second)).toBe("noResponse");
+
+    vi.setSystemTime(Date.now() + hour);
+    await writes();
+    expect(await statusOf(organization, second)).toBe("quoted");
+    expect(await statusOf(organization, leadId)).toBe("new");
+  });
+
   it("is won when the quote is accepted, by whoever said so, and goes back if that was a mistake", async () => {
-    const { organization, conversationId, leadId } = await setUpLead();
-    const quoteId = await sendQuote(organization, conversationId);
+    const { organization, leadId, quotes } = await setUpLead();
+    const quoteId = await quotes();
     const answer = (status: "sent" | "accepted" | "rejected") =>
       organization.answerQuote(staffCaller, { quoteId, status });
 
@@ -303,6 +362,69 @@ describe("a quote's lead", () => {
     await move(organization, leadId, "lost");
     await answer("sent");
     expect(await statusOf(organization, leadId)).toBe("lost");
+  });
+
+  it("stays won while another of its quotes is accepted", async () => {
+    const { organization, leadId, quotes } = await setUpLead();
+    const first = await quotes();
+    const second = await quotes();
+    const answer = (quoteId: string, status: "sent" | "accepted") =>
+      organization.answerQuote(staffCaller, { quoteId, status });
+    await answer(first, "accepted");
+    await answer(second, "accepted");
+    await answer(first, "sent");
+    expect(await statusOf(organization, leadId)).toBe("won");
+    await answer(second, "sent");
+    expect(await statusOf(organization, leadId)).toBe("quoted");
+  });
+
+  it("is no longer the one it was made for once the quote is for somebody else", async () => {
+    const at = await setUpLead();
+    const { organization, conversationId, leadId } = at;
+    await addCustomer(organization, { name: "Ana Ejemplo", conversationId });
+    const other = await bringChat(at, "Otro");
+    const customerId = await addCustomer(organization, { name: "Otro", conversationId: other });
+    const lines = [{ description: pads, quantity: 1, unitPrice: 2_500_000 }];
+    const created = await organization.createQuote(staffCaller, { conversationId, lines });
+    const quoteId = created.ok ? created.quoteId : created.reason;
+    const revisionNow = async () => {
+      const found = await organization.quote(staffCaller, quoteId);
+      return found.ok ? found.quote.revision : "";
+    };
+    await organization.updateQuote(staffCaller, {
+      quoteId,
+      customerId,
+      lines,
+      revision: await revisionNow(),
+    });
+    expect(await organization.quotes(staffCaller, { leadId })).toMatchObject({ quotes: [] });
+
+    const revision = await revisionNow();
+    await organization.sendQuote(staffCaller, { quoteId, conversationId: other, revision });
+    await organization.answerQuote(staffCaller, { quoteId, status: "accepted" });
+    expect(await statusOf(organization, leadId)).toBe("new");
+  });
+
+  it("is not won by a quote sent once its conversation became somebody else's", async () => {
+    const { organization, conversationId, leadId } = await setUpLead();
+    const customerId = await addCustomer(organization, { name: "Ana Ejemplo" });
+    const named = await addLead(organization, { customerId });
+    await move(organization, leadId, "lost");
+    const lines = [{ description: pads, quantity: 1, unitPrice: 2_500_000 }];
+    const created = await organization.createQuote(staffCaller, {
+      conversationId,
+      leadId: named,
+      lines,
+    });
+    const quoteId = created.ok ? created.quoteId : created.reason;
+    await addCustomer(organization, { name: "Otro", conversationId });
+    const found = await organization.quote(staffCaller, quoteId);
+    const revision = found.ok ? found.quote.revision : "";
+    expect(
+      await organization.sendQuote(staffCaller, { quoteId, conversationId, revision }),
+    ).toEqual({ ok: true });
+    await organization.answerQuote(staffCaller, { quoteId, status: "accepted" });
+    expect(await statusOf(organization, named)).toBe("new");
   });
 
   it("is the one it was made for, which takes the conversation it was sent to", async () => {
@@ -346,19 +468,36 @@ describe("two conversations that turn out to be one", () => {
 
     const computer = await at.connect();
     const replaces = ["lid:Ana vieja"];
-    const merged = computer.handOver([
+    await computer.handOverAndWait([
       { type: "chat", chat_id: "lid:Ana nueva", phone: null, name: "Ana", replaces },
     ]);
-    await vi.waitFor(() => expect(merged()).toBe(true));
 
     expect((await read(organization, old)).lead).toMatchObject({
       status: "new",
       conversation: null,
       customer: { id: customerId },
     });
-    for (const leadId of [closed, kept]) {
-      expect((await read(organization, leadId)).lead.conversation).toMatchObject({ id: newChat });
-    }
+    expect((await read(organization, closed)).lead).toMatchObject({
+      status: "won",
+      conversation: { id: newChat },
+    });
+    expect((await read(organization, kept)).lead).toMatchObject({
+      status: "new",
+      conversation: { id: newChat },
+    });
+  });
+
+  it("bring back a silent lead that was answered in the other one", async () => {
+    const { organization, computer, leadId, quotes, writes } = await setUpLead();
+    await quotes();
+    await pass(organization, 2 * day);
+    vi.setSystemTime(Date.now() + hour);
+    await writes(Date.now(), "lid:Ana nueva");
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
+    await computer.handOverAndWait([
+      { type: "chat", chat_id: "lid:Ana nueva", phone: null, name: "Ana", replaces: ["lid:Ana"] },
+    ]);
+    expect(await statusOf(organization, leadId)).toBe("quoted");
   });
 });
 
@@ -388,12 +527,14 @@ describe("the assistant", () => {
   it("neither closes a lead nor reopens one", async () => {
     const { organization, leadId, writes } = await setUpLead();
     const refused = { ok: false, reason: "notAllowed" };
+    const open = await read(organization, leadId);
     expect(await assists(organization, leadId, "won")).toEqual(refused);
-    expect(await statusOf(organization, leadId)).toBe("new");
+    expect(await read(organization, leadId)).toEqual(open);
     await move(organization, leadId, "lost");
     vi.setSystemTime(Date.now() + hour);
     await writes();
+    const closed = await read(organization, leadId);
     expect(await assists(organization, leadId, "quoting")).toEqual(refused);
-    expect(await statusOf(organization, leadId)).toBe("lost");
+    expect(await read(organization, leadId)).toEqual(closed);
   });
 });

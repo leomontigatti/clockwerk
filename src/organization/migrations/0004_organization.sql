@@ -24,6 +24,7 @@ CREATE TABLE `lead_move` (
 	`member_id` text,
 	`cause` text NOT NULL,
 	`quote_id` text,
+	`quoted_at` integer,
 	`undoes` integer,
 	FOREIGN KEY (`lead_id`) REFERENCES `lead`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`member_id`) REFERENCES `member`(`user_id`) ON UPDATE no action ON DELETE no action,

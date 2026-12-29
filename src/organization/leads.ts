@@ -80,7 +80,7 @@ export function moveLead(writer: Writer, mover: Mover, { leadId, to, cause, quot
 function change(
   writer: Writer,
   mover: Mover,
-  { id: leadId, status: from, conversationId }: Lead,
+  { id: leadId, status: from, conversationId, quotedAt }: Lead,
   move: Omit<Move, "leadId"> & { undoes?: number },
 ) {
   if (
@@ -92,13 +92,13 @@ function change(
     return { ok: false, reason: "anotherOpenLead" } as const;
   }
   writer.update(lead).set({ status: move.to }).where(eq(lead.id, leadId)).run();
-  return { ok: true, moveId: logMove(writer, mover, { ...move, leadId, from }) } as const;
+  return { ok: true, moveId: logMove(writer, mover, { ...move, leadId, from, quotedAt }) } as const;
 }
 
 function logMove(
   writer: Writer,
   mover: Mover,
-  move: Move & { from: LeadStatus | null; undoes?: number },
+  move: Move & { from: LeadStatus | null; quotedAt?: number | null; undoes?: number },
 ) {
   const memberId = mover.by === "assistant" ? null : mover.memberId;
   return writer
@@ -109,16 +109,21 @@ function logMove(
 }
 
 /** Whether a member moved it and its customer has not written since. */
-function isHeld(writer: Writer, { id, conversationId }: Lead) {
+function isHeld(writer: Writer, found: Lead) {
   const last = writer
     .select({ at: leadMove.at })
     .from(leadMove)
     .where(
-      and(eq(leadMove.leadId, id), eq(leadMove.mover, "member"), ne(leadMove.cause, "created")),
+      and(
+        eq(leadMove.leadId, found.id),
+        eq(leadMove.mover, "member"),
+        ne(leadMove.cause, "created"),
+      ),
     )
     .orderBy(desc(leadMove.id))
     .limit(1)
     .get();
+  const conversationId = chatOf(writer, found);
   return (
     last !== undefined && (conversationId === null || !hasWritten(writer, conversationId, last.at))
   );
@@ -209,7 +214,7 @@ export function moveLeadByHand(database: Database, acting: Acting, input: LeadMo
   return database.transaction((tx) => {
     const moved = moveLead(tx, memberMover(acting), { ...parsed.data, cause: "hand" });
     if (moved.ok && moved.moveId !== null && parsed.data.to === "quoted") {
-      awaitAnswer(tx, parsed.data.leadId, Date.now());
+      awaitAnswer(tx, parsed.data.leadId);
     }
     return moved;
   });
@@ -244,15 +249,20 @@ export function undoLeadMove(database: Database, acting: Acting, input: UndoMove
 
 type StandingMove = NonNullable<ReturnType<typeof undoableMove>>;
 
-function undo(writer: Writer, acting: Acting, found: Lead, { id, from, cause }: StandingMove) {
+/** Its wait goes back with it, or starts over when it would be silent at once. */
+function undo(writer: Writer, acting: Acting, found: Lead, last: StandingMove) {
+  const { id, from, quotedAt } = last;
   const undone = change(writer, memberMover(acting), found, {
     to: from,
     cause: "undo",
     undoes: id,
   });
-  if (undone.ok && cause === "silence") {
-    // Otherwise it would be silent again at once.
-    awaitAnswer(writer, found.id, Date.now());
+  if (undone.ok) {
+    writer.update(lead).set({ quotedAt }).where(eq(lead.id, found.id)).run();
+    const due = silences(writer).find(({ leadId }) => leadId === found.id);
+    if (due && due.dueAt <= Date.now()) {
+      awaitAnswer(writer, found.id);
+    }
   }
   return undone;
 }
@@ -278,8 +288,8 @@ function undoableMove(writer: Writer, leadId: string) {
   return last && last.from !== null ? { ...last, from: last.from } : null;
 }
 
-const awaitAnswer = (writer: Writer, leadId: string, quotedAt: number) =>
-  writer.update(lead).set({ quotedAt }).where(eq(lead.id, leadId)).run();
+const awaitAnswer = (writer: Writer, leadId: string) =>
+  writer.update(lead).set({ quotedAt: Date.now() }).where(eq(lead.id, leadId)).run();
 
 // What its quotes do to it
 
@@ -299,20 +309,36 @@ export function leadForQuote(
     named &&
     isOpen(named.status) &&
     agree(named.conversationId, of.conversationId) &&
-    agree(named.customerId, of.customerId)
+    agree(buyerOf(writer, named), buyerOf(writer, of))
   ) {
     return named.id;
   }
   return of.conversationId === null ? null : (openLeadOf(writer, of.conversationId)?.id ?? null);
 }
 
+/** Its customer or, when it names none, its conversation's. */
+function buyerOf(
+  writer: Writer,
+  { customerId, conversationId }: { customerId: string | null; conversationId: string | null },
+) {
+  if (customerId !== null || conversationId === null) {
+    return customerId;
+  }
+  const chat = writer
+    .select({ customerId: conversation.customerId })
+    .from(conversation)
+    .where(eq(conversation.id, conversationId))
+    .get();
+  return chat?.customerId ?? null;
+}
+
 /** A quote went out to a conversation: its lead is quoted, and is that conversation's when it had none. */
 export function leadQuoted(
   writer: Writer,
   acting: Acting,
-  sent: { leadId: string; quoteId: string; conversationId: string; sentAt: number },
+  sent: { leadId: string; quoteId: string; conversationId: string },
 ) {
-  const { leadId, quoteId, conversationId, sentAt } = sent;
+  const { leadId, quoteId, conversationId } = sent;
   if (!openLeadOf(writer, conversationId)) {
     writer
       .update(lead)
@@ -320,7 +346,6 @@ export function leadQuoted(
       .where(and(eq(lead.id, leadId), isNull(lead.conversationId)))
       .run();
   }
-  awaitAnswer(writer, leadId, sentAt);
   const mover = { by: "code", memberId: acting.userId } as const;
   moveLead(writer, mover, { leadId, to: "quoted", cause: "quoteSent", quoteId });
 }
@@ -330,51 +355,70 @@ export function leadWon(writer: Writer, acting: Acting, leadId: string, quoteId:
   moveLead(writer, memberMover(acting), { leadId, to: "won", cause: "quoteAccepted", quoteId });
 }
 
-/** The acceptance was a mistake: its lead goes back, unless it was moved since or another took its place. */
-export function leadNotWon(writer: Writer, acting: Acting, leadId: string, quoteId: string) {
+/**
+ * The acceptance was a mistake: its lead goes back, unless it was moved since, another took its
+ * place or another of its quotes is still accepted.
+ */
+export function leadNotWon(writer: Writer, acting: Acting, leadId: string) {
   const found = writer.select().from(lead).where(eq(lead.id, leadId)).get();
+  const accepted = writer
+    .select({ id: quote.id })
+    .from(quote)
+    .where(and(eq(quote.leadId, leadId), eq(quote.status, "accepted")))
+    .limit(1)
+    .get();
   const last = undoableMove(writer, leadId);
-  if (found && last?.cause === "quoteAccepted" && last.quoteId === quoteId) {
+  if (found && !accepted && last?.cause === "quoteAccepted") {
     undo(writer, acting, found, last);
   }
 }
 
 // Silence
 
+/** The last quote of a lead that went out, or may still: one that failed told nobody anything. */
+function lastQuoteOf(writer: Writer, leadId: string) {
+  return writer
+    .select({ conversationId: quote.conversationId, at: message.at, status: message.status })
+    .from(quote)
+    .innerJoin(message, eq(message.id, quote.messageId))
+    .where(and(eq(quote.leadId, leadId), sql`${message.status} is not 'failed'`))
+    .orderBy(desc(quote.sentAt), desc(quote.number))
+    .limit(1)
+    .get();
+}
+
+/** Where its customer writes: its conversation or, when it has none, its last quote's. */
+const chatOf = (writer: Writer, { id, conversationId }: Lead) =>
+  conversationId ?? lastQuoteOf(writer, id)?.conversationId ?? null;
+
 /**
  * Since when a lead waits for an answer: from when its quote reached WhatsApp, which is later
- * than when it was sent if the office computer was off.
+ * than when it was sent if the office computer was off. Null while that has not happened.
  */
-const since = sql<number>`max(${lead.quotedAt}, coalesce(${message.at}, 0))`.mapWith(Number);
-
-/** The leads with this status that wait for an answer to a quote that went out, or may have. */
-function waitingLeads(writer: Writer, status: LeadStatus) {
-  return writer
-    .select({ leadId: lead.id, conversationId: lead.conversationId, since })
-    .from(lead)
-    .leftJoin(quote, and(eq(quote.leadId, lead.id), eq(quote.sentAt, lead.quotedAt)))
-    .leftJoin(message, eq(message.id, quote.messageId))
-    .where(
-      and(
-        eq(lead.status, status),
-        isNotNull(lead.quotedAt),
-        isNotNull(lead.conversationId),
-        sql`coalesce(${message.status}, '') not in ('waiting', 'sending', 'failed')`,
-      ),
-    )
-    .all();
+function awaitedSince(writer: Writer, { id, quotedAt }: Lead) {
+  const last = lastQuoteOf(writer, id);
+  if (!last) {
+    return quotedAt;
+  }
+  return last.status === "waiting" || last.status === "sending"
+    ? null
+    : Math.max(last.at, quotedAt ?? 0);
 }
 
 /** The quoted leads nobody answered, with when each becomes `noResponse`. */
 function silences(writer: Writer) {
   const days = writer.select({ days: organization.silenceDays }).from(organization).get()?.days;
-  return days === undefined
-    ? []
-    : waitingLeads(writer, "quoted").flatMap((waiting) =>
-        waiting.conversationId === null || hasWritten(writer, waiting.conversationId, waiting.since)
-          ? []
-          : { leadId: waiting.leadId, dueAt: waiting.since + days * dayMs },
-      );
+  if (days === undefined) {
+    return [];
+  }
+  const quoted = writer.select().from(lead).where(eq(lead.status, "quoted")).all();
+  return quoted.flatMap((waiting) => {
+    const since = awaitedSince(writer, waiting);
+    const conversationId = chatOf(writer, waiting);
+    return since === null || conversationId === null || hasWritten(writer, conversationId, since)
+      ? []
+      : { leadId: waiting.id, dueAt: since + days * dayMs };
+  });
 }
 
 const dayMs = 24 * 60 * 60_000;
@@ -397,16 +441,38 @@ export function moveSilentLeads(database: Database) {
   });
 }
 
-/** The customer wrote at `at`: a lead given up as silent is quoted again, unless it is old news. */
-export function customerWrote(writer: Writer, conversationId: string, at: number) {
-  const found = openLeadOf(writer, conversationId);
-  if (found?.status !== "noResponse") {
-    return;
-  }
-  const waiting = waitingLeads(writer, "noResponse").find(({ leadId }) => leadId === found.id);
-  if (at > (waiting?.since ?? 0)) {
-    const mover = { by: "code", memberId: null } as const;
-    moveLead(writer, mover, { leadId: found.id, to: "quoted", cause: "reply" });
+/** Since when a message brings a silent lead back: its quote, or when a member called it silent. */
+function silentSince(writer: Writer, found: Lead) {
+  const last = writer
+    .select({ at: leadMove.at, mover: leadMove.mover })
+    .from(leadMove)
+    .where(and(eq(leadMove.leadId, found.id), eq(leadMove.to, "noResponse")))
+    .orderBy(desc(leadMove.id))
+    .limit(1)
+    .get();
+  return last?.mover === "member" ? last.at : (awaitedSince(writer, found) ?? 0);
+}
+
+/** A conversation has messages it had not: a lead given up as silent is quoted again if they answer it. */
+export function customerWrote(writer: Writer, conversationId: string) {
+  const silent = writer
+    .select()
+    .from(lead)
+    .where(
+      and(
+        eq(lead.status, "noResponse"),
+        sql`coalesce(${lead.conversationId}, ${conversationId}) = ${conversationId}`,
+      ),
+    )
+    .all();
+  for (const found of silent) {
+    if (
+      chatOf(writer, found) === conversationId &&
+      hasWritten(writer, conversationId, silentSince(writer, found))
+    ) {
+      const mover = { by: "code", memberId: null } as const;
+      moveLead(writer, mover, { leadId: found.id, to: "quoted", cause: "reply" });
+    }
   }
 }
 
@@ -442,6 +508,8 @@ export function mergeLeads(
     .set({ conversationId: targetId })
     .where(eq(lead.conversationId, old.id))
     .run();
+  // An answer may have come under the contact's other id.
+  customerWrote(writer, targetId);
 }
 
 const keepCustomer = (writer: Writer, conversationId: string, customerId: string) =>

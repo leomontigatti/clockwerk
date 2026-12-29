@@ -330,7 +330,7 @@ function storeMessage(writer: Writer, item: Extract<IntakeItem, { type: "message
       .returning()
       .get();
     if (!item.ref.fromMe && !history) {
-      customerWrote(writer, row.conversationId, at);
+      customerWrote(writer, row.conversationId);
     }
   } else if (row.kind === "unsupported" && content.kind !== "unsupported") {
     // The same message, now one that can be shown.

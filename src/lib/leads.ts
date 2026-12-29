@@ -18,12 +18,12 @@ export const leadStatuses = [
 
 export type LeadStatus = (typeof leadStatuses)[number];
 
-const closedStatuses = ["won", "lost"] as const satisfies readonly LeadStatus[];
-
-export const openStatuses = leadStatuses.filter((status) => status !== "won" && status !== "lost");
+export const closedStatuses = ["won", "lost"] as const satisfies readonly LeadStatus[];
 
 /** Whether the enquiry is still going: a conversation has one such lead at most. */
 export const isOpen = (status: LeadStatus) => !closedStatuses.some((closed) => closed === status);
+
+export const openStatuses = leadStatuses.filter(isOpen);
 
 /** Who moves a lead; `code` moves it for what happened, such as a quote sent. */
 export const moverNames = ["member", "code", "assistant"] as const;

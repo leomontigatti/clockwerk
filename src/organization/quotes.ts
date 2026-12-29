@@ -105,7 +105,11 @@ export function updateQuote(database: Database, input: QuoteInput) {
       return { ok: false, reason: "changed" } as const;
     }
     const { lines, ...values } = content;
-    tx.update(quote).set(values).where(eq(quote.id, quoteId)).run();
+    const leadId = leadForQuote(tx, { ...values, leadId: found.quote.leadId });
+    tx.update(quote)
+      .set({ ...values, leadId })
+      .where(eq(quote.id, quoteId))
+      .run();
     tx.delete(quoteLine).where(eq(quoteLine.quoteId, quoteId)).run();
     addLines(tx, quoteId, lines);
     const [changed = found] = quoteRows(tx, { quoteId });
@@ -300,18 +304,18 @@ function setStatus(writer: Writer, acting: Acting, quoteId: string, status: Quot
     return;
   }
   writer.update(quote).set({ status }).where(eq(quote.id, quoteId)).run();
-  const { conversationId, sentAt, leadId: named } = before.quote;
+  const { conversationId, leadId: named } = before.quote;
   if (before.quote.status === "draft") {
     const customerId = before.customer?.id ?? null;
     const leadId = leadForQuote(writer, { leadId: named, conversationId, customerId });
-    if (leadId !== null && conversationId !== null && sentAt !== null) {
-      writer.update(quote).set({ leadId }).where(eq(quote.id, quoteId)).run();
-      leadQuoted(writer, acting, { leadId, quoteId, conversationId, sentAt });
+    writer.update(quote).set({ leadId }).where(eq(quote.id, quoteId)).run();
+    if (leadId !== null && conversationId !== null) {
+      leadQuoted(writer, acting, { leadId, quoteId, conversationId });
     }
   } else if (named !== null && status === "accepted") {
     leadWon(writer, acting, named, quoteId);
   } else if (named !== null && before.quote.status === "accepted") {
-    leadNotWon(writer, acting, named, quoteId);
+    leadNotWon(writer, acting, named);
   }
 }
 

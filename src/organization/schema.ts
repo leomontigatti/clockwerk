@@ -13,7 +13,13 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { roleNames } from "#/lib/access.ts";
 import { messageKinds, messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import { ivaConditions } from "#/lib/customers.ts";
-import { defaultSilenceDays, leadStatuses, moveCauses, moverNames } from "#/lib/leads.ts";
+import {
+  defaultSilenceDays,
+  closedStatuses,
+  leadStatuses,
+  moveCauses,
+  moverNames,
+} from "#/lib/leads.ts";
 import { defaultValidDays, quoteStatuses } from "#/lib/quotes.ts";
 
 import { flag, instant, timestamps } from "#/organization/schema-columns.ts";
@@ -268,7 +274,7 @@ export const lead = sqliteTable(
     status: text("status", { enum: leadStatuses }).notNull(),
     customerId: text("customer_id").references(() => customer.id),
     conversationId: text("conversation_id").references(() => conversation.id),
-    /** Since when an answer is awaited: the `sentAt` of its last quote, or when a member said it was quoted. */
+    /** When a member last said it was quoted, or had its wait start over: the wait counts from then if no quote went out later. */
     quotedAt: instant("quoted_at"),
     ...timestamps,
   },
@@ -277,7 +283,9 @@ export const lead = sqliteTable(
     index("lead_conversation").on(table.conversationId),
     uniqueIndex("lead_open")
       .on(table.conversationId)
-      .where(sql`${table.status} not in ('won', 'lost')`),
+      .where(
+        sql`${table.status} not in (${sql.raw(closedStatuses.map((status) => `'${status}'`).join(", "))})`,
+      ),
   ],
 );
 
@@ -298,6 +306,8 @@ export const leadMove = sqliteTable(
     memberId: text("member_id").references(() => member.userId),
     cause: text("cause", { enum: moveCauses }).notNull(),
     quoteId: text("quote_id").references(() => quote.id),
+    /** The lead's `quotedAt` before the move, which undoing it brings back. */
+    quotedAt: instant("quoted_at"),
     /** The move this one undid. */
     undoes: integer("undoes").unique(),
   },

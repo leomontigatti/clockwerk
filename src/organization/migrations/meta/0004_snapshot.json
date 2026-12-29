@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "72f8ff13-3358-4bc5-8382-ff4143e35220",
+  "id": "746a5adb-bba4-4c6b-bff2-33d42ec26c6d",
   "prevId": "5473ec9d-257c-4399-a1ab-afe51cd055b6",
   "tables": {
     "contact_alias": {
@@ -474,6 +474,13 @@
         "quote_id": {
           "name": "quote_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quoted_at": {
+          "name": "quoted_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
