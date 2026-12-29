@@ -131,6 +131,7 @@ export async function connect(
   });
   const asked: Asked[] = [];
   const acknowledged = new Set<number>();
+  const onAcknowledged = new Map<number, () => void>();
   let onAsked: (frame: Asked) => void = () => {};
   socket.addEventListener("message", ({ data }) => {
     if (typeof data !== "string" || data === "pong") {
@@ -139,6 +140,7 @@ export async function connect(
     const frame = heardSchema.parse(JSON.parse(data));
     if (frame.type === "handover_ack") {
       acknowledged.add(frame.seq);
+      onAcknowledged.get(frame.seq)?.();
     } else {
       asked.push(frame);
       onAsked(frame);
@@ -147,6 +149,11 @@ export async function connect(
   let seq = 0;
   const say = (frame: JsonObject) => socket.send(JSON.stringify(frame));
   say({ ...linked, ...status });
+  const handOver = (items: JsonObject[]) => {
+    seq += 1;
+    say({ type: "handover", seq, items });
+    return seq;
+  };
   return {
     ...opened,
     /** The code clockwerk closed it with. */
@@ -160,11 +167,17 @@ export async function connect(
     status: (change: FakeStatus) => say({ ...linked, ...change }),
     /** Hands items over as one batch; says whether it has been acknowledged. */
     handOver(items: JsonObject[]) {
-      seq += 1;
-      const batch = seq;
-      say({ type: "handover", seq: batch, items });
+      const batch = handOver(items);
       return () => acknowledged.has(batch);
     },
+    /**
+     * Hands items over and waits until clockwerk took them, and whatever was said before. What
+     * clockwerk asked for up to then has been heard.
+     */
+    handOverAndWait: (items: JsonObject[]) =>
+      new Promise<void>((resolve) => {
+        onAcknowledged.set(handOver(items), resolve);
+      }),
     /** What became of a reply. */
     answer: (messageId: string, result: JsonObject = { status: "sent", at: Date.now() }) =>
       say({ type: "send_result", message_id: messageId, ...result }),

@@ -36,6 +36,21 @@ import {
   isPairedToken,
   pairGrimstroke,
 } from "#/organization/grimstroke.ts";
+import {
+  createLead,
+  listLeads,
+  moveLeadByHand,
+  moveSilentLeads,
+  nextSilenceAt,
+  readLead,
+  undoLeadMove,
+} from "#/organization/leads.ts";
+import type {
+  LeadListInput,
+  LeadMoveInput,
+  NewLeadInput,
+  UndoMoveInput,
+} from "#/organization/leads.ts";
 import { LiveChannel } from "#/organization/live-channel.ts";
 import { addMedia, expectedMedia, markStored, messageMedia } from "#/organization/media.ts";
 import type { MediaInput } from "#/organization/media.ts";
@@ -115,9 +130,18 @@ export class Organization extends DurableObject {
     return authorized.ok ? work(authorized.acting) : authorized;
   }
 
+  /** Wakes the object when the next lead turns silent (`alarm`). */
+  #awaitSilence() {
+    const at = nextSilenceAt(this.#database);
+    if (at !== null) {
+      void this.ctx.storage.setAlarm(at);
+    }
+  }
+
   /** Tells every open browser of a change, unless it was refused, and gives its result back. */
   #told<T extends { ok: boolean }>(result: T): T {
     if (result.ok) {
+      this.#awaitSilence();
       this.#live.signal();
     }
     return result;
@@ -170,8 +194,16 @@ export class Organization extends DurableObject {
   override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
     if (this.#grimstroke.owns(socket)) {
       this.#grimstroke.receive(socket, data);
+      this.#awaitSilence();
       this.#live.signal();
     }
+  }
+
+  /** Set for when a lead turns silent. One that comes for nothing, since it was answered, is harmless. */
+  override alarm() {
+    moveSilentLeads(this.#database);
+    this.#awaitSilence();
+    this.#live.signal();
   }
 
   // The WhatsApp link
@@ -319,7 +351,37 @@ export class Organization extends DurableObject {
   }
 
   answerQuote(caller: Caller, input: QuoteAnswerInput) {
-    return this.as(caller, "any", () => this.#told(answerQuote(this.#database, input)));
+    return this.as(caller, "any", (acting) =>
+      this.#told(answerQuote(this.#database, acting, input)),
+    );
+  }
+
+  // Leads
+
+  leads(caller: Caller, input: LeadListInput) {
+    return this.as(caller, "any", () => listLeads(this.#database, input));
+  }
+
+  lead(caller: Caller, leadId: string) {
+    return this.as(caller, "any", () => readLead(this.#database, leadId));
+  }
+
+  createLead(caller: Caller, input: NewLeadInput) {
+    return this.as(caller, "any", (acting) =>
+      this.#told(createLead(this.#database, acting, input)),
+    );
+  }
+
+  moveLead(caller: Caller, input: LeadMoveInput) {
+    return this.as(caller, "any", (acting) =>
+      this.#told(moveLeadByHand(this.#database, acting, input)),
+    );
+  }
+
+  undoLeadMove(caller: Caller, input: UndoMoveInput) {
+    return this.as(caller, "any", (acting) =>
+      this.#told(undoLeadMove(this.#database, acting, input)),
+    );
   }
 
   // Members

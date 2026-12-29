@@ -264,7 +264,8 @@ export default defineConfig({
         // which the Worker calls before anyone signs in (src/dev/seed.ts,
         // src/server/sign-in.functions.ts); and grimstroke's, whose code or token the
         // object checks itself (src/server/grimstroke-route.ts), with the note that a file
-        // it brought is stored, which the Worker leaves after that check.
+        // it brought is stored, which the Worker leaves after that check. `alarm` is the
+        // runtime's.
         files: ["src/organization/organization*.ts"],
         rules: {
           "object/authorized-methods": [
@@ -278,6 +279,7 @@ export default defineConfig({
                 "mediaStored",
                 "fetch",
                 "webSocketMessage",
+                "alarm",
               ],
             },
           ],

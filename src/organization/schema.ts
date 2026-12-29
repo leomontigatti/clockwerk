@@ -8,10 +8,18 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { roleNames } from "#/lib/access.ts";
 import { messageKinds, messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import { ivaConditions } from "#/lib/customers.ts";
+import {
+  defaultSilenceDays,
+  closedStatuses,
+  leadStatuses,
+  moveCauses,
+  moverNames,
+} from "#/lib/leads.ts";
 import { defaultValidDays, quoteStatuses } from "#/lib/quotes.ts";
 
 import { flag, instant, timestamps } from "#/organization/schema-columns.ts";
@@ -25,6 +33,8 @@ import { flag, instant, timestamps } from "#/organization/schema-columns.ts";
 export const organization = sqliteTable("organization", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  /** The days a quote waits for an answer before its lead is `noResponse`. */
+  silenceDays: integer("silence_days").notNull().default(defaultSilenceDays),
   createdAt: timestamps.createdAt,
 });
 
@@ -226,6 +236,8 @@ export const quote = sqliteTable(
     customerId: text("customer_id").references(() => customer.id),
     conversationId: text("conversation_id").references(() => conversation.id),
     vehicleId: text("vehicle_id").references(() => vehicle.id),
+    /** The enquiry it answers. */
+    leadId: text("lead_id").references((): AnySQLiteColumn => lead.id),
     validDays: integer("valid_days").notNull().default(defaultValidDays),
     /** The message it went out as, and when it was queued. */
     messageId: integer("message_id").references(() => message.id),
@@ -240,10 +252,69 @@ export const quote = sqliteTable(
     index("quote_conversation").on(table.conversationId),
     index("quote_vehicle").on(table.vehicleId),
     index("quote_message").on(table.messageId),
+    index("quote_lead").on(table.leadId),
     check(
       "quote_recipient",
       sql`${table.customerId} is not null or ${table.conversationId} is not null`,
     ),
+  ],
+);
+
+/**
+ * One purchase enquiry. One with no customer of its own is its conversation's customer's. Its
+ * `status` changes only through `moveLead` (`src/organization/leads.ts`), which logs each move.
+ */
+export const lead = sqliteTable(
+  "lead",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    wanted: text("wanted").notNull(),
+    status: text("status", { enum: leadStatuses }).notNull(),
+    customerId: text("customer_id").references(() => customer.id),
+    conversationId: text("conversation_id").references(() => conversation.id),
+    /** When a member last said it was quoted, or had its wait start over: the wait counts from then if no quote went out later. */
+    quotedAt: instant("quoted_at"),
+    ...timestamps,
+  },
+  (table) => [
+    index("lead_customer").on(table.customerId),
+    index("lead_conversation").on(table.conversationId),
+    uniqueIndex("lead_open")
+      .on(table.conversationId)
+      .where(
+        sql`${table.status} not in (${sql.raw(closedStatuses.map((status) => `'${status}'`).join(", "))})`,
+      ),
+  ],
+);
+
+/** The log of every lead's moves, its creation first. Rows are only added: an undo is a move too. */
+export const leadMove = sqliteTable(
+  "lead_move",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => lead.id),
+    /** Null when it was created. */
+    from: text("from_status", { enum: leadStatuses }),
+    to: text("to_status", { enum: leadStatuses }).notNull(),
+    at: instant("at").notNull(),
+    mover: text("mover", { enum: moverNames }).notNull(),
+    /** Who moved it or, when code did, whose act it followed; null when nobody's. */
+    memberId: text("member_id").references(() => member.userId),
+    cause: text("cause", { enum: moveCauses }).notNull(),
+    quoteId: text("quote_id").references(() => quote.id),
+    /** The lead's `quotedAt` before the move, which undoing it brings back. */
+    quotedAt: instant("quoted_at"),
+    /** The move this one undid. */
+    undoes: integer("undoes").unique(),
+  },
+  (table) => [
+    index("lead_move_lead").on(table.leadId, table.id),
+    index("lead_move_quote").on(table.quoteId),
+    check("lead_move_member", sql`${table.mover} <> 'member' or ${table.memberId} is not null`),
   ],
 );
 
