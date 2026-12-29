@@ -3,7 +3,7 @@ import { MonitorIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
+import { TopBar } from "#/components/ui/top-bar.tsx";
 import { PairGrimstroke } from "#/components/pair-grimstroke.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_app/whatsapp/")({
 function Whatsapp() {
   return (
     <>
-      <PageHeader title="WhatsApp" />
+      <TopBar title="WhatsApp" />
       <OfficeComputer />
     </>
   );

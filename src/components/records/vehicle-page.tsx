@@ -1,3 +1,4 @@
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { QuotesCard } from "#/components/quotes/quote-table.tsx";
@@ -7,7 +8,6 @@ import {
   IncompleteBadge,
   EditButton,
   IncompleteAlert,
-  MissingRecord,
   RecordPage,
 } from "#/components/records/record-page.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
@@ -17,18 +17,20 @@ import { useDialog } from "#/hooks/use-dialog.ts";
 import { vehicleQuery } from "#/lib/customer-queries.ts";
 import { vehicleLacks, vehicleName } from "#/lib/vehicles.ts";
 
+const list = { label: "Vehículos", to: "/vehiculos" } as const;
+
 export function VehiclePage({ vehicleId }: { vehicleId: string }) {
   const { data } = useSuspenseQuery(vehicleQuery(vehicleId));
   const editing = useDialog();
   if (!data) {
-    return <MissingRecord title="Vehículos">No encontramos este vehículo.</MissingRecord>;
+    return <MissingRecord title="No encontramos este vehículo" list={list} />;
   }
   const { vehicle, customer } = data;
   const lacks = vehicleLacks(vehicle);
   return (
     <RecordPage
       title={vehicleName(vehicle)}
-      parent={{ label: "Vehículos", to: "/vehiculos" }}
+      parent={list}
       status={<IncompleteBadge lacks={lacks} />}
       alert={<IncompleteAlert what="Vehículo" lacks={lacks} />}
       actions={<NewQuoteButton from={{ customerId: customer.id, vehicleId }} />}

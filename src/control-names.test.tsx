@@ -218,22 +218,30 @@ const screens = [
     signIn: devSignIn,
     shows: ["WhatsApp", "Copiar dirección", "Crear código"],
   },
+  {
+    screen: "the page not found",
+    path: "/no-existe",
+    route: "/$",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Clientes", "Ir al inicio"],
+  },
 ];
 
 /** What the root shows when no route can. */
 const fallbacks = [
-  { screen: "the page not found", path: "/no-existe", viewer: signedOut, shows: ["Ir al inicio"] },
   {
     screen: "the page that failed to load",
     path: "/conversaciones",
     viewer: signedIn,
     fails: true,
-    shows: ["Ir al inicio"],
+    shows: ["Probar de nuevo"],
   },
 ];
 
 /** Paths with no screen of their own. */
 const noScreen = new Set([
+  "/api/$",
   "/",
   "/api/auth/$",
   "/api/en-vivo",

@@ -12,13 +12,16 @@ part, and where it differs. Here it wins over them; lint wins over all three.
   computer is connected and opens `/whatsapp`.
 - **Badges**: a quote's status (GLOSSARY.md, `quoteStatuses`), `Incompleto` on a record that lacks a
   fact, `Sin enviar`, `Ignorada` and `Oculta` on a conversation, and a `primary` count of unread
-  messages.
+  messages. In the menu, `Conversaciones` counts in grey the conversations with something unread.
 
 ## Which component plays each part
 
 | Part                         | Component                                         |
 | ---------------------------- | ------------------------------------------------- |
-| The page's header            | `PageHeader`, `src/components/page-header.tsx`    |
+| The app's frame              | `AppFrame` in `src/routes/_app.tsx`               |
+| Its menu                     | `src/components/app-sidebar.tsx`                  |
+| A page's top bar             | `TopBar`, `src/components/ui/top-bar.tsx`         |
+| A missing or failed page     | `src/components/ui/page-notice.tsx`               |
 | A list                       | `useList` and `DataTable`, `src/components/ui/`   |
 | A record's page              | `src/components/records/record-page.tsx`          |
 | What it knows, and its links | `Facts` and `RecordRow`, `src/components/ui/`     |

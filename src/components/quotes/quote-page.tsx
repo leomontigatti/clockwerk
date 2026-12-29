@@ -10,7 +10,8 @@ import {
 } from "#/components/quotes/quote-actions.tsx";
 import { StatusBadge, quoteRow } from "#/components/quotes/quote-table.tsx";
 import { RecordLink } from "#/components/records/parts.tsx";
-import { MissingRecord, RecordPage } from "#/components/records/record-page.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { RecordPage } from "#/components/records/record-page.tsx";
 import { Facts } from "#/components/ui/facts.tsx";
 import { RecordCard } from "#/components/ui/record-card.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
@@ -32,7 +33,7 @@ import { vehicleName } from "#/lib/vehicles.ts";
 export function QuotePage({ quoteId }: { quoteId: string }) {
   const { data } = useSuspenseQuery(quoteQuery(quoteId));
   if (!data) {
-    return <MissingRecord title="Presupuestos">No encontramos este presupuesto.</MissingRecord>;
+    return <MissingRecord title="No encontramos este presupuesto" list={parent} />;
   }
   return data.quote.status === "draft" ? <DraftPage open={data} /> : <SentPage open={data} />;
 }

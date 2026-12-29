@@ -3,6 +3,8 @@ import { createRouter } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { FailedPage } from "#/components/ui/page-notice.tsx";
+
 import { routeTree } from "./routeTree.gen.ts";
 
 /** The app's router; a test gives it the `history` of the page it opens. */
@@ -16,6 +18,7 @@ export function getRouter(history?: RouterHistory) {
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: FailedPage,
   });
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;

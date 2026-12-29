@@ -29,7 +29,7 @@ export const connectionCopy: Record<
   },
 };
 
-const dots: Record<Connection, string> = {
+export const connectionTones: Record<Connection, string> = {
   unpaired: "bg-muted-foreground",
   disconnected: "bg-warning",
   connected: "bg-success",
@@ -38,5 +38,7 @@ const dots: Record<Connection, string> = {
 
 /** The state as a colour, always beside its words. */
 export function ConnectionDot({ connection }: { connection: Connection }) {
-  return <span aria-hidden className={`size-2 shrink-0 rounded-full ${dots[connection]}`} />;
+  return (
+    <span aria-hidden className={`size-2 shrink-0 rounded-full ${connectionTones[connection]}`} />
+  );
 }

@@ -38,6 +38,13 @@ export function conversationsQuery(asked: { filter: InboxFilter; search: string;
   });
 }
 
+/** How many conversations have something unread, for the menu. */
+export const unreadQuery = () =>
+  queryOptions({
+    ...conversationsQuery({ filter: "unread", search: "", limit: 1 }),
+    select: ({ counts }) => counts.unread,
+  });
+
 export type ConversationSummary = Awaited<
   ReturnType<NonNullable<ReturnType<typeof conversationsQuery>["queryFn"]>>
 >["conversations"][number];

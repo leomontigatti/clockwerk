@@ -1,3 +1,4 @@
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { LinkIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
@@ -12,7 +13,6 @@ import {
   IncompleteBadge,
   EditButton,
   IncompleteAlert,
-  MissingRecord,
   RecordPage,
 } from "#/components/records/record-page.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
@@ -26,20 +26,22 @@ import { customerQuery } from "#/lib/customer-queries.ts";
 import { customerLacks, ivaLabels } from "#/lib/customers.ts";
 import { contactLabel } from "#/lib/inbox-copy.ts";
 
+const list = { label: "Clientes", to: "/clientes" } as const;
+
 export function CustomerPage({ customerId }: { customerId: string }) {
   const { data } = useSuspenseQuery(customerQuery(customerId));
   const editing = useDialog();
   const adding = useDialog();
   const linking = useDialog();
   if (!data) {
-    return <MissingRecord title="Clientes">No encontramos este cliente.</MissingRecord>;
+    return <MissingRecord title="No encontramos este cliente" list={list} />;
   }
   const { customer, vehicles, conversations } = data;
   const lacks = customerLacks(customer);
   return (
     <RecordPage
       title={customer.name}
-      parent={{ label: "Clientes", to: "/clientes" }}
+      parent={list}
       status={<IncompleteBadge lacks={lacks} />}
       alert={<IncompleteAlert what="Cliente" lacks={lacks} />}
       actions={

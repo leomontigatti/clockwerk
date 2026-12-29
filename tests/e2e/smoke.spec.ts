@@ -24,6 +24,14 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+test("signed out, an unknown page asks for a sign-in and an unknown API path is a 404", async ({
+  request,
+}) => {
+  const page = await request.get("/no-existe", { maxRedirects: 0 });
+  expect(page.headers()["location"]).toContain("/ingresar");
+  expect((await request.get("/api/no-existe", { maxRedirects: 0 })).status()).toBe(404);
+});
+
 test("an admin signs in, pairs the office computer and answers a message", async ({
   page,
 }, testInfo) => {

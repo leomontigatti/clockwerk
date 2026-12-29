@@ -1,9 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircleOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { ConversationHeader } from "#/components/inbox/conversation-header.tsx";
+import { MissingConversation } from "#/components/inbox/conversation-notice.tsx";
 import { ConversationRecord } from "#/components/inbox/conversation-record.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
 import { ReplyBox } from "#/components/inbox/reply-box.tsx";
@@ -41,15 +40,7 @@ export function OpenConversation({ conversationId }: { conversationId: string })
   }
 
   if (!data) {
-    return (
-      <div className="flex flex-1 p-4">
-        <EmptyState
-          icon={MessageCircleOffIcon}
-          title="No encontramos esta conversación"
-          description="Elegí otra de la lista."
-        />
-      </div>
-    );
+    return <MissingConversation />;
   }
   return (
     <div className="flex min-h-0 flex-1">
