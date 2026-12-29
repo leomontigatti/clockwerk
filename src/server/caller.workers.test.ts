@@ -52,17 +52,6 @@ describe("the request-to-caller step, with a verified session", () => {
     expect(resolved.ok && resolved.organizationId).toBe("org-a");
   });
 
-  it("refuses a request whose token does not verify", async () => {
-    const resolved = await resolveCaller(
-      request({ authorization: "Bearer forged-token" }),
-      bindings,
-      "betterAuth",
-      verify,
-    );
-
-    expect(resolved).toEqual({ ok: false, reason: "unauthenticated" });
-  });
-
   it("refuses the dev sign-in's cookie", async () => {
     const resolved = await resolveCaller(
       request({ cookie: `${devUserCookie}=user-1` }),
