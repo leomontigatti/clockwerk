@@ -1,15 +1,18 @@
 # Deploying
 
-One Cloudflare Worker, `clockwerk` (`cloudflare.config.ts`), at <https://clockwerk.underthing.dev> and
-at no other address. That address is for testing, with made-up data: moving the app to another one
-means pairing grimstroke again and linking the number again, so the business's own number waits for
-the permanent address.
+Two separate installations from this one repository (`cloudflare.config.ts`), sharing no data:
+
+- **The test copy**: the Worker `clockwerk`, at <https://clockwerk.underthing.dev> and at no other
+  address, with made-up data. Every section but one is about it.
+- **The live copy**: for the business's own data, in another Cloudflare account, at an address this
+  public repository never names. [Its section](#the-live-copy) says how its commands differ. An
+  address is for good: moving means pairing grimstroke and linking the number again.
 
 A person decides each deploy: merging to `main` deploys nothing. **An agent creates, changes or
 deploys nothing on Cloudflare without the owner's go-ahead for that change.** Commands use the
 repository's own `cf` (`pnpm exec cf`, signed in with `cf auth login`).
 
-## What runs there
+## What the test copy is made of
 
 | Resource                                   | Holds                                                             |
 | ------------------------------------------ | ----------------------------------------------------------------- |
@@ -192,7 +195,7 @@ pnpm exec cf workers deployments create --worker clockwerk --strategy percentage
 - Each version keeps the secrets it was deployed with. Cloudflare refuses one from before a secret
   changed unless given `--bypass-deployment-checks`. Do not pass that for a version that had
   `SETUP_SECRET`: it opens `/api/setup` again.
-- `AUTH_DB` goes back to any minute of the last 30 days with `cf d1 time-travel restore`,
+- `AUTH_DB` goes back to any minute of the last 30 days (7 on the Workers Free plan) with `cf d1 time-travel restore`,
   but never to before its organization was created: nobody could sign in, and setup refuses an
   organization that has members.
 
@@ -212,3 +215,119 @@ Cloudflare
 [leaves the certificate behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates):
 delete the pack that names `clockwerk.underthing.dev`, and no other, with
 `cf ssl certificate-packs delete <id> --zone underthing.dev`.
+
+## The live copy
+
+### Its file, and `pnpm live`
+
+What names the business is in `~/.config/clockwerk/live.json` on the operator's computer, outside every
+checkout, readable by its owner alone (`chmod 600`). It holds no secret: every value can be read again
+from the Cloudflare account.
+
+```json
+{
+  "profile": "<the cf login that reaches the account>",
+  "accountId": "<the account's id>",
+  "zone": "example.com",
+  "domain": "crm.example.com"
+}
+```
+
+`"authDatabaseId"` joins them once the database exists: leave it out until then.
+
+**Every command for the live copy is `pnpm live <what would follow cf>`**, never a bare `cf`
+(`scripts/live.ts`). It names the login, the account and the mode, refuses an argument that names others, and
+runs nothing unless that account holds the zone. The two copies share no Worker, database or bucket name, so a command for one finds nothing in the
+other's account.
+
+| In the sections above               | For the live copy                                          |
+| ----------------------------------- | ---------------------------------------------------------- |
+| `pnpm exec cf …`                    | `pnpm live …`, with no `--mode` and no `--profile`         |
+| `pnpm build`                        | `pnpm build:live`                                          |
+| Worker `clockwerk`                  | `clockwerk-live`                                           |
+| `clockwerk-auth`, `clockwerk-media` | `clockwerk-live-auth`, `clockwerk-live-media`              |
+| `<authDatabaseId>`                  | `"$(jq -r .authDatabaseId ~/.config/clockwerk/live.json)"` |
+| `https://clockwerk.underthing.dev`  | `"https://$(jq -r .domain ~/.config/clockwerk/live.json)"` |
+| `--zone underthing.dev`             | `--zone "$(jq -r .zone ~/.config/clockwerk/live.json)"`    |
+
+Never paste what these commands print into an issue, a PR or a commit: it holds the address. The
+address itself is in the [public certificate logs](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates)
+from the first deploy on.
+
+### Its first deploy
+
+Each step needs the owner's go-ahead, and the first two are done in the dashboard by whoever holds the
+account's billing.
+
+1. Put the account on [Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/). The
+   Free plan allows 10 ms of CPU per request, too little to check a password, and 7 days of the
+   sign-in database's history instead of 30.
+2. [Turn R2 on](https://developers.cloudflare.com/r2/get-started/).
+3. Create the stores, which can be kept to the United States only now, and put the id the first one
+   prints in the file:
+
+   ```sh
+   pnpm live d1 create --name clockwerk-live-auth --jurisdiction us
+   pnpm live r2 buckets create --name clockwerk-live-media --cf-r2-jurisdiction us
+   ```
+
+4. Create the zone's one free rate-limiting rule, the same as the test zone's
+   (§ Limits on sign-in attempts), first with `--dry-run` added. It matches that path on every host of
+   the zone: the Free plan [cannot match a host](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability). When `pnpm live rulesets entrypoint get http_ratelimit --zone …` finds
+   one already there, stop: a second does not fit the Free plan, and the owner decides whether to
+   widen that rule's expression.
+
+   ```sh
+   pnpm live rulesets create --zone "$(jq -r .zone ~/.config/clockwerk/live.json)" \
+     --kind zone --phase http_ratelimit --name default --rules '[{"action":"block",
+     "description":"Sign-in flood","enabled":true,
+     "expression":"(http.request.uri.path eq \"/api/auth/sign-in/email\")",
+     "ratelimit":{"characteristics":["ip.src","cf.colo.id"],"period":10,
+     "requests_per_period":20,"mitigation_timeout":10}}]'
+   ```
+
+5. Apply the migrations and deploy, from a clean checkout of `main`:
+
+   ```sh
+   pnpm live d1 migrations apply "$(jq -r .authDatabaseId ~/.config/clockwerk/live.json)" \
+     --dir src/server/auth-migrations
+   ```
+
+   When that succeeded:
+
+   ```sh
+   secrets=$(mktemp)
+   printf '{"BETTER_AUTH_SECRET":"%s","BETTER_AUTH_URL":"https://%s"}' "$(openssl rand -base64 32)" \
+     "$(jq -r .domain ~/.config/clockwerk/live.json)" > "$secrets"
+   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL sh scripts/test-lock.sh sh -c 'pnpm build:live &&
+     pnpm live deploy --prebuilt --dry-run --secrets-file "$1" &&
+     pnpm live deploy --prebuilt --secrets-file "$1"' sh "$secrets" && echo deployed
+   rm "$secrets"
+   ```
+
+   Without `deployed` at the end, a step failed, and the Worker may be up without its address:
+   `pnpm live workers deployments list --worker clockwerk-live` shows it.
+
+On 2026-12-29 its zone had Bot Fight Mode off, no custom rule and Browser Integrity Check on, as the
+test zone has: § What the zone does to grimstroke holds here too.
+
+A later deploy is § A later deploy with the table's names, and with neither copy's deploy touching the
+other. The zone also serves the business's website and mail: change none of their records or rules.
+
+### Before the real number is linked
+
+- **A way back for the conversations is written and tried.** There is none yet. Cloudflare keeps 30 days
+  of each object
+  ([point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)),
+  but only the object's own code can restore it. Until then only code (§ Rolling back) and the sign-in
+  database ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)) go back. A file
+  deleted from R2 is gone, and nothing is copied outside the account: deleting the Worker loses every
+  conversation.
+- **Every member of the account has two-step verification on.** Each administrator can read all the
+  data. `pnpm live accounts members list` shows who has it, and only a Super Administrator can
+  [require it](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/).
+- **The business has been told** that its customers' data is stored and processed in the United States.
+  The two stores are held there. The object is only hinted to South America, which Cloudflare
+  [places in Eastern North America](https://developers.cloudflare.com/durable-objects/reference/data-location/):
+  holding it to the United States takes a change in `organizationObject` (`src/server/caller.ts`)
+  before the organization is created, since it changes the object's id.

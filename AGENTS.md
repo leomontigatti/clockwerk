@@ -6,7 +6,8 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 ## Every task
 
 - **This repository is public.** Never name the business that uses it, its people, a customer or a
-  real phone number: not in code, tests, docs, commits, issues or PRs. Test data is made up. Call
+  real phone number, nor the live copy's address, account or ids: not in code, tests, docs, commits,
+  issues, PRs or a query to an outside service. Test data is made up. Call
   WhatsApp's official route "coexistence", and do not name a channel service behind it.
 - **Implementing** (a feature, a fix, any code change): use the `implement` skill before editing.
 - **Product and design decisions**: before settling how the inbox, leads, the
