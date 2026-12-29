@@ -49,6 +49,10 @@ admin finds the address and creates the code on `/whatsapp`. It brings made-up c
 [grimstroke's contract](https://github.com/leomontigatti/grimstroke/blob/main/docs/contract.md),
 with no WhatsApp and no number behind it.
 
+Its number starts linked. Unlink it on `/whatsapp` and link it again, and it shows a made-up QR that
+changes every 20 seconds. A line typed into it says what happens next: `scan`, `expire`, `passkey`,
+`fail`, `logout`, `offline`, `history` or `stop`.
+
 ## Schemas
 
 - The organization object's: `src/organization/schema.ts`, then `pnpm organization:generate`. The

@@ -34,6 +34,11 @@ What an `admin` types once into `grimstroke` to connect it to the `organization`
 number to `grimstroke`, by QR, is another step.
 _Avoid_: link code, QR
 
+**`banRisk`** — ui: "Riesgo de bloqueo"
+That WhatsApp can ban a number linked through an unofficial client. An `admin` accepts it once, and
+who and when is kept: no number is linked from here before that.
+_Avoid_: warning, consent
+
 ## Customers
 
 **`customer`** — ui: "Cliente"

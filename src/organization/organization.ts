@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
+import { acceptBanRisk } from "#/organization/ban-risk.ts";
 import {
   listConversations,
   markRead,
@@ -185,6 +186,23 @@ export class Organization extends DurableObject {
       ok: true as const,
       ...this.#grimstroke.state(),
     }));
+  }
+
+  /** The business's number, and the QR to link it when an admin asks. */
+  whatsappNumber(caller: Caller) {
+    return this.as(caller, "any", (acting) => this.#grimstroke.numberFor(acting));
+  }
+
+  acceptBanRisk(caller: Caller) {
+    return this.as(caller, "admin", (acting) => this.#told(acceptBanRisk(this.#database, acting)));
+  }
+
+  linkWhatsapp(caller: Caller) {
+    return this.as(caller, "admin", () => this.#grimstroke.link());
+  }
+
+  unlinkWhatsapp(caller: Caller) {
+    return this.as(caller, "admin", () => this.#grimstroke.unlink());
   }
 
   // The inbox

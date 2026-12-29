@@ -82,7 +82,12 @@ type Asked = z.infer<typeof askedSchema>;
 const heardSchema = z.union([
   askedSchema,
   z.object({ type: z.literal("handover_ack"), seq: z.number() }),
+  z.object({ type: z.literal("link"), receive: z.boolean() }),
+  z.object({ type: z.literal("unlink") }),
 ]);
+
+/** What clockwerk asked of the number's link. */
+type LinkAsked = Extract<z.infer<typeof heardSchema>, { type: "link" | "unlink" }>;
 
 type Json = string | number | boolean | null | undefined | Json[] | JsonObject;
 
@@ -99,6 +104,7 @@ export interface FakeStatus {
   receive?: boolean | null;
   phone?: string | null;
   history_progress?: number | null;
+  qr?: { code: string; expires_at: number } | null;
 }
 
 /** What grimstroke says of its WhatsApp: here, a number that is linked and receiving. */
@@ -113,6 +119,9 @@ const linked = {
   history_progress: null,
   agent_version: "0.0.0-fake",
 };
+
+/** The status of a computer with no number, or on its way to one: change it as `FakeStatus`. */
+export const noNumber = { whatsapp: "unlinked", link_id: null, receive: null, phone: null };
 
 /** Opens the connection and tells its status, as grimstroke does first on every one. */
 export async function connect(
@@ -130,8 +139,10 @@ export async function connect(
     socket.addEventListener("close", ({ code }) => resolve(code));
   });
   const asked: Asked[] = [];
+  const linkAsked: LinkAsked[] = [];
   const acknowledged = new Set<number>();
   let onAsked: (frame: Asked) => void = () => {};
+  let onLinkAsked: (frame: LinkAsked) => void = () => {};
   socket.addEventListener("message", ({ data }) => {
     if (typeof data !== "string" || data === "pong") {
       return;
@@ -139,6 +150,9 @@ export async function connect(
     const frame = heardSchema.parse(JSON.parse(data));
     if (frame.type === "handover_ack") {
       acknowledged.add(frame.seq);
+    } else if (frame.type === "link" || frame.type === "unlink") {
+      linkAsked.push(frame);
+      onLinkAsked(frame);
     } else {
       asked.push(frame);
       onAsked(frame);
@@ -153,6 +167,11 @@ export async function connect(
     closed,
     /** What clockwerk asked for, in order: replies to send, and messages to mark as read. */
     asked,
+    /** Each `link` and `unlink` clockwerk asked for, in order. */
+    linkAsked,
+    listenLink(listener: (frame: LinkAsked) => void) {
+      onLinkAsked = listener;
+    },
     /** Hears each thing clockwerk asks for from now on. */
     listen(listener: (frame: Asked) => void) {
       onAsked = listener;

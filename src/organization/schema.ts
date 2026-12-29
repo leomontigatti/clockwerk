@@ -58,6 +58,15 @@ export const grimstrokePairing = sqliteTable("grimstroke_pairing", {
   createdAt: timestamps.createdAt,
 });
 
+/** Who accepted that linking the number can get it banned (ADR-0002), and when: one row at most. */
+export const banRiskAcceptance = sqliteTable("ban_risk_acceptance", {
+  id: integer("id").primaryKey(),
+  acceptedBy: text("accepted_by")
+    .notNull()
+    .references(() => member.userId),
+  acceptedAt: instant("accepted_at").notNull(),
+});
+
 /** What the office computer last said of the business's WhatsApp: one row at most. */
 export const whatsappLink = sqliteTable("whatsapp_link", {
   id: integer("id").primaryKey(),

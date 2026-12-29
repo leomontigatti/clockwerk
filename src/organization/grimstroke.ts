@@ -4,6 +4,7 @@ import * as z from "zod";
 
 import { errorClass, log } from "#/lib/log.ts";
 
+import { banRisk } from "#/organization/ban-risk.ts";
 import { settleReads } from "#/organization/conversations.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { readFrame, readItem, sendFrame } from "#/organization/grimstroke-frames.ts";
@@ -18,6 +19,7 @@ import {
   waitingReplies,
 } from "#/organization/outbox.ts";
 import type { LinkStatus, OutgoingReply } from "#/organization/outbox.ts";
+import type { Acting } from "#/organization/members.ts";
 import {
   grimstrokePairing,
   lastHandover,
@@ -116,6 +118,8 @@ const attachmentSchema = z.object({
   connectedAt: z.number(),
   /** The link of the last status; absent until the first, before which nothing is sent. */
   linkId: z.string().nullable().optional(),
+  /** The QR of the last status: kept only here, so it goes with the next one or the connection. */
+  qr: z.string().nullable().optional(),
 });
 
 /**
@@ -239,7 +243,7 @@ export class GrimstrokeConnection {
     try {
       switch (frame.type) {
         case "status":
-          return this.#onStatus(socket, frame.status);
+          return this.#onStatus(socket, frame.status, frame.qr);
         case "handover":
           takeInHandover(this.#database, frame.items);
           return socket.send(JSON.stringify({ type: "handover_ack", seq: frame.seq }));
@@ -258,10 +262,10 @@ export class GrimstrokeConnection {
     }
   }
 
-  #onStatus(socket: WebSocket, status: LinkStatus) {
+  #onStatus(socket: WebSocket, status: LinkStatus, qr: string | null) {
     updateLink(this.#database, status);
     const attachment = attachmentSchema.parse(socket.deserializeAttachment());
-    socket.serializeAttachment({ ...attachment, linkId: status.linkId });
+    socket.serializeAttachment({ ...attachment, linkId: status.linkId, qr });
     if (attachment.linkId === undefined) {
       const unanswered = repeatReply(this.#database);
       if (unanswered) {
@@ -296,6 +300,38 @@ export class GrimstrokeConnection {
     }
   }
 
+  /**
+   * Asks for a link, which grimstroke answers with a QR in its status. Only one source reads
+   * the number (ADR-0002), and it is this one, so it always receives.
+   */
+  link(): { ok: true } | { ok: false; reason: "riskNotAccepted" | "notConnected" | "notUnlinked" } {
+    if (!banRisk(this.#database)) {
+      return { ok: false, reason: "riskNotAccepted" };
+    }
+    const told = this.#told();
+    if (!told) {
+      return { ok: false, reason: "notConnected" };
+    }
+    if (told.link.state !== "unlinked") {
+      return { ok: false, reason: "notUnlinked" };
+    }
+    told.socket.send(JSON.stringify({ type: "link", receive: true }));
+    return { ok: true };
+  }
+
+  /** Asks to unlink the number. It is done once the status says `unlinked`. */
+  unlink(): { ok: true } | { ok: false; reason: "notConnected" | "notLinked" } {
+    const told = this.#told();
+    if (!told) {
+      return { ok: false, reason: "notConnected" };
+    }
+    if (told.link.state !== "connected" && told.link.state !== "connecting") {
+      return { ok: false, reason: "notLinked" };
+    }
+    told.socket.send(JSON.stringify({ type: "unlink" }));
+    return { ok: true };
+  }
+
   #sendReply(socket: WebSocket, reply: OutgoingReply) {
     socket.send(JSON.stringify(sendFrame(reply)));
   }
@@ -313,8 +349,7 @@ export class GrimstrokeConnection {
    */
   state(): GrimstrokeState {
     const { connection, pairedAt } = this.#connection();
-    const told = connection === "connected" && this.#ready() !== undefined;
-    const link = told ? linkStatus(this.#database) : undefined;
+    const link = this.#told()?.link;
     return {
       connection,
       pairedAt,
@@ -323,6 +358,37 @@ export class GrimstrokeConnection {
         : null,
       waitingReplies: waitingReplies(this.#database),
     };
+  }
+
+  /**
+   * The business's number as its page shows it: what the computer says of it while it is
+   * connected, and the QR to link it, for an admin alone and once the ban risk is accepted.
+   */
+  numberFor({ role }: Acting) {
+    const told = this.#told();
+    const riskAccepted = banRisk(this.#database);
+    const qr = told && attachmentSchema.parse(told.socket.deserializeAttachment()).qr;
+    return {
+      ok: true as const,
+      riskAccepted,
+      waitingReplies: waitingReplies(this.#database),
+      number: told
+        ? {
+            state: told.link.state,
+            reason: told.link.reason,
+            phone: told.link.phone,
+            historyProgress: told.link.historyProgress,
+            qr: role === "admin" && riskAccepted ? (qr ?? null) : null,
+          }
+        : null,
+    };
+  }
+
+  /** The connection and what it last said of WhatsApp; null unless it is alive and has said it. */
+  #told() {
+    const socket = this.#connection().connection === "connected" ? this.#ready() : undefined;
+    const link = socket && linkStatus(this.#database);
+    return socket && link ? { socket, link } : null;
   }
 
   #connection() {

@@ -17,6 +17,7 @@ const status = z
     link_id: z.string().nullish(),
     receive: z.boolean().nullish(),
     phone: z.string().nullish(),
+    qr: z.object({ code: z.string() }).nullish(),
     history_progress: z.number().int().nullish(),
   })
   .transform((frame) => ({
@@ -29,6 +30,8 @@ const status = z
       phone: frame.phone ?? null,
       historyProgress: frame.history_progress ?? null,
     },
+    /** What to draw as a QR: whoever scans it gets the number. Its expiry is by that computer's clock. */
+    qr: frame.qr?.code ?? null,
   }));
 
 const handover = z.object({
