@@ -277,6 +277,31 @@ test("Enter sends with a keyboard and only adds a line by touch", () => {
   expect(onSend).toHaveBeenCalledTimes(1);
 });
 
+test("sending a file alone by touch does not open the keyboard", () => {
+  isTouch = true;
+  const onSend = vi.fn();
+  render(
+    <ReplyBox
+      text=""
+      onTextChange={vi.fn()}
+      isSending={false}
+      sendConfirm="Le manda la respuesta"
+      onSend={onSend}
+      file={{
+        label: "Adjuntar un PDF",
+        chosen: new File(["x"], "lista.pdf", { type: "application/pdf" }),
+        onChange: vi.fn(),
+        accept: ["application/pdf"],
+        maxSize: 1000,
+        onReject: vi.fn(),
+      }}
+    />,
+  );
+  fireEvent.click(button("Enviar"));
+  expect(onSend).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(button("Adjuntar un PDF"));
+});
+
 test("recording takes the box's place, and the focus never gets lost", () => {
   render(<Reply onSend={vi.fn()} onRecord={vi.fn()} />);
   fireEvent.click(button("Grabar un mensaje de voz"));

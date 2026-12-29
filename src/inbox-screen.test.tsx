@@ -498,4 +498,15 @@ describe("an open conversation", () => {
     );
     expect(await unnamedControls(createAgent())).toEqual([]);
   });
+
+  it("a reaction to a message that only the phone shows is seen all the same", async () => {
+    server.getConversation.mockResolvedValue(
+      conversation("ana", [
+        message(1, { kind: "unsupported", text: null, reason: "video", theirReaction: "👍" }),
+      ]),
+    );
+    await open("ana");
+    expect(screen.getByText(/se ve en el teléfono/)).toBeTruthy();
+    expect(screen.getByText("👍")).toBeTruthy();
+  });
 });

@@ -200,8 +200,8 @@ someone does next. These states look the same in every project; a project lists 
 - **The list stays beside the chat on a wide screen**, so a member changes conversation without going
   back. On a phone each takes the screen. A row has the contact's initials, their name, the last
   message with its status, its time, and the count of unread messages.
-- **The list's few views are buttons, always shown**, one of them on, each with its count when there
-  is any: `Todas`, `Sin leer`, `Ocultas`. While a search or another view is on its way the list is
+- **The list's few views are buttons, always shown**, one of them on, the first of them
+  everything and the others with their count when there is any: `Todas`, `Sin leer`, `Ocultas`. While a search or another view is on its way the list is
   empty, as any list the server searches.
 - **A conversation reads as a chat**: oldest first, opening at the newest, the contact's messages on
   the left in a `muted` bubble and ours on the right in the `default` one. What has not gone yet is an
@@ -210,8 +210,8 @@ someone does next. These states look the same in every project; a project lists 
   on our side in one status. It has one footer, under its last message: on our side who sent it, by icon
   and name, then the time and the status as WhatsApp's ticks; on the contact's, the time.
 - **A tooltip names the ticks; a message that failed, or may have, says so in a few words** beside its
-  icon: `No enviado` in red, `Sin confirmar` with a warning triangle. What to do about it is the
-  tooltip's.
+  icon: `No enviado` in red, `Sin confirmar` with a warning triangle. What to do about it,
+  when there is something, is the tooltip's.
 - **A message that was deleted or withdrawn stays where it was** as an outlined line with the `ban`
   icon, `Mensaje eliminado`, and nothing of what it said.
 - **A photo and a voice note are in the chat, in place**: a press shows the photo whole, over the

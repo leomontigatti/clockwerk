@@ -68,14 +68,17 @@ function Body({ message }: { message: ShownMessage }) {
   if (message.deleted) {
     return <RemovedMessage>Mensaje eliminado</RemovedMessage>;
   }
-  if (message.kind === "unsupported") {
-    return <Said message={message}>{unsupportedLabel(message.reason)}: se ve en el teléfono</Said>;
-  }
   const reactions = [message.theirReaction, message.ourReaction].filter((one) => one !== null);
   return (
     <>
-      {message.kind !== "text" && <Media message={message} kind={message.kind} />}
-      <Text message={message} />
+      {message.kind === "unsupported" ? (
+        <Said message={message}>{unsupportedLabel(message.reason)}: se ve en el teléfono</Said>
+      ) : (
+        <>
+          {message.kind !== "text" && <Media message={message} kind={message.kind} />}
+          <Text message={message} />
+        </>
+      )}
       {reactions.length > 0 && <Reactions emojis={reactions} />}
     </>
   );

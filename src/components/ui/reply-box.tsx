@@ -117,8 +117,12 @@ export function ReplyBox(props: ReplyBoxProps) {
   const send = () => {
     if (canSend) {
       props.onSend();
-      // Its button gives way to the microphone once the reply went.
-      field.current?.focus();
+      // Its button gives way to the microphone once the reply went. Who was writing goes on.
+      if (props.text.trim() === "") {
+        keepFocus();
+      } else {
+        field.current?.focus();
+      }
     }
   };
   const box = (
