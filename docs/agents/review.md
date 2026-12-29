@@ -23,6 +23,7 @@ full messages: ^src/organization/(intake|outbox)\.ts$
 full auth: ^src/routes/api/
 full migration: ^src/(organization/migrations|server/auth-migrations)/
 full deploy config: ^cloudflare\.config\.ts$
+full deploy config: ^scripts/live(-copy)?\.ts$
 full glossary: ^GLOSSARY\.md$
 quiet: ^\.fallowrc\.json$
 quiet: ^\.vite-hooks/
