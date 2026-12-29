@@ -6,6 +6,7 @@ import {
   Dialog as DialogRoot,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
+import { useBlocker, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import {
@@ -26,6 +27,7 @@ import { DialogFormContext } from "#/components/ui/dialog-form.ts";
 import type { DialogFormState } from "#/components/ui/dialog-form.ts";
 import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { backdropClassName, centredClassName, footerClassName } from "#/components/ui/overlay.ts";
+import { asksBeforeUnload } from "#/lib/leaving.ts";
 
 // A form over the page it was opened from. Look: shadcn/ui's dialog (MIT, LICENSE-shadcn-ui.txt).
 
@@ -38,7 +40,8 @@ const QuestionContext = createContext<{
 
 /**
  * Closes by its ✕, Escape or a form's `Cancelar`, never by a click outside. With a form that
- * calls `useDialogForm`, it asks before losing what was written, and stays while it saves.
+ * calls `useDialogForm`, it asks before losing what was written, also when what would lose it is
+ * leaving the page, and stays while it saves.
  */
 export function Dialog(props: {
   open: boolean;
@@ -49,7 +52,8 @@ export function Dialog(props: {
   const [forms, setForms] = useState<ReadonlyMap<string, DialogFormState>>(new Map());
   const [question, setQuestion] = useState<{ id: string; discard: () => void } | null>(null);
   const isSaving = [...forms.values()].some((form) => form.isSaving);
-  const changed = [...forms].find(([, form]) => form.isChanged);
+  const changed = [...forms].find(([, form]) => form.isChanged)?.[0];
+  const router = useRouter({ warn: false });
 
   const report = useCallback((id: string, form: DialogFormState | null) => {
     setForms((last) => {
@@ -100,7 +104,7 @@ export function Dialog(props: {
               keepEditing();
             } else if (changed) {
               details.cancel();
-              ask(changed[0], () => onOpenChange(false));
+              ask(changed, () => onOpenChange(false));
             } else {
               onOpenChange(false);
             }
@@ -108,9 +112,75 @@ export function Dialog(props: {
         >
           {props.children}
         </DialogRoot>
+        {/* A test may draw a dialog with no router around it. */}
+        {router && props.open && changed !== undefined && !isSaving && (
+          <AskOnLeaving
+            ask={(leave) =>
+              ask(changed, () => {
+                onOpenChange(false);
+                leave();
+              })
+            }
+          />
+        )}
       </QuestionContext>
     </DialogFormContext>
   );
+}
+
+/** The open dialogs that ask, the one on top last: only its question can be answered. */
+const asking: ((leave: () => void) => void)[] = [];
+
+/**
+ * While it is there, leaving the page asks first: a link, the browser's back, or closing the tab. The
+ * page stays at once, and `Descartar` leaves it again, so no navigation waits on an answer.
+ */
+function AskOnLeaving({ ask }: { ask: (leave: () => void) => void }) {
+  const { history, navigate } = useRouter();
+  const latest = useRef(ask);
+  const isHere = useRef(false);
+  useEffect(() => {
+    latest.current = ask;
+  }, [ask]);
+  useEffect(() => {
+    const askLatest = (leave: () => void) => latest.current(leave);
+    isHere.current = true;
+    asking.push(askLatest);
+    return () => {
+      isHere.current = false;
+      asking.splice(asking.indexOf(askLatest), 1);
+    };
+  }, []);
+  useBlocker({
+    enableBeforeUnload: asksBeforeUnload,
+    shouldBlockFn: async ({ action, current, next }) => {
+      if (action === "PUSH" || action === "REPLACE") {
+        // A save closes the dialog and goes on to the record at once: let React close it first.
+        await new Promise((resolve) => {
+          setTimeout(resolve);
+        });
+      }
+      if (!isHere.current || current.pathname === next.pathname) {
+        return false;
+      }
+      asking.at(-1)?.(() => {
+        if (action === "BACK") {
+          history.back({ ignoreBlocker: true });
+        } else if (action === "FORWARD") {
+          history.forward({ ignoreBlocker: true });
+        } else {
+          void navigate({
+            to: next.pathname as never,
+            search: next.search as never,
+            replace: action === "REPLACE",
+            ignoreBlocker: true,
+          });
+        }
+      });
+      return true;
+    },
+  });
+  return null;
 }
 
 /** On a phone: against the bottom of the screen, or of what the keyboard leaves of it. */

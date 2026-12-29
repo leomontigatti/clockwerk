@@ -92,7 +92,8 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 - **What lint holds for every screen** is the `ui` rules in `scripts/oxlint-ui-rules.mjs`, a copy from
   stack: a date a person reads is written by `src/lib/dates.ts`; no em dash in copy; no key handler of our
   own; a form takes `method="post"` and `noValidate`; a dialog stays mounted and opens with `open`.
-- The look is in [style-guide.md](style-guide.md); its tokens are in `src/styles.css`.
+- The look is in [style-guide.md](style-guide.md); its tokens are in
+  `src/theme.css`, which every project shares.
 
 ## React
 

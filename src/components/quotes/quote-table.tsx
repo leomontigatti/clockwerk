@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileTextIcon } from "lucide-react";
 
-import { RecordLink } from "#/components/records/parts.tsx";
+import { RecordLink } from "#/components/ui/record-page.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { DataTable } from "#/components/ui/data-table.tsx";
 import type { Column } from "#/components/ui/data-table.tsx";

@@ -24,7 +24,7 @@ export function LinkForm(props: {
   const { conversationId, customerId, onClose } = props;
   const linking = useLinking();
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
-  const form = useFocusFirstProblem(missing);
+  const form = useFocusFirstProblem(missing, linking.isError);
   const leave = useDialogForm({
     values: { conversationId, customerId },
     isSaving: linking.isPending,
@@ -32,6 +32,7 @@ export function LinkForm(props: {
   const known = conversationId !== null && customerId !== null;
   return (
     <form
+      inert={linking.isPending}
       ref={form}
       method="post"
       noValidate

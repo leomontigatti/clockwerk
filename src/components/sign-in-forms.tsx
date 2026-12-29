@@ -5,12 +5,7 @@ import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import {
-  PasswordInput,
-  PasswordInputGroup,
-  PasswordInputInput,
-  PasswordInputTrigger,
-} from "#/components/ui/password-input.tsx";
+import { PasswordInput } from "#/components/ui/password-input.tsx";
 import { Select } from "#/components/ui/select.tsx";
 import { roleLabels } from "#/lib/access.ts";
 import type { Role } from "#/lib/access.ts";
@@ -111,12 +106,7 @@ export function PasswordSignIn(props: { returnTo: string }) {
         <Input name="email" type="email" autoComplete="username" required />
       </Field>
       <Field label="Contraseña">
-        <PasswordInput name="password" autoComplete="current-password" required>
-          <PasswordInputGroup>
-            <PasswordInputInput />
-            <PasswordInputTrigger />
-          </PasswordInputGroup>
-        </PasswordInput>
+        <PasswordInput name="password" autoComplete="current-password" />
       </Field>
     </SignInForm>
   );

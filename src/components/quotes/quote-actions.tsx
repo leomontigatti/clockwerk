@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon, SendIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { ActionsMenu, HeaderButton } from "#/components/records/record-page.tsx";
+import { ActionsMenu, HeaderButton } from "#/components/ui/record-page.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ConfirmDialog } from "#/components/ui/confirm-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";

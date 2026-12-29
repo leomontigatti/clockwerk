@@ -90,7 +90,6 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
     fiscalAddress: start.fiscalAddress ?? "",
   }));
   const [wrong, setWrong] = useState<ReadonlyMap<PropertyKey, string>>(new Map());
-  const form = useFocusFirstProblem(wrong);
   const { id } = start;
   const saving = useSaving(
     "could not save a customer",
@@ -102,6 +101,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
       return saved.ok ? { ...saved, customerId: id } : saved;
     },
   );
+  const form = useFocusFirstProblem(wrong, saving.isError);
   const leave = useDialogForm({ values: written, isSaving: saving.isPending });
   const phone = useDebounced(written.phone, 300);
   const taxId = useDebounced(written.taxId, 300);
@@ -141,6 +141,7 @@ export function CustomerForm({ start = {}, conversationId, onSaved, onCancel }: 
 
   return (
     <form
+      inert={saving.isPending}
       ref={form}
       method="post"
       noValidate

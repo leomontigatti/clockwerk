@@ -60,7 +60,6 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   const [creating, setCreating] = useState<string | null>(null);
   const [wrong, setWrong] = useState<ReadonlyMap<PropertyKey, string>>(new Map());
   const { data: customers } = useQuery(customersQuery());
-  const form = useFocusFirstProblem(wrong);
   const id = start?.id;
   const isNew = id === undefined;
   const saving = useSaving(
@@ -74,6 +73,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
     },
   );
 
+  const form = useFocusFirstProblem(wrong, saving.isError);
   const leave = useDialogForm({
     values: { written, customerId },
     isSaving: saving.isPending,
@@ -146,6 +146,7 @@ export function VehicleForm(props: Editing & { onClose: () => void; isCustomerFi
   const fields = <VehicleInputs written={written} onChange={setWritten} wrong={wrong} />;
   return (
     <form
+      inert={saving.isPending}
       ref={form}
       method="post"
       noValidate

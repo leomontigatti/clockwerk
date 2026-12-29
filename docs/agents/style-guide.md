@@ -23,7 +23,7 @@ part, and where it differs. Here it wins over them; lint wins over all three.
 | A page's top bar             | `TopBar`, `src/components/ui/top-bar.tsx`         |
 | A missing or failed page     | `src/components/ui/page-notice.tsx`               |
 | A list                       | `useList` and `DataTable`, `src/components/ui/`   |
-| A record's page              | `src/components/records/record-page.tsx`          |
+| A list's or a record's page  | `src/components/ui/record-page.tsx`               |
 | What it knows, and its links | `Facts` and `RecordRow`, `src/components/ui/`     |
 | An empty state               | `EmptyState`, `src/components/ui/empty-state.tsx` |
 | A form's fields              | `Field` around a control, `src/components/ui/`    |

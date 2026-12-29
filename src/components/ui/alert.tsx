@@ -28,7 +28,7 @@ export function Alert({
       data-slot="alert"
       data-variant={variant}
       className={cn(
-        "grid w-full grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2.5 text-sm sm:has-data-[slot=alert-action]:grid-cols-[auto_1fr_auto]",
+        "grid w-full outline-none grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2.5 text-sm sm:has-data-[slot=alert-action]:grid-cols-[auto_1fr_auto]",
         tones[variant].surface,
         className,
       )}

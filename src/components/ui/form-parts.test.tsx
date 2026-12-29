@@ -9,6 +9,7 @@ import { Combobox, MultiCombobox } from "#/components/ui/combobox.tsx";
 import { DateInput, TimeInput } from "#/components/ui/date-time-input.tsx";
 import { Field, FieldSet } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { PasswordInput } from "#/components/ui/password-input.tsx";
 import { PhoneInput } from "#/components/ui/phone-input.tsx";
 import { Select } from "#/components/ui/select.tsx";
 
@@ -318,4 +319,38 @@ test("a phone takes a pasted number as its ten digits, and a foreign one cannot 
   const foreign = screen.getByRole("textbox", { name: "Teléfono" });
   expect(foreign).toHaveProperty("value", "+59899123456");
   expect(foreign).toHaveProperty("readOnly", true);
+});
+
+test("a password takes its field's name, hides what is typed, and shows it on asking", async () => {
+  const onValueChange = vi.fn();
+  render(
+    <Field label="Contraseña nueva" problem="Es muy corta.">
+      <PasswordInput value="secreta" onValueChange={onValueChange} autoComplete="new-password" />
+    </Field>,
+  );
+  const box = screen.getByLabelText<HTMLInputElement>("Contraseña nueva");
+  expect(box.type).toBe("password");
+  expect(box.required).toBe(true);
+  await waitFor(() => expect(box.getAttribute("aria-invalid")).toBe("true"));
+
+  const eye = screen.getByRole("button", { name: "Mostrar contraseña", pressed: false });
+  fireEvent.click(eye);
+  expect(box.type).toBe("text");
+  expect(eye.getAttribute("aria-pressed")).toBe("true");
+
+  typeInto(box, "otra");
+  expect(onValueChange).toHaveBeenCalledWith("otra");
+});
+
+test("a password with a name is read from its form", () => {
+  render(
+    <form method="post" noValidate aria-label="Ingreso">
+      <Field label="Contraseña">
+        <PasswordInput name="password" autoComplete="current-password" />
+      </Field>
+    </form>,
+  );
+  typeInto(screen.getByLabelText("Contraseña"), "secreta");
+  const form = screen.getByRole<HTMLFormElement>("form", { name: "Ingreso" });
+  expect(new FormData(form).get("password")).toBe("secreta");
 });

@@ -1,3 +1,4 @@
+import { ActionsMenu, EditButton, RecordPage } from "#/components/ui/record-page.tsx";
 import { MissingRecord } from "#/components/ui/page-notice.tsx";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -8,13 +9,7 @@ import { NewQuoteButton } from "#/components/quotes/quote-wizard.tsx";
 import { CustomerDialog } from "#/components/records/customer-form.tsx";
 import { LinkConversationDialog } from "#/components/records/link-dialog.tsx";
 import { IconButton } from "#/components/records/parts.tsx";
-import {
-  ActionsMenu,
-  IncompleteBadge,
-  EditButton,
-  IncompleteAlert,
-  RecordPage,
-} from "#/components/records/record-page.tsx";
+import { IncompleteBadge, IncompleteAlert } from "#/components/records/completeness.tsx";
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { VehicleDialog } from "#/components/records/vehicle-dialog.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
