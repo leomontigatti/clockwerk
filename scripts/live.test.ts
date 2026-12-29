@@ -120,18 +120,22 @@ describe("pnpm live", () => {
     expect(ran[0]?.env.CLOUDFLARE_ACCOUNT_ID).toBe(live.accountId);
   });
 
-  it.each(["CLOUDFLARE_API_TOKEN", "CF_API_TOKEN", "CLOUDFLARE_API_KEY", "CF_API_KEY"])(
-    "leaves the shell's %s out, which cf would take before the live login",
-    (name) => {
-      liveFile(live);
-      vi.stubEnv(name, "another-login");
-      const { run, ran } = runWith(["d1", "list"], live.accountId);
+  it.each([
+    "CLOUDFLARE_API_TOKEN",
+    "CF_API_TOKEN",
+    "CLOUDFLARE_API_KEY",
+    "CF_API_KEY",
+    "CLOUDFLARE_API_HEADERS",
+    "CLOUDFLARE_ZONE_ID",
+  ])("empties the shell's %s, which would choose the login or the zone", (name) => {
+    liveFile(live);
+    vi.stubEnv(name, "another-login");
+    const { run, ran } = runWith(["d1", "list"], live.accountId);
 
-      run();
+    run();
 
-      expect(ran[0]?.env[name]).toBe("");
-    },
-  );
+    expect(ran[0]?.env[name]).toBe("");
+  });
 
   it.each([
     ["another account holds the zone", otherAccount],
@@ -159,8 +163,11 @@ describe("pnpm live", () => {
     [["dns", "records", "list", `--zone=${otherAccount}`]],
     [["dns", "records", "list", "-z", otherAccount]],
     [["dns", "records", "list", `-qz${otherAccount}`]],
-    [["zones", "create", "--account-id", otherAccount]],
-    [["zones", "create", "--accountId", otherAccount]],
+    [["dns", "records", "list", "--z", otherAccount]],
+    [["dns", "records", "list", "--", "-q"]],
+    [["zones", "create", "--body", `{"account":{"id":"${otherAccount}"}}`]],
+    [["zones", "list", "--account-id", otherAccount]],
+    [["zones", "list", "--accountId", otherAccount]],
     [["deploy", "--mode", "production"]],
     [["deploy", "--mode=production"]],
     [["deploy", "-m", "production"]],

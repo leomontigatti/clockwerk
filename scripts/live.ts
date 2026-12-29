@@ -24,6 +24,7 @@ const noOtherLogin = {
   CF_API_TOKEN: "",
   CF_API_KEY: "",
   CF_EMAIL: "",
+  CLOUDFLARE_API_HEADERS: "",
 };
 
 const zonesSchema = z.array(z.object({ name: z.string(), account: z.object({ id: z.string() }) }));
@@ -49,11 +50,15 @@ function refuseAnotherTarget(args: string[], zone: string) {
   if (command === undefined || command.startsWith("-")) {
     throw new Error("the cf command comes first: pnpm live <command> <options>");
   }
+  // Its body names the account, and the live zone exists already.
+  if (command === "zones" && args.includes("create")) {
+    throw new Error("pnpm live creates no zone");
+  }
   for (const [index, argument] of args.entries()) {
     if (argument === "--zone" && args[index + 1] === zone) {
       continue;
     }
-    if (/^(--(mode|profile|zone|account-?id)\b|-[^-]*[mz])/i.test(argument)) {
+    if (/^(--$|--(m|mode|profile|z|zone|account-?id)\b|-[^-]*[mz])/i.test(argument)) {
       throw new Error(
         `leave ${argument} out: pnpm live chooses the login, account and copy, and takes only \`--zone <the live zone>\``,
       );
@@ -68,16 +73,15 @@ export function runLive(args: string[], runner: Runner = realRunner) {
     ...process.env,
     ...noOtherLogin,
     CLOUDFLARE_ACCOUNT_ID: accountId,
-    // By name, which `cf` looks up inside the account; an id would reach any account.
-    CLOUDFLARE_ZONE_ID: zone,
+    // The zone also serves the business's website and mail: a command names it or stops.
+    CLOUDFLARE_ZONE_ID: "",
   };
 
   const target = ["--profile", profile, "--mode", "live"];
   const zones = zonesSchema.parse(
     JSON.parse(runner.zones(["zones", "list", "--name", zone, ...target], env)),
   );
-  const holder = zones.find(({ name }) => name === zone);
-  if (holder?.account.id !== accountId) {
+  if (!zones.some(({ name, account }) => name === zone && account.id === accountId)) {
     throw new Error("nothing was changed: the live file's account does not hold its zone");
   }
   runner.command([...args, ...target], env);

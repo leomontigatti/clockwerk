@@ -305,7 +305,8 @@ account's billing.
    rm "$secrets"
    ```
 
-   Without `deployed` at the end, it did not go out.
+   Without `deployed` at the end, a step failed, and the Worker may be up without its address:
+   `pnpm live workers deployments list --worker clockwerk-live` shows it.
 
 On 2026-12-29 its zone had Bot Fight Mode off, no custom rule and Browser Integrity Check on, as the
 test zone has: § What the zone does to grimstroke holds here too.
