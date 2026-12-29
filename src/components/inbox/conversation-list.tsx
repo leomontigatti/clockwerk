@@ -1,32 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button as ButtonPart } from "@ui-sdk/react/button";
-import { MessagesSquareIcon, SearchIcon } from "lucide-react";
+import { MessagesSquareIcon } from "lucide-react";
 import { useState } from "react";
 
-import { EmptyState } from "#/components/empty-state.tsx";
-import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { MessageStatusIcon } from "#/components/inbox/message-status.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
+import { TopBar } from "#/components/ui/top-bar.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "#/components/ui/item.tsx";
-import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
+import { ConversationRow, ConversationRows } from "#/components/ui/conversation-row.tsx";
+import { SearchInput } from "#/components/ui/search-input.tsx";
+import { ViewButtons } from "#/components/ui/view-buttons.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
 import { useHasUnsentReply } from "#/hooks/use-reply-draft.ts";
 import { dayLabel, timeOf } from "#/lib/dates.ts";
 import { contactLabel, previewOf } from "#/lib/inbox-copy.ts";
 import { conversationsQuery, pageSize } from "#/lib/inbox-queries.ts";
 import type { ConversationSummary, InboxFilter } from "#/lib/inbox-queries.ts";
+import { withoutMarks } from "#/lib/whatsapp-text.ts";
 
 const filters: { value: InboxFilter; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -51,81 +42,74 @@ export function ConversationList() {
   const [typed, setTyped] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const search = useDebounced(typed.trim(), 250);
-  const { data, isError } = useQuery(conversationsQuery({ filter, search, limit }));
+  const { data, isError, isPlaceholderData } = useQuery(
+    conversationsQuery({ filter, search, limit }),
+  );
+
+  // Not while `Ver más` brings the rest of the same answer.
+  const isSearching = typed.trim() !== search || (isPlaceholderData && limit === pageSize);
 
   return (
     <>
-      <PageHeader title="Conversaciones" />
+      <TopBar title="Conversaciones" />
       <div className="flex flex-col gap-2 p-3">
-        <InputGroup>
-          <InputGroupInput
-            aria-label="Buscar conversación"
-            placeholder="Buscar por nombre o teléfono"
-            value={typed}
-            onValueChange={(value) => {
-              setTyped(value);
-              setLimit(pageSize);
-            }}
-          />
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-        </InputGroup>
-        <ToggleGroup
-          aria-label="Qué conversaciones ver"
-          variant="outline"
-          size="sm"
-          spacing={1}
-          deselectable={false}
-          value={[filter]}
-          onValueChange={(value) => {
-            const next = filters.find((one) => value.includes(one.value));
-            if (next) {
-              setFilter(next.value);
-              setLimit(pageSize);
-            }
+        <SearchInput
+          label="Buscar conversación"
+          placeholder="Buscar por nombre o teléfono"
+          value={typed}
+          isSearching={isSearching}
+          onChange={(value) => {
+            setTyped(value);
+            setLimit(pageSize);
           }}
-        >
-          {filters.map(({ value, label }) => {
-            const count = value === "all" ? 0 : (data?.counts[value] ?? 0);
-            return (
-              <ToggleGroupItem key={value} value={value}>
-                {label}
-                {count > 0 && (
-                  <Badge size="sm" variant={value === "unread" ? "default" : "secondary"}>
-                    {count}
-                  </Badge>
-                )}
-              </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
+        />
+        <ViewButtons
+          label="Qué conversaciones ver"
+          value={filter}
+          views={filters.map(({ value, label }) => ({
+            value,
+            label,
+            count: value === "all" ? 0 : (data?.counts[value] ?? 0),
+            isUrgent: value === "unread",
+          }))}
+          onChange={(next) => {
+            setFilter(next);
+            setLimit(pageSize);
+          }}
+        />
       </div>
       {isError && (
         <p role="alert" className="text-destructive px-4 pb-2 text-sm">
           No pudimos actualizar las conversaciones.
         </p>
       )}
-      {data?.conversations.length === 0 ? (
+      {/* What was there before answers another question, so none of it stays to be pressed. */}
+      {isSearching ? null : data?.conversations.length === 0 ? (
         <div className="flex flex-1 p-3 pt-0">
           <EmptyState
             icon={MessagesSquareIcon}
             {...(search === ""
               ? nothing[filter]
-              : { title: "Ninguna coincide", description: "Probá con otro nombre o teléfono." })}
+              : { title: "Sin resultados", description: "Probá con otro nombre o teléfono." })}
           />
         </div>
       ) : (
-        <ItemGroup className="min-h-0 flex-1 gap-0.5! overflow-y-auto p-2 pt-0">
+        <ConversationRows>
           {data?.conversations.map((conversation) => (
             <ConversationItem key={conversation.id} conversation={conversation} now={data.readAt} />
           ))}
           {data?.hasMore && (
-            <Button variant="ghost" onClick={() => setLimit(limit + pageSize)}>
-              Ver más
-            </Button>
+            <li className="flex flex-col">
+              <Button
+                variant="ghost"
+                pending={isPlaceholderData}
+                onClick={() => setLimit(limit + pageSize)}
+              >
+                Ver más
+              </Button>
+            </li>
           )}
-        </ItemGroup>
+        </ConversationRows>
       )}
     </>
   );
@@ -137,46 +121,22 @@ function ConversationItem(props: { conversation: ConversationSummary; now: numbe
   const hasUnsent = useHasUnsentReply(conversation.id);
   const day = dayLabel(last.at, props.now);
   return (
-    <Item
-      size="xs"
-      className="aria-[current=page]:bg-muted hover:bg-muted flex-nowrap text-start"
-      render={
-        <ButtonPart
-          render={
-            <Link
-              to="/conversaciones/$conversationId"
-              params={{ conversationId: conversation.id }}
-            />
-          }
-        />
+    <ConversationRow
+      link={
+        <Link to="/conversaciones/$conversationId" params={{ conversationId: conversation.id }} />
       }
-    >
-      <ItemMedia>
-        <ContactAvatar name={conversation.name} />
-      </ItemMedia>
-      <ItemContent className="min-w-0">
-        <ItemTitle className={`block w-full truncate ${unread > 0 ? "font-semibold" : ""}`}>
-          {contactLabel(conversation)}
-        </ItemTitle>
-        <ItemDescription className="flex items-center gap-1.5">
-          {last.status && <MessageStatusIcon status={last.status} error={last.error} />}
-          <span className="truncate">{previewOf(last)}</span>
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions className="shrink-0 flex-col items-end gap-1">
-        <span className="text-muted-foreground text-xs">
-          {day === "Hoy" ? timeOf(last.at) : day}
-        </span>
-        <span className="flex h-5 items-center gap-1">
+      name={conversation.name}
+      title={contactLabel(conversation)}
+      status={last.status && <MessageStatusIcon status={last.status} error={last.error} isShort />}
+      preview={withoutMarks(previewOf(last))}
+      time={day === "Hoy" ? timeOf(last.at) : day}
+      unread={unread}
+      badges={
+        <>
           {hasUnsent && <Badge variant="destructive">Sin enviar</Badge>}
           {conversation.visibility === "ignored" && <Badge variant="secondary">Ignorada</Badge>}
-          {unread > 0 && (
-            <Badge size="sm" aria-label={`${unread} sin leer`}>
-              {unread}
-            </Badge>
-          )}
-        </span>
-      </ItemActions>
-    </Item>
+        </>
+      }
+    />
   );
 }

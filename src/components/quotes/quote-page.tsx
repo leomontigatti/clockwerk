@@ -1,0 +1,283 @@
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+import { LineEditor, LineTable } from "#/components/quotes/line-editor.tsx";
+import {
+  AnswerButtons,
+  DraftMenu,
+  SendButton,
+  useQuoteActions,
+} from "#/components/quotes/quote-actions.tsx";
+import { StatusBadge, quoteRow } from "#/components/quotes/quote-table.tsx";
+import { RecordLink, RecordPage } from "#/components/ui/record-page.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { Facts } from "#/components/ui/facts.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Select } from "#/components/ui/select.tsx";
+import { WhatsAppText } from "#/components/whatsapp-text.tsx";
+import { useQuoteDraft } from "#/hooks/use-quote-draft.ts";
+import { vehiclesQuery } from "#/lib/customer-queries.ts";
+import { statusLabel, unconfirmedHint } from "#/lib/inbox-copy.ts";
+import { totalLabel, whomOf, whyNotSent } from "#/lib/quote-copy.ts";
+import { quoteQuery } from "#/lib/quote-queries.ts";
+import type { OpenQuote } from "#/lib/quote-queries.ts";
+import { quoteText } from "#/lib/quote-text.ts";
+import { quoteTotal } from "#/lib/quotes.ts";
+import { vehicleName } from "#/lib/vehicles.ts";
+
+export function QuotePage({ quoteId }: { quoteId: string }) {
+  const { data } = useSuspenseQuery(quoteQuery(quoteId));
+  if (!data) {
+    return <MissingRecord title="No encontramos este presupuesto" list={parent} />;
+  }
+  return data.quote.status === "draft" ? <DraftPage open={data} /> : <SentPage open={data} />;
+}
+
+const parent = { label: "Presupuestos", to: "/presupuestos" } as const;
+
+/** Written on its page and not in a dialog: a quote's lines are a list. */
+function DraftPage({ open }: { open: OpenQuote }) {
+  const { quote, readAt } = open;
+  const draft = useQuoteDraft(open);
+  const actions = useQuoteActions(quote.id);
+  const { data: vehicles } = useQuery(vehiclesQuery());
+  const why = whyNotSent(open);
+  const isSettled = !draft.isWaiting && draft.wrong.size === 0;
+  const lines = draft.content?.lines ?? [];
+  const total = draft.content && quoteTotal(lines);
+  // The quote's own as it was read with it: what is sent is what the message shows.
+  const { vehicleId } = draft.written;
+  const vehicle =
+    quote.vehicle?.id === vehicleId
+      ? quote.vehicle
+      : (vehicles?.find(({ id }) => id === vehicleId) ?? null);
+  return (
+    <RecordPage
+      title={<Heading number={quote.number} />}
+      parent={parent}
+      status={<StatusBadge status={quote.status} />}
+      actions={
+        <>
+          <DraftMenu number={quote.number} actions={actions} />
+          <SendButton open={open} canSend={why === null && isSettled} actions={actions} />
+        </>
+      }
+      mainFirst
+      alert={
+        <>
+          {why !== null && (
+            <Alert variant="warning">
+              <AlertTitle>Todavía no se puede enviar</AlertTitle>
+              <AlertDescription>{why}</AlertDescription>
+              {open.unready === "anotherCustomersVehicle" && (
+                <AlertAction>
+                  <Button variant="link" onClick={() => draft.edit({})}>
+                    Dejarlo sin vehículo
+                  </Button>
+                </AlertAction>
+              )}
+            </Alert>
+          )}
+        </>
+      }
+      side={
+        <>
+          <RecordCard title="Datos">
+            <Facts facts={[whomFact(open), dayFact(open)]} />
+            <div className="flex flex-col gap-4 pt-4">
+              <VehicleChoice
+                customerId={quote.customer?.id ?? null}
+                value={draft.written.vehicleId}
+                onPick={(vehicleId) => draft.edit({ vehicleId })}
+              />
+              <Field
+                label="Válido por"
+                problem={draft.wrong.has("validDays") && "Entre 1 y 365 días."}
+              >
+                <InputGroup>
+                  <InputGroupInput
+                    inputMode="numeric"
+                    value={draft.written.validDays}
+                    onValueChange={(validDays) => draft.edit({ validDays })}
+                  />
+                  <InputGroupAddon align="inline-end">días</InputGroupAddon>
+                </InputGroup>
+              </Field>
+            </div>
+          </RecordCard>
+          <RecordCard title="Mensaje">
+            {draft.content === null || total === null || lines.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Cuando tenga todos los precios, acá vas a ver el mensaje.
+              </p>
+            ) : (
+              <MessagePreview
+                text={quoteText({
+                  number: quote.number,
+                  vehicle,
+                  ...draft.content,
+                  sentAt: readAt,
+                })}
+              />
+            )}
+          </RecordCard>
+        </>
+      }
+    >
+      <RecordCard title="Repuestos">
+        <div className="flex flex-col gap-4">
+          <LineEditor draft={draft} />
+          <Total label={totalLabel(total, lines)} />
+        </div>
+      </RecordCard>
+    </RecordPage>
+  );
+}
+
+/** What the customer was told, which no longer changes, and what became of it. */
+function SentPage({ open }: { open: OpenQuote }) {
+  const { quote } = open;
+  const { vehicle, message } = quote;
+  const actions = useQuoteActions(quote.id);
+  return (
+    <RecordPage
+      title={<Heading number={quote.number} />}
+      parent={parent}
+      status={<StatusBadge status={quote.status} />}
+      actions={<AnswerButtons status={quote.status} actions={actions} />}
+      mainFirst
+      alert={
+        <>
+          {message?.status === "failed" && (
+            <Failed>El mensaje no salió: el cliente no lo recibió. Duplicalo para mandarlo.</Failed>
+          )}
+        </>
+      }
+      side={
+        <>
+          <RecordCard title="Datos">
+            <Facts
+              facts={[
+                whomFact(open),
+                {
+                  label: "Vehículo",
+                  missing: "Ninguno",
+                  value: vehicle && (
+                    <RecordLink to="/vehiculos/$id" params={{ id: vehicle.id }}>
+                      {vehicleName(vehicle)}
+                    </RecordLink>
+                  ),
+                },
+                {
+                  label: "Validez",
+                  value: `Válido por ${quote.validDays} ${quote.validDays === 1 ? "día" : "días"}`,
+                },
+                dayFact(open),
+                ...(message?.status
+                  ? [
+                      {
+                        label: "Mensaje",
+                        value:
+                          statusLabel(message.status, message.error) +
+                          (message.status === "unknown" ? `. ${unconfirmedHint}` : ""),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </RecordCard>
+          {quote.sentText !== null && (
+            <RecordCard title="Mensaje">
+              <MessagePreview text={quote.sentText} />
+            </RecordCard>
+          )}
+        </>
+      }
+    >
+      <RecordCard title="Repuestos">
+        <div className="flex flex-col gap-4">
+          <LineTable lines={quote.lines} />
+          <Total label={totalLabel(quote.total, quote.lines)} />
+        </div>
+      </RecordCard>
+    </RecordPage>
+  );
+}
+
+/** On a phone the number alone shows: its badge and buttons leave no room for more. */
+const Heading = ({ number }: { number: number }) => (
+  <>
+    <span className="max-sm:sr-only">Presupuesto</span> N° {number}
+  </>
+);
+
+const Failed = ({ children }: { children: ReactNode }) => (
+  <Alert variant="destructive">
+    <AlertTitle>{children}</AlertTitle>
+  </Alert>
+);
+
+const whomFact = ({ quote }: OpenQuote) => ({
+  label: "Cliente",
+  value: quote.customer ? (
+    <RecordLink to="/clientes/$id" params={{ id: quote.customer.id }}>
+      {quote.customer.name}
+    </RecordLink>
+  ) : (
+    whomOf(quote)
+  ),
+});
+
+const dayFact = ({ quote, readAt }: OpenQuote) => ({
+  label: "Fecha",
+  value: quoteRow(quote, readAt).day,
+});
+
+const Total = ({ label }: { label: string }) => (
+  <div className="flex items-baseline justify-between gap-4 border-t pt-3">
+    <span className="text-muted-foreground text-sm">Total, IVA incluido</span>
+    <span className="text-lg font-semibold tabular-nums">{label}</span>
+  </div>
+);
+
+/** What it is for: one of its customer's vehicles. */
+function VehicleChoice(props: {
+  customerId: string | null;
+  value: string | null;
+  onPick: (vehicleId: string | null) => void;
+}) {
+  const { data: vehicles = [] } = useQuery(vehiclesQuery());
+  const items = [
+    { value: "", label: "Sin vehículo" },
+    ...vehicles
+      .filter(({ customer }) => customer.id === props.customerId)
+      .map((vehicle) => ({ value: vehicle.id, label: vehicleName(vehicle) })),
+  ];
+  return (
+    <Field
+      optional
+      label="Vehículo"
+      hint={
+        props.customerId === null && "Para elegirlo, primero vinculá la conversación a un cliente."
+      }
+    >
+      {props.customerId !== null && (
+        <Select
+          options={items}
+          value={props.value ?? ""}
+          onValueChange={(value) => props.onPick(value || null)}
+        />
+      )}
+    </Field>
+  );
+}
+
+const MessagePreview = ({ text }: { text: string }) => (
+  <div className="bg-secondary self-start rounded-2xl rounded-ee-sm px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
+    <WhatsAppText text={text} />
+  </div>
+);

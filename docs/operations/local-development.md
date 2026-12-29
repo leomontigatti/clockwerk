@@ -27,6 +27,19 @@ run `pnpm auth:migrate`, put any `BETTER_AUTH_SECRET` of 32 characters or more i
 start the server. The dev members sign in with `devPassword` (`src/dev/world.ts`). There is no public
 sign-up.
 
+## Running the production build
+
+```sh
+pnpm build --mode e2e
+CLOCKWERK_E2E_STATE=.cloudflare/preview-state DEV_SIGN_IN=true pnpm exec vp preview
+```
+
+This serves the built Worker with the dev sign-in, as the browser suite does. `CLOCKWERK_E2E_STATE`
+gives it local data of its own and keeps it off any `.env`: an auth secret turns the dev sign-in off,
+so unset one your shell exports. Only a local mode such as `e2e` declares `DEV_SIGN_IN`
+(`cloudflare.config.ts`): the build `pnpm build` writes cannot take it, and without an auth secret it
+refuses to serve.
+
 ## A fake grimstroke
 
 `pnpm grimstroke:fake <address> <code>` stands in for the office computer: it pairs with a one-time

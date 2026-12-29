@@ -45,14 +45,15 @@ it("offers nothing to open or play until the file is here", () => {
   const sources = () =>
     [...container.querySelectorAll("img, audio")].map((element) => element.getAttribute("src"));
 
-  const play = () => screen.getByRole("button", { name: "Reproducir" });
+  const play = () => screen.getByRole<HTMLButtonElement>("button", { name: "Escuchar" });
 
-  expect(play().getAttribute("aria-disabled")).toBe("true");
+  expect(play().disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Ampliar la foto" })).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
   expect(sources()).toEqual([]);
 
   rerender(run("stored"));
-  expect(play().getAttribute("aria-disabled")).toBeNull();
+  expect(play().disabled).toBe(false);
   screen.getByRole("link", { name: "Abrir lista.pdf" });
   expect(sources()).toEqual(["/api/mensajes/1/archivo", "/api/mensajes/2/archivo"]);
 });

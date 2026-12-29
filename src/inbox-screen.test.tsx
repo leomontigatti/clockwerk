@@ -59,6 +59,7 @@ const summary = vi.hoisted(() => (id: string, name: string | undefined) => ({
   name,
   phone: null,
   visibility: "active",
+  customer: null,
 }));
 
 vi.mock("#/server/inbox.functions.ts", () => ({
@@ -100,6 +101,9 @@ vi.mock("#/server/grimstroke.functions.ts", () => ({
       whatsapp: null,
       address: "https://clockwerk.test/grimstroke/an-id",
     }),
+}));
+vi.mock("#/server/quotes.functions.ts", () => ({
+  getQuotes: () => Promise.resolve({ ok: true, hasMore: false, quotes: [] }),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({}));
 vi.mock("#/server/media-store.ts", () => ({}));
@@ -270,13 +274,15 @@ describe("answering", () => {
     press("Enviar");
     await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
 
+    // The microphone is offered only while nothing is written.
+    fireEvent.input(field, { target: { value: "" } });
     press("Grabar un mensaje de voz");
     await screen.findByText(/Grabando/);
     press("Enviar el mensaje de voz");
     await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
     press("Enviar el mensaje de voz");
     const back = await screen.findByRole("textbox", { name: "Respuesta" });
-    expect(back).toHaveProperty("value", "Sí, hay");
+    fireEvent.input(back, { target: { value: "Sí, hay" } });
     press("Enviar");
     await waitFor(() => expect(back).toHaveProperty("value", ""));
 
@@ -320,7 +326,7 @@ describe("answering", () => {
     // Back while it is prepared, nothing else can be sent or recorded over it.
     fireEvent.click(screen.getByRole("link", { name: /Ana Ejemplo/ }));
     const again = await screen.findByRole("button", { name: "Enviar el mensaje de voz" });
-    expect(again).toHaveProperty("disabled", true);
+    expect(again).toHaveProperty("ariaDisabled", "true");
     await act(async () => preparing.reject(new Error("no network")));
     await screen.findByRole("link", { name: /Ana Ejemplo.*Sin enviar/ });
     expect(server.sendReply).not.toHaveBeenCalled();
@@ -340,7 +346,7 @@ describe("answering", () => {
     press("Enviar el mensaje de voz");
     await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
     const discard = screen.getByRole("button", { name: "Descartar el mensaje de voz" });
-    expect(discard).toHaveProperty("disabled", true);
+    expect(discard).toHaveProperty("ariaDisabled", "true");
     stop.mockRestore();
     act(() => last.stop());
 
@@ -384,6 +390,20 @@ describe("answering", () => {
 });
 
 describe("an open conversation", () => {
+  it("offers the way back to the list, and another try, when it did not load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.getConversation.mockRejectedValue(new Error("down"));
+    onTestFinished(() => void vi.restoreAllMocks());
+    const router = getRouter(createMemoryHistory({ initialEntries: ["/conversaciones/ana"] }));
+    render(<RouterProvider router={router} />, { container: document });
+
+    const retry = await screen.findByRole("button", { name: "Probar de nuevo" });
+    expect(screen.getByRole("link", { name: "Volver a Conversaciones" })).toBeTruthy();
+    server.getConversation.mockResolvedValue(conversation("ana"));
+    fireEvent.click(retry);
+    expect(await screen.findByRole("textbox", { name: "Respuesta" })).toBeTruthy();
+  });
+
   it("marks as read all that is unread in it, and again if that failed", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
@@ -459,6 +479,17 @@ describe("an open conversation", () => {
     expect(screen.getByRole("textbox", { name: "Respuesta" })).toHaveProperty("value", "Sí, hay");
   });
 
+  it("shows in bold what WhatsApp does, and says the rest as it was written", async () => {
+    server.getConversation.mockResolvedValue(
+      conversation("ana", [message(1, { text: "Son 2*3*4:\n*Total: $ 1*" })]),
+    );
+    await open("ana");
+
+    const bold = await screen.findByText("Total: $ 1");
+    expect(bold.tagName).toBe("STRONG");
+    expect(bold.parentElement?.textContent).toBe("Son 2*3*4:\nTotal: $ 1");
+  });
+
   it("shows nothing of a deleted message, and names every control of the rest", async () => {
     const stored = { id: "f", mime: "x", size: 1, state: "stored" as const, reason: null };
     server.getConversation.mockResolvedValue(
@@ -480,5 +511,16 @@ describe("an open conversation", () => {
       "/api/mensajes/2/archivo",
     );
     expect(await unnamedControls(createAgent())).toEqual([]);
+  });
+
+  it("a reaction to a message that only the phone shows is seen all the same", async () => {
+    server.getConversation.mockResolvedValue(
+      conversation("ana", [
+        message(1, { kind: "unsupported", text: null, reason: "video", theirReaction: "👍" }),
+      ]),
+    );
+    await open("ana");
+    expect(screen.getByText(/se ve en el teléfono/)).toBeTruthy();
+    expect(screen.getByText("👍")).toBeTruthy();
   });
 });

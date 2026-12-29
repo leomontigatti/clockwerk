@@ -1,10 +1,13 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
-import { AppSidebar } from "#/components/app-sidebar.tsx";
-import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
+import { AppMenu, MemberMenu, OfficeComputerLink } from "#/components/app-sidebar.tsx";
+import { HydrationMark } from "#/components/hydration-mark.tsx";
+import { AppFrame } from "#/components/ui/sidebar.tsx";
 import { GrimstrokeContext, useLiveGrimstroke } from "#/hooks/use-grimstroke.ts";
+import { useLiveUpdates } from "#/hooks/use-live-updates.ts";
 import { ReplyDraftsContext, useKeptReplyDrafts } from "#/hooks/use-reply-draft.ts";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
+import { sidebarStartsFolded } from "#/lib/sidebar-state.ts";
 import { getViewer } from "#/server/account.functions.ts";
 import { getGrimstroke } from "#/server/grimstroke.functions.ts";
 
@@ -26,7 +29,7 @@ export const Route = createFileRoute("/_app")({
     if (!grimstroke.ok) {
       throw new Error(`the office computer's state was refused: ${grimstroke.reason}`);
     }
-    return { grimstroke };
+    return { grimstroke, startsFolded: sidebarStartsFolded() };
   },
   // The page keeps the state current itself from here (`useLiveGrimstroke`).
   staleTime: Infinity,
@@ -39,20 +42,24 @@ export const Route = createFileRoute("/_app")({
 function AppShell() {
   const { viewer } = Route.useRouteContext();
   useSessionGuard(viewer.userId);
-  const grimstroke = useLiveGrimstroke(Route.useLoaderData().grimstroke);
+  useLiveUpdates();
+  const loaded = Route.useLoaderData();
+  const grimstroke = useLiveGrimstroke(loaded.grimstroke);
   const replyDrafts = useKeptReplyDrafts();
 
   return (
     <GrimstrokeContext value={grimstroke}>
-      {/* It stays open beside the page, so no key closes it. */}
-      <SidebarProvider shortcut={false}>
-        <AppSidebar viewer={viewer} />
-        <SidebarInset className="min-w-0">
-          <ReplyDraftsContext value={replyDrafts}>
-            <Outlet />
-          </ReplyDraftsContext>
-        </SidebarInset>
-      </SidebarProvider>
+      <AppFrame
+        startsFolded={loaded.startsFolded}
+        header={<MemberMenu viewer={viewer} />}
+        menu={<AppMenu />}
+        footer={<OfficeComputerLink />}
+      >
+        <ReplyDraftsContext value={replyDrafts}>
+          <Outlet />
+        </ReplyDraftsContext>
+      </AppFrame>
+      <HydrationMark />
     </GrimstrokeContext>
   );
 }

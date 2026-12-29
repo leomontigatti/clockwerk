@@ -1,43 +1,45 @@
-"use client";
-
 import { Input as InputPrimitive } from "@ui-sdk/react/input";
-import type React from "react";
-import { cn } from "#/lib/utils.ts";
+import { cn } from "cn";
+import { LockIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
-/*
- * UI SDK's native input: inside a `Field` it takes the field's label,
- * description and invalid state (`aria-invalid`, `data-invalid`). Only
- * structure is written here; the look is the style's.
- */
+import { useFieldRequired } from "#/components/ui/field-required.ts";
 
-export type InputProps = Omit<
-  React.ComponentProps<typeof InputPrimitive>,
-  "className" | "value" | "defaultValue"
-> & {
+// Look: shadcn/ui's input (MIT, LICENSE-shadcn-ui.txt). A wrong field keeps its red border when
+// it has the focus, and takes the grey ring, so the focus still shows. Text is 16px on a phone:
+// under that, iOS zooms in on focus. A read-only one is muted, with a lock.
+
+/** The field's look, for another control drawn as one, such as a combobox's box. */
+export const inputClassName =
+  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors duration-150 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive not-focus-visible:aria-invalid:ring-3 not-focus-visible:aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:not-focus-visible:aria-invalid:ring-destructive/40";
+
+/** What cannot change here: muted, on the sidebar's background. Its lock goes beside it. */
+export const readOnlyClassName = "bg-sidebar text-muted-foreground dark:bg-sidebar";
+
+/** A small lock at the end of a box's first line. */
+export const Locked = (props: { children: ReactNode }) => (
+  <div className="relative w-full">
+    {props.children}
+    <LockIcon
+      aria-hidden="true"
+      className="pointer-events-none absolute top-2.5 right-2.5 size-3 text-muted-foreground"
+    />
+  </div>
+);
+
+export type InputProps = Omit<ComponentProps<typeof InputPrimitive>, "className"> & {
   className?: string;
-  /** The value, for a controlled field. A number is written as its text, as a native input does. */
-  value?: string | number;
-  /** The value it starts with. A form reset returns here. */
-  defaultValue?: string | number;
 };
 
-const asText = (value: string | number | undefined) =>
-  value === undefined ? undefined : String(value);
-
-/** The input's look, for another control drawn as one, like a combobox's input. */
-export const inputClassName =
-  "outline-none dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-lg border bg-transparent px-2.5 py-1 text-base transition-colors file:h-6 file:text-sm file:font-medium focus-visible:ring-3 aria-invalid:ring-3 md:text-sm w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
-
-export const Input = (props: InputProps) => {
-  const { className, type = "text", value, defaultValue, ...rest } = props;
-
-  return (
+export function Input({ className, required, readOnly, ...props }: InputProps) {
+  const fieldRequired = useFieldRequired();
+  const input = (
     <InputPrimitive
-      className={cn(inputClassName, className)}
-      defaultValue={asText(defaultValue)}
-      type={type}
-      value={asText(value)}
-      {...rest}
+      className={cn(inputClassName, readOnly && [readOnlyClassName, "pr-8"], className)}
+      readOnly={readOnly}
+      required={required ?? (fieldRequired && !readOnly)}
+      {...props}
     />
   );
-};
+  return readOnly ? <Locked>{input}</Locked> : input;
+}

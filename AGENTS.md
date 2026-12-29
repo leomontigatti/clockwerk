@@ -25,6 +25,9 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 
 ## When routed
 
+- **Style** (any screen, component or copy): [style-guide.md](docs/agents/style-guide.md), then the
+  guide every project shares, [ui-guide.md](docs/agents/ui-guide.md), and for a form, a dialog or
+  what follows a submit [ui-forms.md](docs/agents/ui-forms.md).
 - **Running it locally**, sign-in and schemas: [local-development.md](docs/operations/local-development.md).
 - **Deploying**, secrets, creating an organization, logs and rollback:
   [deploy.md](docs/operations/deploy.md).
@@ -34,5 +37,7 @@ hooks shared by every project are in `~/.agents/workflow`; this repository keeps
 - **Issues**: [issue-tracker.md](docs/agents/issue-tracker.md).
 - **Dependencies** (the weekly update, a major, UI SDK, a pinned tool, an advisory):
   [dependency-updates.md](docs/agents/dependency-updates.md).
+- **Guides copied from dependencies** (`.agents/skills/`): this repository's docs win over them
+  ([dependency-updates.md](docs/agents/dependency-updates.md#copied-guides)).
 - **Docs layout**: what an agent needs to work goes in `docs/agents/`, how to run the app in
   `docs/operations/`, a decision and its reason in `docs/adr/`.

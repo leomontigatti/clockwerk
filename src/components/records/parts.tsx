@@ -1,0 +1,67 @@
+import type { LucideIcon } from "lucide-react";
+
+import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import type { FieldProps } from "#/components/ui/field.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
+import { Input } from "#/components/ui/input.tsx";
+
+// The small parts the records' screens and forms share.
+
+/** A button that shows only an icon: its tooltip says what it does. */
+export const IconButton = (props: {
+  icon: LucideIcon;
+  label: string;
+  /** When the label, for a screen reader, says more than the eye needs. */
+  tooltip?: string;
+  disabled?: boolean;
+  /** Red, for what takes something away. */
+  destructive?: boolean;
+  onClick: () => void;
+}) => (
+  <IconTooltip
+    label={props.tooltip ?? props.label}
+    render={
+      <Button
+        variant={props.destructive ? "destructive" : "ghost"}
+        size="icon-sm"
+        aria-label={props.label}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      />
+    }
+  >
+    <props.icon aria-hidden />
+  </IconTooltip>
+);
+
+export function TextField(
+  props: Pick<FieldProps, "hint" | "label" | "problem" | "warning"> & {
+    value: string;
+    onChange: (value: string) => void;
+    required?: boolean;
+    inputMode?: "numeric" | "tel" | "email";
+    /** An example, where the label does not make the format obvious. */
+    placeholder?: string;
+  },
+) {
+  const { value, onChange, required = false, inputMode, placeholder, ...field } = props;
+  return (
+    <Field optional={!required} {...field}>
+      <Input
+        value={value}
+        onValueChange={onChange}
+        inputMode={inputMode}
+        placeholder={placeholder}
+      />
+    </Field>
+  );
+}
+
+/** What a form says when what it holds was not saved. */
+export const NotSaved = () => (
+  <Alert variant="destructive">
+    <AlertTitle>No pudimos guardar. Probá de nuevo.</AlertTitle>
+  </Alert>
+);

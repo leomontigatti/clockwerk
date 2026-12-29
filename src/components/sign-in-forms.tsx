@@ -1,18 +1,12 @@
-import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import {
-  PasswordInput,
-  PasswordInputGroup,
-  PasswordInputInput,
-  PasswordInputTrigger,
-} from "#/components/ui/password-input.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select.tsx";
+import { PasswordInput } from "#/components/ui/password-input.tsx";
+import { Select } from "#/components/ui/select.tsx";
 import { roleLabels } from "#/lib/access.ts";
 import type { Role } from "#/lib/access.ts";
 import { errorClass, log } from "#/lib/log.ts";
@@ -75,12 +69,11 @@ function SignInForm(props: {
     >
       {props.error && (
         <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
           <AlertTitle>{props.error}</AlertTitle>
         </Alert>
       )}
       {props.children}
-      <Button type="submit" disabled={props.pending}>
+      <Button type="submit" pending={props.pending}>
         Ingresar
       </Button>
     </form>
@@ -109,18 +102,11 @@ export function PasswordSignIn(props: { returnTo: string }) {
         })
       }
     >
-      <Field>
-        <FieldLabel>Correo electrónico</FieldLabel>
+      <Field label="Correo electrónico">
         <Input name="email" type="email" autoComplete="username" required />
       </Field>
-      <Field>
-        <FieldLabel>Contraseña</FieldLabel>
-        <PasswordInput name="password" autoComplete="current-password" required>
-          <PasswordInputGroup>
-            <PasswordInputInput />
-            <PasswordInputTrigger />
-          </PasswordInputGroup>
-        </PasswordInput>
+      <Field label="Contraseña">
+        <PasswordInput name="password" autoComplete="current-password" />
       </Field>
     </SignInForm>
   );
@@ -132,6 +118,7 @@ export function DevSignIn(props: {
   returnTo: string;
 }) {
   const { error, pending, submit } = useSignIn(props.returnTo);
+  const [member, setMember] = useState(props.members[0]?.userId ?? "");
   const options = props.members.map((member) => ({
     value: member.userId,
     label: `${member.name} (${roleLabels[member.role]})`,
@@ -147,18 +134,8 @@ export function DevSignIn(props: {
         })
       }
     >
-      <Field>
-        <FieldLabel>Miembro</FieldLabel>
-        <Select name="member" defaultValue={props.members[0]?.userId ?? ""} items={options}>
-          <SelectTrigger className="w-full" />
-          <SelectContent>
-            {options.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <Field label="Miembro">
+        <Select name="member" options={options} value={member} onValueChange={setMember} />
       </Field>
     </SignInForm>
   );

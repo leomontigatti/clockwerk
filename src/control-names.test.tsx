@@ -13,7 +13,40 @@ import { componentsSeen, unnamedControls } from "#/test-support/unnamed-controls
 
 // Every control has a name, or neither a screen reader nor the assistant can find it.
 // The server is the edge these screens are cut from: it answers what each one sets.
-const server = vi.hoisted(() => ({ viewer: {}, signIn: {}, fails: false }));
+const server = vi.hoisted(() => ({
+  viewer: {},
+  signIn: {},
+  fails: false,
+  quote: {
+    id: "one",
+    number: 1,
+    status: "draft",
+    createdAt: 1,
+    sentAt: null,
+    total: 100,
+    parts: [{ description: "Bujía", partNumber: null }],
+    lines: [{ description: "Bujía", partNumber: null, quantity: 1, unitPrice: 100 }],
+    customer: { id: "one", name: "Ana Ejemplo" },
+    conversation: null,
+    vehicle: null,
+    message: null,
+  },
+  customer: {
+    id: "one",
+    name: "Ana Ejemplo",
+    phone: null,
+    deliveryAddress: null,
+    conversations: 1,
+  },
+  vehicle: {
+    id: "one",
+    brand: "Ford",
+    model: "Ka",
+    year: null,
+    vin: null,
+    customer: { id: "one", name: "Ana Ejemplo" },
+  },
+}));
 vi.mock("#/server/account.functions.ts", () => ({
   getViewer: () =>
     server.fails ? Promise.reject(new Error("down")) : Promise.resolve(server.viewer),
@@ -38,9 +71,42 @@ vi.mock("#/server/inbox.functions.ts", () => ({
   getConversation: () =>
     Promise.resolve({
       ok: true,
-      conversation: { id: "one", name: "Ana Ejemplo", phone: null, visibility: "active" },
+      conversation: {
+        id: "one",
+        name: "Ana Ejemplo",
+        phone: null,
+        visibility: "active",
+        customer: null,
+      },
       hasEarlier: false,
       messages: [],
+    }),
+}));
+vi.mock("#/server/customers.functions.ts", () => ({
+  getCustomers: () => Promise.resolve({ ok: true, hasMore: false, customers: [server.customer] }),
+  getCustomer: () =>
+    Promise.resolve({
+      ok: true,
+      customer: server.customer,
+      vehicles: [server.vehicle],
+      conversations: [{ id: "one", name: "Ana Ejemplo", phone: null }],
+    }),
+  getVehicles: () => Promise.resolve({ ok: true, hasMore: false, vehicles: [server.vehicle] }),
+  getVehicle: () =>
+    Promise.resolve({ ok: true, vehicle: server.vehicle, customer: server.vehicle.customer }),
+  getSimilarCustomers: () => Promise.resolve({ ok: true, customers: [] }),
+}));
+vi.mock("#/server/quotes.functions.ts", () => ({
+  getQuotes: () => Promise.resolve({ ok: true, hasMore: false, quotes: [server.quote] }),
+  getQuote: () =>
+    Promise.resolve({
+      ok: true,
+      quote: { ...server.quote, customerId: "one", validDays: 7, revision: "1", sentText: null },
+      destinations: [
+        { id: "one", name: "Ana Ejemplo", phone: null },
+        { id: "two", name: "Ana de noche", phone: null },
+      ],
+      unready: null,
     }),
 }));
 vi.mock("#/server/sign-in.functions.ts", () => ({
@@ -98,7 +164,52 @@ const screens = [
     route: "/conversaciones/$conversationId",
     viewer: signedIn,
     signIn: devSignIn,
-    shows: ["Respuesta", "Enviar", "Grabar un mensaje de voz", "Opciones de la conversación"],
+    shows: ["Respuesta", "Grabar un mensaje de voz", "Opciones de la conversación"],
+  },
+  {
+    screen: "the customers",
+    path: "/clientes",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo cliente", "Buscar cliente", "Filtrar por Condición de IVA", "Ana Ejemplo"],
+  },
+  {
+    screen: "one customer",
+    path: "/clientes/one",
+    route: "/clientes/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Acciones", "Editar", "Nuevo vehículo", "Ford Ka"],
+  },
+  {
+    screen: "the vehicles",
+    path: "/vehiculos",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo vehículo", "Buscar vehículo", "Filtrar por Marca", "Ford Ka"],
+  },
+  {
+    screen: "one vehicle",
+    path: "/vehiculos/one",
+    route: "/vehiculos/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Editar", "Ana Ejemplo"],
+  },
+  {
+    screen: "the quotes",
+    path: "/presupuestos",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Nuevo presupuesto", "Buscar presupuesto", "Filtrar por Estado"],
+  },
+  {
+    screen: "one draft quote",
+    path: "/presupuestos/one",
+    route: "/presupuestos/$id",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Acciones", "Enviar", "Repuesto 1: descripción", "Eliminar repuesto 1", "Válido por"],
   },
   {
     screen: "the WhatsApp page",
@@ -107,22 +218,30 @@ const screens = [
     signIn: devSignIn,
     shows: ["WhatsApp", "Copiar dirección", "Crear código"],
   },
+  {
+    screen: "the page not found",
+    path: "/no-existe",
+    route: "/$",
+    viewer: signedIn,
+    signIn: devSignIn,
+    shows: ["Clientes", "Ir al inicio"],
+  },
 ];
 
 /** What the root shows when no route can. */
 const fallbacks = [
-  { screen: "the page not found", path: "/no-existe", viewer: signedOut, shows: ["Ir al inicio"] },
   {
     screen: "the page that failed to load",
     path: "/conversaciones",
     viewer: signedIn,
     fails: true,
-    shows: ["Ir al inicio"],
+    shows: ["Probar de nuevo"],
   },
 ];
 
 /** Paths with no screen of their own. */
 const noScreen = new Set([
+  "/api/$",
   "/",
   "/api/auth/$",
   "/api/en-vivo",

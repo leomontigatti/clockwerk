@@ -14,10 +14,13 @@ python3 -I ~/.agents/workflow/skills/domain-modeling/scripts/anchors.py   # ADR 
 ```
 
 Never pipe `pnpm check` into `tail` or `head`: it hides the failure. The pre-commit hook also runs
-gitleaks and fallow; never commit with `--no-verify`.
+gitleaks, fallow and the whole-tree checks (`check:comment-language`, `check:labels`,
+`check:file-tokens`, `check:type-assertions`); never commit with `--no-verify`.
 
-Run Vitest through the `pnpm test:*` scripts, never `vp test`: they queue on one machine-wide lock
-(`scripts/test-lock.sh`), so sessions do not starve each other's Workers tests.
+Run Vitest, builds and the browser suite through their `pnpm` scripts, never `vp test`, `vp build` or
+`playwright test`: they queue on one machine-wide lock (`scripts/test-lock.sh`), so sessions do not
+starve each other, and each starts only with enough memory free. One that has waited 15 minutes exits
+75 without running: run it again.
 
 ## As you go
 
@@ -30,9 +33,9 @@ pnpm test:e2e               # after a change to sign-in, the app shell or `/what
 - `*.workers.test.ts` runs in workerd, each file on SQLite storage of its own.
 - Every other test runs in Node; one that renders a screen opens with `// @vitest-environment jsdom`
   and imports `src/test-support/jsdom.ts` first. `tests/lint/` tests the repository's own lint rules
-  (`scripts/oxlint-object-plugin.mjs`) through `vp lint`.
+  (`scripts/oxlint-*-plugin.mjs`) through `vp lint`.
 - `pnpm test:e2e` (`tests/e2e/`, `playwright.config.ts`) is the one test in a browser: it signs in
-  and pairs the fake grimstroke, on a dev server and local data of its own, in the
+  and pairs the fake grimstroke, on the production build and local data of its own, in the
   headless Chromium this version of Playwright pins, which it installs when missing. Any uncaught or console error fails it. It stays one path: a screen's states and copy have
   cheaper tests. A failure leaves a trace in `test-results/e2e/`.
 

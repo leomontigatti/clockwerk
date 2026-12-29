@@ -54,13 +54,15 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
    ```
 
 3. Deploy with the two secrets in a file, since none can be set on a Worker that does not exist yet.
-   A value in the shell would override the file's, so neither may be set there:
+   A value in the shell would override the file's, so neither may be set there. § A later deploy says
+   why it takes the lock, a build of its own and the mode:
 
    ```sh
    secrets=$(mktemp)   # readable by its owner alone
    printf '{"BETTER_AUTH_SECRET":"%s","BETTER_AUTH_URL":"https://clockwerk.underthing.dev"}' \
      "$(openssl rand -base64 32)" > "$secrets"
-   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL pnpm exec cf deploy --secrets-file "$secrets"
+   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL sh scripts/test-lock.sh sh -c 'pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --secrets-file "$1"' sh "$secrets"
    rm "$secrets"
    ```
 
@@ -71,7 +73,8 @@ Each change deploys a new version. `cf workers secrets list --worker clockwerk` 
 There is no sign-up. An organization and its first admin come from `POST /api/setup`
 (`src/server/organization-setup.ts`), which answers 404 unless the Worker has a `SETUP_SECRET`. The
 dev members' accounts and password (`src/dev/`) never exist on a deployed Worker: only the dev server
-creates them, and the dev sign-in refuses to run without it.
+creates them. The dev sign-in runs there and in the browser suite's build, with `DEV_SIGN_IN`, which
+is **never set on a deployed Worker**: it would let anyone sign in as any dev member.
 
 The admin's password goes in a file of its own, 12 to 128 characters. An agent asks the owner for it
 through a private card, never in chat. No screen changes a password yet, so it is the one the admin
@@ -111,7 +114,19 @@ From a clean checkout of `main`, after `pnpm install`:
    first one's, to go back to.
 2. `pnpm exec cf d1 migrations apply <authDatabaseId> --dir src/server/auth-migrations`, which does
    nothing when none is new. The organization's object applies its own when it starts.
-3. `pnpm exec cf deploy --dry-run`, then `pnpm exec cf deploy`.
+3. Build, check, then deploy that build:
+
+   ```sh
+   sh scripts/test-lock.sh sh -c 'pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --dry-run &&
+     pnpm exec cf deploy --prebuilt --mode production'
+   ```
+
+   A browser run in the same checkout replaces the build. The lock keeps one out until the upload
+   ends, and with the mode `cf` refuses a build made for another: never leave either out. The build
+   is a step of its own because `cf deploy --mode` cannot run `vp build` itself, and `&&` keeps a
+   failed one from uploading an older build.
+
 4. Check it.
 
 `pnpm exec cf durable-objects namespaces list` must show the same id for `clockwerk`'s `Organization`

@@ -12,7 +12,13 @@ A thrown `Error` is in English; what a person reads is a result the screen turns
 
 Test behaviour through public interfaces, and name the bug each test catches. The seam for an
 organization's data is the object's method, on real storage (`*.workers.test.ts`). Mock only at the
-edge of the system: a network, a clock.
+edge of the system: a network, a clock. A module may be mocked only when `boundaryModules` in
+`vite.config.ts` lists it (`tests/mock-only-boundaries`): add one there only when it owns such an edge.
+
+A test that waits for something the code does awaits a promise resolved on the event, never a timer
+polled in a loop (`tests/no-sleep-poll`). A browser spec loads a page with `visit`
+(`tests/e2e/visit.test-support.ts`), never `page.goto` (`tests/no-bare-goto`): a click before React
+hydrates is lost.
 
 What a screen looks like is checked in a browser, not asserted ([verification.md](verification.md)).
 
@@ -34,7 +40,20 @@ delete a low-signal test of it, in stack. A test audit leaves them out.
 ## Type assertions
 
 `value as T` is banned: narrow, or parse with Zod where data comes in. The files allowed one are listed
-in `vite.config.ts`, each with its reason. `as const` stays.
+in `scripts/type-assertion-allowlist.json`, each with its count. `as const` stays.
+
+The list only falls: `pnpm check:type-assertions` fails on a count that differs from its entry, and on an
+entry that is new or higher than on `origin/main`. To lower one, remove the assertions and run
+`pnpm check:type-assertions --write` in the same change.
+
+## Size and language
+
+- A source file under `src/` stays below about 5,500 tokens (22 KB), and `AGENTS.md`, `GLOSSARY.md` and
+  each `docs/agents/*.md` below 20,000 bytes: `pnpm check:file-tokens`. Split at a module boundary.
+- Comments, docs, test names and thrown errors are English. Spanish appears there only as data: the
+  copy in double quotes in code, in backticks in markdown. `pnpm check:comment-language`.
+
+What each check leaves out here is in `scripts/checks.json`, with the reason.
 
 ## Errors and logs
 
@@ -59,22 +78,22 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 
 - **A control is a UI SDK component** from `src/components/ui/`: the assistant sees no
   other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
-  `Button` with the `Link` in `render`; where another part gives the look (`Item`,
-  `SidebarMenuButton`, `AttachmentTrigger`), it is UI SDK's bare `Button` inside that part's `render`.
-- **`src/components/ui/` holds shadcn.io's components**, copied in (ADR-0001). Look there first,
-  then on [shadcn.io](https://www.shadcn.io/llms.txt), before styling a part yourself. Compose
-  them in `src/components/`; edit a copy only for its Spanish labels, its tones or a fix.
-- **Adding or updating one**: `pnpm dlx shadcn@latest add "https://www.shadcn.io/r/<name>.json?token=…"`.
-  The token is the owner's and secret: ask for it, and never print, write or commit it. Before you
-  commit, read the diff:
-  - put back our edits to any file it overwrote;
-  - drop colours and keyframes it added to `src/styles.css`, unless the component uses them;
-  - translate the labels it shows or gives a screen reader.
+  `Button` with the `Link` in `render`; where another part gives the look (`MenuRow`,
+  `RecordRow`), it is UI SDK's bare `Button` inside that part's `render`.
+- **`src/components/ui/` is moving to the shared library**, a group of components at a time. The ones
+  stack shares (`files-ui-sdk/` there, and `pnpm check:stack` names an edited one) change only in stack.
+  The rest were copied from shadcn.io and are replaced as each group lands: take nothing more from
+  there. Edit one only for a fix, its Spanish labels or its tones. For a part neither has, read UI
+  SDK's `ui-sdk` skill, and ask before you add it.
 - **Every control has a name**: a `FieldLabel`, its text, or an `aria-label` when it shows only an
   icon. A new screen adds itself to `src/control-names.test.tsx`, which fails until it does.
 - **UI SDK is a beta**, pinned exactly (ADR-0001). Read a component's page in
   `node_modules/@ui-sdk/react/docs/components/` before using it, and import it from its own entry.
-- The look is mirana's: its tokens are in `src/styles.css`.
+- **What lint holds for every screen** is the `ui` rules in `scripts/oxlint-ui-rules.mjs`, a copy from
+  stack: a date a person reads is written by `src/lib/dates.ts`; no em dash in copy; no key handler of our
+  own; a form takes `method="post"` and `noValidate`; a dialog stays mounted and opens with `open`.
+- The look is in [style-guide.md](style-guide.md); its tokens are in
+  `src/theme.css`, which every project shares.
 
 ## React
 
