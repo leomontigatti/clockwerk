@@ -1,7 +1,9 @@
 import { cn } from "cn";
 import { FileTextIcon, PlayIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { ChatPhoto } from "#/components/ui/chat-media.tsx";
 import { bubbleTone } from "#/components/ui/chat-message.tsx";
 import type { Side } from "#/components/ui/chat-message.tsx";
 import { clockOf } from "#/components/ui/clock.ts";
@@ -9,15 +11,33 @@ import { useElapsed } from "#/hooks/use-elapsed.ts";
 
 // A file still on its way, in the shape it will have (`chat-media.tsx`), with nothing to open yet.
 
-export const AwaitedPhoto = () => (
+const AwaitedPhoto = () => (
   <div
     data-chat-part=""
     role="img"
     aria-label="Foto"
     aria-busy="true"
-    className="aspect-3/2 w-64 max-w-4/5 animate-pulse rounded-xl bg-muted motion-reduce:animate-none"
+    className="w-64 max-w-4/5 animate-pulse rounded-xl bg-muted motion-reduce:animate-none"
   />
 );
+
+/**
+ * A photo, or its shape while `src` is null. One that was awaited keeps its place until the
+ * image is drawn or fails: a row that shrank first could take the reader to the end.
+ */
+export function Photo({ side, src }: { side: Side; src: string | null }) {
+  const [holdsPlace, setHoldsPlace] = useState(src === null);
+  const release = () => setHoldsPlace(false);
+  return (
+    <div
+      className={cn("flex w-full", side === "ours" && "justify-end", holdsPlace && "min-h-43")}
+      onLoadCapture={release}
+      onErrorCapture={release}
+    >
+      {src === null ? <AwaitedPhoto /> : <ChatPhoto src={src} />}
+    </div>
+  );
+}
 
 export const AwaitedDocument = ({ name }: { name: string }) => (
   <div

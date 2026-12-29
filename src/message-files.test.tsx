@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "#/test-support/jsdom.ts";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { MessageRun } from "#/components/inbox/message-run.tsx";
@@ -70,3 +70,16 @@ it("says a file has not arrived only once it is late, and stops when it comes", 
   rerender(run("stored"));
   expect(late()).toBe(0);
 });
+
+it.each(["load", "error"] as const)(
+  "keeps the place of a photo that was on its way until its image ends in %s",
+  (end) => {
+    const { container, rerender } = render(run("awaited"));
+    rerender(run("stored"));
+    const holdsPlace = () => container.querySelector(".min-h-43") !== null;
+
+    expect(holdsPlace()).toBe(true);
+    fireEvent[end](screen.getByRole("img", { name: "Foto" }));
+    expect(holdsPlace()).toBe(false);
+  },
+);

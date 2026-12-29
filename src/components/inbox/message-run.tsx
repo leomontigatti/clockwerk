@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 
 import {
   AwaitedDocument,
-  AwaitedPhoto,
   AwaitedVoiceNote,
   LateNotice,
+  Photo,
 } from "#/components/inbox/awaited-file.tsx";
 import { MessageStatusIcon } from "#/components/inbox/message-status.tsx";
-import { ChatFile, ChatPhoto, VoiceNote } from "#/components/ui/chat-media.tsx";
+import { ChatFile, VoiceNote } from "#/components/ui/chat-media.tsx";
 import {
   Bubble,
   MessageRun as Run,
@@ -47,7 +47,7 @@ function Media({ message, kind }: { message: ShownMessage; kind: keyof typeof na
   if (message.media?.state === "awaited") {
     switch (kind) {
       case "image":
-        return <AwaitedPhoto />;
+        return <Photo side={sideOf(message)} src={null} />;
       case "document":
         return <AwaitedDocument name={message.fileName ?? "Archivo"} />;
       case "voice":
@@ -60,7 +60,7 @@ function Media({ message, kind }: { message: ShownMessage; kind: keyof typeof na
   const url = `/api/mensajes/${message.id}/archivo`;
   switch (kind) {
     case "image":
-      return <ChatPhoto src={url} />;
+      return <Photo side={sideOf(message)} src={url} />;
     case "document":
       return <ChatFile href={url} name={message.fileName ?? "Archivo"} />;
     case "voice":
