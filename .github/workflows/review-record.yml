@@ -46,4 +46,4 @@ jobs:
       # Pinned like every other action, to a release tag's commit: a branch in the
       # comment fails zizmor once the branch moves. Dependabot proposes each new
       # tag, which is how a change to the shared rules arrives.
-      - uses: leomontigatti/agent-workflow/actions/review-record@6ccae4934bdf25e30b997ed394335276c1b7d0e3 # v3.0.0
+      - uses: leomontigatti/agent-workflow/actions/review-record@2d128856c1df71af7e073bf9be4ebf0317807929 # v3.0.1
