@@ -397,10 +397,10 @@ describe("an open conversation", () => {
     const router = getRouter(createMemoryHistory({ initialEntries: ["/conversaciones/ana"] }));
     render(<RouterProvider router={router} />, { container: document });
 
-    expect(await screen.findByText("No pudimos cargar esta conversación")).toBeTruthy();
+    const retry = await screen.findByRole("button", { name: "Probar de nuevo" });
     expect(screen.getByRole("link", { name: "Volver a Conversaciones" })).toBeTruthy();
     server.getConversation.mockResolvedValue(conversation("ana"));
-    fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+    fireEvent.click(retry);
     expect(await screen.findByRole("textbox", { name: "Respuesta" })).toBeTruthy();
   });
 

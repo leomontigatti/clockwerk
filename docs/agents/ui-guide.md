@@ -47,7 +47,7 @@ in the project that needs it and moves here when a second one wants it.
 - **A button that shows only an icon has a tooltip and an accessible name**, a dialog's close button
   included.
 - **Edges**: a field and an `outline` button have a border; a card, a list's frame and a dialog a faint
-  ring; only what floats over the page has a shadow. A group of controls shares its borders, with no
+  ring; only what floats over the page has a shadow, and the page's own panel a faint one. A group of controls shares its borders, with no
   gap.
 
 ## Motion
@@ -101,7 +101,8 @@ inset on the sidebar's background.
 - **A link's count is red only for what waits on someone**, such as appointments to reschedule. The
   rest, such as unread conversations, is grey. Zero shows nothing.
 - **An area of several pages is a folder**: a link with a chevron that opens its entries, never a page
-  of its own, open while the current page is one of them. Its entries have no icon.
+  of its own. Going to one of them opens it; closed by hand, it is marked in place of its current
+  entry. Its entries have no icon.
 - **A link is hidden only when the screen has nothing for that role.** The menu guards nothing: the
   server decides what a member may do.
 - **The top bar names the page**, and nothing below repeats it as a title or a subtitle. It holds, in

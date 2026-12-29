@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
-import { useIsInFrame } from "#/components/ui/sidebar.tsx";
+import { NavigationProgress, useIsInFrame } from "#/components/ui/sidebar.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
 
 /** A page with only something to say, in the app's frame or, with none, over the whole window. */
@@ -37,7 +37,10 @@ const Notice = (props: {
       {notice}
     </>
   ) : (
-    <main className="flex min-h-svh flex-col">{notice}</main>
+    <main className="flex min-h-svh flex-col">
+      <NavigationProgress />
+      {notice}
+    </main>
   );
 };
 
@@ -47,7 +50,7 @@ export const MissingPage = () => (
     title="No encontramos esta página"
     description="Puede que el enlace esté mal o que ya no exista."
   >
-    <Button render={<Link to="/" />}>Ir al inicio</Button>
+    <Button render={<Link to="/" activeOptions={{ exact: true }} />}>Ir al inicio</Button>
   </Notice>
 );
 
@@ -62,7 +65,9 @@ export const MissingRecord = (props: {
     title={props.title}
     description="Puede que el enlace esté mal o que ya no exista."
   >
-    <Button render={<Link to={props.list.to} />}>Volver a {props.list.label}</Button>
+    <Button render={<Link to={props.list.to} activeOptions={{ exact: true }} />}>
+      Volver a {props.list.label}
+    </Button>
   </Notice>
 );
 
@@ -81,7 +86,7 @@ export const FailedPage = () => {
     >
       <Button onClick={() => router.invalidate()}>Probar de nuevo</Button>
       {!isInFrame && (
-        <Button variant="outline" render={<Link to="/" />}>
+        <Button variant="outline" render={<Link to="/" activeOptions={{ exact: true }} />}>
           Ir al inicio
         </Button>
       )}

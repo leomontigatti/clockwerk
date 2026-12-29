@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { MessageCircleOffIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -22,7 +22,11 @@ export const MissingConversation = () => (
       icon={MessageCircleOffIcon}
       title="No encontramos esta conversación"
       description="Elegí otra de la lista."
-    />
+    >
+      <Button render={<Link to="/conversaciones" activeOptions={{ exact: true }} />}>
+        Volver a Conversaciones
+      </Button>
+    </EmptyState>
   </Notice>
 );
 

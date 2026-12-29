@@ -153,7 +153,7 @@ function Pages({ children }: { children: ReactNode }) {
 }
 
 /** A thin bar across the top while a page loads, only past 160ms: a quick one shows nothing. */
-function NavigationProgress() {
+export function NavigationProgress() {
   const isPending = useRouterState({ select: ({ status }) => status === "pending" });
   return (
     isPending && (
@@ -318,7 +318,10 @@ export interface MenuGroup {
 /** The app's pages: by group once they are more than five, for whom they are drawn. */
 export function MainMenu({ groups }: { groups: MenuGroup[] }) {
   const isFolded = useMenuPlace() === "folded";
-  const isGrouped = groups.flatMap(({ items }) => items).length > 5;
+  const links = groups.flatMap(({ items }) =>
+    items.flatMap((item) => ("entries" in item ? item.entries : [item])),
+  );
+  const isGrouped = links.length > 5;
   const shown = isGrouped
     ? groups.filter(({ items }) => items.length > 0)
     : [{ label: "", items: groups.flatMap(({ items }) => items) }];
@@ -370,16 +373,18 @@ const isUnder = (pathname: string, to: string) => pathname === to || pathname.st
 function Folder({ folder }: { folder: MenuFolder }) {
   const { icon: Icon, label, entries } = folder;
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
-  const isCurrent = entries.some(({ to }) => isUnder(pathname, to));
+  const current = entries.find(({ to }) => isUnder(pathname, to))?.to;
+  const isCurrent = current !== undefined;
   const isFolded = useMenuPlace() === "folded";
   const frame = useContext(FrameContext);
   const row = useRef<HTMLLIElement>(null);
   const [isOpen, setOpen] = useState(isCurrent);
   /** Pressed open: its entries come into view, once the menu has unfolded. */
   const [isRevealing, setRevealing] = useState(false);
-  const [wasCurrent, setWasCurrent] = useState(isCurrent);
-  if (isCurrent !== wasCurrent) {
-    setWasCurrent(isCurrent);
+  // Going to one of its entries opens it, even if a person had closed it on another.
+  const [lastCurrent, setLastCurrent] = useState(current);
+  if (current !== lastCurrent) {
+    setLastCurrent(current);
     setOpen(isOpen || isCurrent);
   }
   useEffect(() => {
@@ -408,7 +413,7 @@ function Folder({ folder }: { folder: MenuFolder }) {
     >
       <MenuRow
         label={label}
-        className={isFolded && isCurrent ? "bg-sidebar-foreground/8" : undefined}
+        className={(isFolded || !isOpen) && isCurrent ? "bg-sidebar-foreground/8" : undefined}
         render={<CollapsibleTrigger />}
         aside={
           <ChevronRightIcon

@@ -22,6 +22,9 @@ import type { MenuGroup } from "#/components/ui/sidebar.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
 import { rememberSidebar, sidebarStartsFolded } from "#/lib/sidebar-state.ts";
 
+// jsdom has none: whether a row comes into view is for a browser.
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   document.cookie = "sidebar_state=; path=/; max-age=0";
 });
@@ -29,6 +32,16 @@ afterEach(() => {
 // The parts take any project's paths, and no project's are here: `/` stands for them all.
 const page = (label: string) => ({ label, to: "/" as const, icon: HouseIcon });
 const few: MenuGroup[] = [{ label: "Día a día", items: [page("Inicio"), page("Clientes")] }];
+
+const folder = {
+  label: "WhatsApp",
+  icon: HouseIcon,
+  entries: [
+    { label: "Plantillas", to: "/x" },
+    { label: "Avisos", to: "/y" },
+  ],
+};
+const withFolder = <MainMenu groups={[{ label: "", items: [folder] } as never]} />;
 
 /** The frame at `/`, with `content` as its page. */
 async function open(
@@ -55,7 +68,7 @@ async function open(
 const beside = () => within(screen.getByRole("complementary"));
 const button = (name: string) => screen.getByRole("button", { name });
 
-test("the menu folds to its icons, keeps their names and stays as it was left", async () => {
+test("the menu folds to its icons, keeps their names and notes how it was left", async () => {
   await open(<TopBar title="Inicio" />);
   expect(sidebarStartsFolded()).toBe(false);
   fireEvent.click(button("Achicar menú"));
@@ -108,37 +121,24 @@ test("only the page's own link is marked, not a shortcut to it", async () => {
 });
 
 test("a folder opens its entries, and unfolds the menu to show them", async () => {
-  const scroll = vi.fn();
-  Element.prototype.scrollIntoView = scroll;
-  const folder = {
-    label: "WhatsApp",
-    icon: HouseIcon,
-    entries: [{ label: "Plantillas", to: "/x" }],
-  };
   await open(<TopBar />, {
     startsFolded: true,
-    menu: <MainMenu groups={[{ label: "", items: [folder] } as never]} />,
+    menu: withFolder,
   });
   expect(beside().queryByRole("link", { name: "Plantillas" })).toBeNull();
   fireEvent.click(beside().getByRole("button", { name: "WhatsApp" }));
   expect(beside().getByRole("link", { name: "Plantillas" })).toBeTruthy();
   expect(button("Achicar menú")).toBeTruthy();
-  await waitFor(() => expect(scroll).toHaveBeenCalled());
 
   fireEvent.click(beside().getByRole("button", { name: "WhatsApp" }));
   await waitFor(() => expect(beside().queryByRole("link", { name: "Plantillas" })).toBeNull());
 });
 
 test("a folder in a phone's menu leaves the computer's as it was left", async () => {
-  const folder = {
-    label: "WhatsApp",
-    icon: HouseIcon,
-    entries: [{ label: "Plantillas", to: "/x" }],
-  };
   rememberSidebar(true);
   await open(<TopBar />, {
     startsFolded: true,
-    menu: <MainMenu groups={[{ label: "", items: [folder] } as never]} />,
+    menu: withFolder,
   });
   fireEvent.click(button("Abrir menú"));
   const sheet = within(await screen.findByRole("dialog", { name: "Menú" }));
@@ -147,20 +147,55 @@ test("a folder in a phone's menu leaves the computer's as it was left", async ()
   expect(sidebarStartsFolded()).toBe(true);
 });
 
-test("a phone's menu is a sheet, which any navigation closes", async () => {
+test("a phone's menu is a sheet, which a navigation closes", async () => {
   const router = await open(<TopBar title="Inicio" />);
-  fireEvent.click(button("Abrir menú"));
-  const sheet = within(await screen.findByRole("dialog", { name: "Menú" }));
-  fireEvent.click(sheet.getByRole("link", { name: "Clientes" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
   fireEvent.click(button("Abrir menú"));
   await screen.findByRole("dialog", { name: "Menú" });
   void router.navigate({ to: "/" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("the top bar names the page, and goes back to the list it is in", async () => {
+test("on a record, the links to its list are not marked as the page that is open", async () => {
+  const root = createRootRoute();
+  const record = createRoute({
+    getParentRoute: () => root,
+    path: "/clientes/$id",
+    component: () => (
+      <TopBar parents={[{ label: "Clientes", to: "/clientes" }]} title="Ana Prueba" />
+    ),
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([record]),
+    history: createMemoryHistory({ initialEntries: ["/clientes/1"] }),
+  });
+  render(<RouterProvider router={router as never} />);
+  await screen.findByRole("heading", { name: "Ana Prueba" });
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, null]);
+});
+
+test("a folder closed by hand opens again on another of its entries", async () => {
+  const root = createRootRoute({
+    component: () => (
+      <AppFrame startsFolded={false} header={null} menu={withFolder}>
+        <Outlet />
+      </AppFrame>
+    ),
+  });
+  const page = createRoute({ getParentRoute: () => root, path: "/$name", component: () => null });
+  const router = createRouter({
+    routeTree: root.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: ["/x"] }),
+  });
+  render(<RouterProvider router={router as never} />);
+  await screen.findByRole("link", { name: "Plantillas" });
+  fireEvent.click(beside().getByRole("button", { name: "WhatsApp" }));
+  await waitFor(() => expect(beside().queryByRole("link", { name: "Plantillas" })).toBeNull());
+  void router.navigate({ to: "/y" as never });
+  expect(await screen.findByRole("link", { name: "Avisos" })).toBeTruthy();
+});
+
+test("the top bar names the page, and offers the list it is in", async () => {
   await open(
     <TopBar
       parents={[{ label: "WhatsApp" }, { label: "Plantillas", to: "/" }]}

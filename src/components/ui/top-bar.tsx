@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
+import { Button as ButtonPart } from "@ui-sdk/react/button";
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -39,7 +40,7 @@ export function TopBar(props: {
               size="icon-sm"
               aria-label={`Volver a ${back.label}`}
               className="-ml-1 md:hidden"
-              render={<Link to={back.to} params={back.params} />}
+              render={<Link to={back.to} params={back.params} activeOptions={{ exact: true }} />}
             />
           }
         >
@@ -61,13 +62,12 @@ export function TopBar(props: {
                 {to === undefined ? (
                   label
                 ) : (
-                  <Link
-                    to={to}
-                    params={params}
+                  <ButtonPart
                     className="rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    render={<Link to={to} params={params} activeOptions={{ exact: true }} />}
                   >
                     {label}
-                  </Link>
+                  </ButtonPart>
                 )}
                 <ChevronRightIcon aria-hidden="true" className="size-3.5" />
               </li>

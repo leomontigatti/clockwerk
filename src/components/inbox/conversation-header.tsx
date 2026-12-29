@@ -27,7 +27,7 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
   const { name, visibility } = conversation;
   return (
     <ChatHeader
-      back={<Link to="/conversaciones" />}
+      back={<Link to="/conversaciones" activeOptions={{ exact: true }} />}
       name={name}
       title={contactLabel(conversation)}
       badge={
