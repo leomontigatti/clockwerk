@@ -337,12 +337,32 @@ describe("a customer's form", () => {
     write(/Email/, "lucia@prueba.example.com");
     press("Guardar cambios");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(server.saveCustomer.mock.calls).toMatchObject([
-      [
-        {
-          data: { customerId: "lucia", phone: "11 0000-0201", email: "lucia@prueba.example.com" },
-        },
-      ],
+    expect(server.saveCustomer.mock.calls).toEqual([
+      [{ data: { customerId: "lucia", email: "lucia@prueba.example.com" } }],
+    ]);
+  });
+
+  it("sends only what was changed in it, a cleared field too, and not what another member changed", async () => {
+    const stored = { ...lucia, email: "lucia@prueba.example.com", taxId: "20000000019" };
+    const answer = (customer: Customer) => ({
+      ok: true,
+      customer,
+      vehicles: [],
+      conversations: [],
+    });
+    server.getCustomer.mockResolvedValue(answer(stored));
+    await open("/clientes/lucia");
+    press("Editar");
+    server.getCustomer.mockResolvedValue(answer({ ...stored, phone: "+5491100000202" }));
+    await act(async () => FakeSocket.last.dispatchEvent(new Event("message")));
+    await screen.findByText("11 0000-0202");
+
+    write(/Email/, "");
+    write(/Nombre/, "Lucía Muestra ");
+    press("Guardar cambios");
+    await waitFor(() => expect(server.saveCustomer).toHaveBeenCalledTimes(1));
+    expect(server.saveCustomer.mock.calls).toEqual([
+      [{ data: { customerId: "lucia", email: null } }],
     ]);
   });
 
@@ -437,9 +457,27 @@ describe("a vehicle's form", () => {
     await pickCustomer(/Taller Prueba/);
     press("Guardar cambios");
     await waitFor(() => expect(server.saveVehicle).toHaveBeenCalledTimes(1));
-    expect(server.saveVehicle.mock.calls).toMatchObject([
-      [{ data: { vehicleId: "ka", customerId: "taller", brand: "Ford", year: null } }],
+    expect(server.saveVehicle.mock.calls).toEqual([
+      [{ data: { vehicleId: "ka", customerId: "taller", year: null } }],
     ]);
+  });
+
+  it("sends only what was changed in it, and not what another member changed", async () => {
+    const customer = { id: "lucia", name: "Lucía Muestra", phone: null };
+    await open("/vehiculos/ka");
+    press("Editar");
+    server.getVehicle.mockResolvedValue({
+      ok: true,
+      vehicle: { ...ka, licencePlate: "AAA000" },
+      customer,
+    });
+    await act(async () => FakeSocket.last.dispatchEvent(new Event("message")));
+    await screen.findByText("AAA000");
+
+    write(/Motor/, "1.0");
+    press("Guardar cambios");
+    await waitFor(() => expect(server.saveVehicle).toHaveBeenCalledTimes(1));
+    expect(server.saveVehicle.mock.calls).toEqual([[{ data: { vehicleId: "ka", engine: "1.0" } }]]);
   });
 });
 
