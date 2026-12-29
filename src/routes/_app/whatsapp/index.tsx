@@ -1,59 +1,54 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { MonitorIcon } from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { ConnectionDot, connectionCopy } from "#/components/grimstroke-state.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
-import { PairGrimstroke } from "#/components/pair-grimstroke.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { stateNames } from "#/components/whatsapp-prototype/shared.tsx";
+import type { State, VariantProps } from "#/components/whatsapp-prototype/shared.tsx";
+import { Switcher, variantNames } from "#/components/whatsapp-prototype/switcher.tsx";
+import type { Variant } from "#/components/whatsapp-prototype/switcher.tsx";
+import { VariantA } from "#/components/whatsapp-prototype/variant-a.tsx";
+import { VariantB } from "#/components/whatsapp-prototype/variant-b.tsx";
+import { VariantC } from "#/components/whatsapp-prototype/variant-c.tsx";
 import { useGrimstroke } from "#/hooks/use-grimstroke.ts";
 
+interface Shown {
+  variant?: Variant;
+  estado?: State;
+}
+
+// PROTOTYPE, throwaway (issue #7): three variants of linking the number, on the real page.
+// `?variant=A|B|C`, and `?estado=` for the made-up state each is seen in.
 export const Route = createFileRoute("/_app/whatsapp/")({
   head: () => ({ meta: [{ title: "WhatsApp · clockwerk" }] }),
+  validateSearch: (search: { variant?: unknown; estado?: unknown }): Shown => ({
+    variant: variantNames.find((name) => name === search.variant),
+    estado: stateNames.find((name) => name === search.estado),
+  }),
   component: Whatsapp,
 });
 
+const views: Record<Variant, (props: VariantProps) => React.ReactNode> = {
+  A: VariantA,
+  B: VariantB,
+  C: VariantC,
+};
+
 function Whatsapp() {
+  const { variant = "A", estado = "riesgo" } = Route.useSearch();
+  const { address } = useGrimstroke();
+  const navigate = useNavigate({ from: "/whatsapp/" });
+  const change = (to: Shown) =>
+    void navigate({ search: (last) => ({ ...last, ...to }), replace: true });
+  const View = views[variant];
   return (
     <>
       <TopBar title="WhatsApp" />
-      <OfficeComputer />
+      <View
+        key={variant}
+        state={estado}
+        go={(state) => change({ estado: state })}
+        address={address}
+      />
+      <Switcher variant={variant} state={estado} change={change} />
     </>
-  );
-}
-
-function OfficeComputer() {
-  const { viewer } = Route.useRouteContext();
-  const { connection, pairedAt, address } = useGrimstroke();
-  // When the pairing an admin is replacing was made: once another takes its place, the steps are done.
-  const [replacedPairedAt, setReplacedPairedAt] = useState<number | null>(null);
-  const isPaired = pairedAt !== null;
-  const isReplacing = isPaired && replacedPairedAt === pairedAt;
-  const isAdmin = viewer.role === "admin";
-
-  if (isAdmin && !isPaired) {
-    return <PairGrimstroke address={address} />;
-  }
-  if (isAdmin && isReplacing) {
-    return <PairGrimstroke address={address} replacing onBack={() => setReplacedPairedAt(null)} />;
-  }
-  const { title, description } = connectionCopy[connection];
-  return (
-    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 p-6 pt-16 text-center text-sm">
-      <MonitorIcon aria-hidden className="size-8" />
-      <h2 className="flex items-center gap-2 text-base font-medium">
-        <ConnectionDot connection={connection} />
-        {title}
-      </h2>
-      <p className="text-muted-foreground max-w-sm">{description}</p>
-      {isAdmin && (
-        <Button variant="link" onClick={() => setReplacedPairedAt(pairedAt)}>
-          Conectar otra computadora
-        </Button>
-      )}
-      {!isAdmin && !isPaired && (
-        <p className="text-muted-foreground">Un administrador puede conectar una computadora.</p>
-      )}
-    </div>
   );
 }
