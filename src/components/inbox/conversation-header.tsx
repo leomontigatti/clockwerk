@@ -1,16 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  ArchiveRestoreIcon,
-  ArrowLeftIcon,
-  BellOffIcon,
-  EllipsisVerticalIcon,
-  EyeOffIcon,
-} from "lucide-react";
+import { ArchiveRestoreIcon, BellOffIcon, EllipsisVerticalIcon, EyeOffIcon } from "lucide-react";
 
-import { ContactAvatar } from "#/components/inbox/contact-avatar.tsx";
 import { ConversationRecordButton } from "#/components/inbox/conversation-record.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
+import { ChatHeader } from "#/components/ui/chat-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -32,26 +26,22 @@ type Visibility = (typeof visibilityNames)[number];
 export function ConversationHeader({ conversation }: { conversation: Summary }) {
   const { name, visibility } = conversation;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3">
-      <Button
-        variant="ghost"
-        size="icon"
-        className="md:hidden"
-        aria-label="Volver a las conversaciones"
-        render={<Link to="/conversaciones" />}
-      >
-        <ArrowLeftIcon aria-hidden />
-      </Button>
-      <ContactAvatar name={name} />
-      <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
-        <span className="truncate">{contactLabel(conversation)}</span>
-        {visibility !== "active" && (
+    <ChatHeader
+      back={<Link to="/conversaciones" />}
+      name={name}
+      title={contactLabel(conversation)}
+      badge={
+        visibility !== "active" && (
           <Badge variant="secondary">{visibility === "ignored" ? "Ignorada" : "Oculta"}</Badge>
-        )}
-      </h2>
-      <ConversationRecordButton conversation={conversation} />
-      <VisibilityMenu id={conversation.id} visibility={visibility} />
-    </header>
+        )
+      }
+      actions={
+        <>
+          <ConversationRecordButton conversation={conversation} />
+          <VisibilityMenu id={conversation.id} visibility={visibility} />
+        </>
+      }
+    />
   );
 }
 

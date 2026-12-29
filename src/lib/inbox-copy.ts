@@ -44,7 +44,7 @@ export function contactLabel({ name, phone }: Pick<ConversationSummary, "name" |
   return name ?? (phone === null ? "Sin nombre" : phoneLabel(phone));
 }
 
-/** What became of a reply, and what to do about one that may not have gone. */
+/** What became of a reply. */
 export function statusLabel(status: MessageStatus, error: string | null) {
   switch (status) {
     case "waiting":
@@ -60,11 +60,14 @@ export function statusLabel(status: MessageStatus, error: string | null) {
     case "played":
       return "Escuchado";
     case "failed":
-      return error === "anotherNumber" ? "No salió: era para otro número" : "No salió";
+      return error === "anotherNumber" ? "No enviado: era para otro número" : "No enviado";
     case "unknown":
-      return "Puede haber salido: fijate en el teléfono";
+      return "Sin confirmar";
   }
 }
+
+/** What to do about a reply that may have gone: sent again, it could arrive twice. */
+export const unconfirmedHint = "Puede haber salido: fijate en el teléfono";
 
 /** Why a file cannot be sent, whether the browser or the server says so. */
 export const refusedFile = {

@@ -196,17 +196,36 @@ someone does next. These states look the same in every project; a project lists 
 
 ## Conversations
 
+- **The list, the chat and the contact's column are panes edge to edge**, split by borders, not cards.
 - **The list stays beside the chat on a wide screen**, so a member changes conversation without going
-  back. On a phone each takes the screen. A row has the contact, the last message with its status, its
-  time, and the count of unread messages.
+  back. On a phone each takes the screen. A row has the contact's initials, their name, the last
+  message with its status, its time, and the count of unread messages.
+- **The list's few views are buttons, always shown**, one of them on, the first of them
+  everything and the others with their count when there is any: `Todas`, `Sin leer`, `Ocultas`. While a search or another view is on its way the list is
+  empty, as any list the server searches.
 - **A conversation reads as a chat**: oldest first, opening at the newest, the contact's messages on
   the left in a `muted` bubble and ours on the right in the `default` one. What has not gone yet is an
   `outline` bubble, where the contact will get it.
 - **One sender's messages in a row are a run**, each less than 5 minutes after the last, on one day, and
   on our side in one status. It has one footer, under its last message: on our side who sent it, by icon
   and name, then the time and the status as WhatsApp's ticks; on the contact's, the time.
-- **A day starts with a separator**: `Hoy`, `Ayer`, the weekday within the week, else the date.
-- **The chat scrolls with no scrollbar**, and a button goes back to the newest message.
-- **What is known of the contact sits in a column beside the chat** on a wide screen.
+- **A tooltip names the ticks; a message that failed, or may have, says so in a few words** beside its
+  icon: `No enviado` in red, `Sin confirmar` with a warning triangle. What to do about it,
+  when there is something, is the tooltip's.
+- **A message that was deleted or withdrawn stays where it was** as an outlined line with the `ban`
+  icon, `Mensaje eliminado`, and nothing of what it said.
+- **A photo and a voice note are in the chat, in place**: a press shows the photo whole, over the
+  page, and a voice note plays in its side's bubble, one at a time. A file opens in a tab of its own.
+- **A day starts with a separator**: `Hoy`, `Ayer`, the weekday within the week, else the date. The day
+  of what is at the top stays there while the chat scrolls.
+- **The chat scrolls with no scrollbar**, fading at an edge with more past it. What the reader is at
+  stays put whatever arrives; a button goes back to the newest message, with the count of the
+  contact's messages that came meanwhile.
+- **What is known of the contact sits in a column beside the chat** from 1280px. On a narrower screen a
+  button in the chat's header opens it in a sheet, so it never pushes the messages down; what changes
+  what sending does is said over the reply box too.
 - **The reply box is always under the chat**: one row that grows, with no visible label, its name for a
-  screen reader and `Escribí una respuesta` as its placeholder.
+  screen reader and `Escribí una respuesta` as its placeholder. Its buttons are round and inside it:
+  attaching on the left; on the right the microphone, whose place the send button takes once there is
+  text or a file. While recording, the box shows the time, with discarding on the left and sending on
+  the right. Enter sends and Shift+Enter adds a line; by touch, Enter only adds a line.

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { LinkIcon, PanelRightIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
+import { LinkIcon, PlusIcon, UnlinkIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -11,11 +11,10 @@ import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
 import { IconButton } from "#/components/records/parts.tsx";
+import { ChatDetails, ChatDetailsButton } from "#/components/ui/chat-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
-import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
-import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "#/components/ui/sheet.tsx";
 import { useDialog } from "#/hooks/use-dialog.ts";
 import { useLinking } from "#/hooks/use-linking.ts";
 import { formatPhone } from "#/lib/argentine-phone.ts";
@@ -29,34 +28,16 @@ type Conversation = Pick<ConversationSummary, "id" | "name" | "phone" | "custome
 
 /** The column at the end of a wide screen. */
 export const ConversationRecord = ({ conversation }: { conversation: Conversation }) => (
-  <aside aria-label="Ficha" className="hidden w-72 shrink-0 flex-col border-l xl:flex">
-    <header className="flex h-14 shrink-0 items-center border-b px-4 text-sm font-medium">
-      Ficha
-    </header>
+  <ChatDetails title="Ficha">
     <Record conversation={conversation} />
-  </aside>
+  </ChatDetails>
 );
 
 /** What opens the same over the conversation, where the column does not fit. */
 export const ConversationRecordButton = ({ conversation }: { conversation: Conversation }) => (
-  <Sheet>
-    <IconTooltip
-      label="Ver la ficha"
-      render={
-        <SheetTrigger
-          render={
-            <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Ver la ficha" />
-          }
-        />
-      }
-    >
-      <PanelRightIcon aria-hidden />
-    </IconTooltip>
-    <SheetContent>
-      <SheetHeader title="Ficha" />
-      <Record conversation={conversation} />
-    </SheetContent>
-  </Sheet>
+  <ChatDetailsButton label="Ver la ficha" title="Ficha">
+    <Record conversation={conversation} />
+  </ChatDetailsButton>
 );
 
 function Record({ conversation }: { conversation: Conversation }) {
@@ -73,7 +54,7 @@ function Record({ conversation }: { conversation: Conversation }) {
     quotesQuery(customer ? { customerId: customer.id } : { conversationId: conversation.id }),
   );
   return (
-    <div className="flex flex-col gap-5 overflow-y-auto p-4">
+    <div className="flex flex-col gap-5">
       <RecordPart title="Cliente">
         {customer ? (
           <RecordRows>

@@ -164,7 +164,7 @@ const screens = [
     route: "/conversaciones/$conversationId",
     viewer: signedIn,
     signIn: devSignIn,
-    shows: ["Respuesta", "Enviar", "Grabar un mensaje de voz", "Opciones de la conversación"],
+    shows: ["Respuesta", "Grabar un mensaje de voz", "Opciones de la conversación"],
   },
   {
     screen: "the customers",
