@@ -294,8 +294,8 @@ const awaitAnswer = (writer: Writer, leadId: string) =>
 // What its quotes do to it
 
 /**
- * The open lead a quote is for: the one it names, unless that is another conversation's or
- * customer's, or its conversation's; null when there is none.
+ * The open lead a quote is for: the one it names or, when that is closed or somebody else's, its
+ * conversation's; null when neither is its customer's.
  */
 export function leadForQuote(
   writer: Writer,
@@ -305,15 +305,13 @@ export function leadForQuote(
     of.leadId === null ? undefined : writer.select().from(lead).where(eq(lead.id, of.leadId)).get();
   const agree = (one: string | null, other: string | null) =>
     one === null || other === null || one === other;
-  if (
-    named &&
-    isOpen(named.status) &&
-    agree(named.conversationId, of.conversationId) &&
-    agree(buyerOf(writer, named), buyerOf(writer, of))
-  ) {
-    return named.id;
-  }
-  return of.conversationId === null ? null : (openLeadOf(writer, of.conversationId)?.id ?? null);
+  const chats = of.conversationId === null ? undefined : openLeadOf(writer, of.conversationId);
+  const fits = (one: Lead | undefined) =>
+    one !== undefined &&
+    isOpen(one.status) &&
+    agree(one.conversationId, of.conversationId) &&
+    agree(buyerOf(writer, one), buyerOf(writer, of));
+  return [named, chats].find(fits)?.id ?? null;
 }
 
 /** Its customer or, when it names none, its conversation's. */
@@ -378,7 +376,12 @@ export function leadNotWon(writer: Writer, acting: Acting, leadId: string) {
 /** The last quote of a lead that went out, or may still: one that failed told nobody anything. */
 function lastQuoteOf(writer: Writer, leadId: string) {
   return writer
-    .select({ conversationId: quote.conversationId, at: message.at, status: message.status })
+    .select({
+      conversationId: quote.conversationId,
+      sentAt: quote.sentAt,
+      at: message.at,
+      status: message.status,
+    })
     .from(quote)
     .innerJoin(message, eq(message.id, quote.messageId))
     .where(and(eq(quote.leadId, leadId), sql`${message.status} is not 'failed'`))
@@ -393,16 +396,18 @@ const chatOf = (writer: Writer, { id, conversationId }: Lead) =>
 
 /**
  * Since when a lead waits for an answer: from when its quote reached WhatsApp, which is later
- * than when it was sent if the office computer was off. Null while that has not happened.
+ * than when it was sent if the office computer was off. Null while that has not happened, unless a
+ * member said since that it was quoted.
  */
 function awaitedSince(writer: Writer, { id, quotedAt }: Lead) {
   const last = lastQuoteOf(writer, id);
   if (!last) {
     return quotedAt;
   }
-  return last.status === "waiting" || last.status === "sending"
-    ? null
-    : Math.max(last.at, quotedAt ?? 0);
+  if (last.status === "waiting" || last.status === "sending") {
+    return (quotedAt ?? 0) > (last.sentAt ?? 0) ? quotedAt : null;
+  }
+  return Math.max(last.at, quotedAt ?? 0);
 }
 
 /** The quoted leads nobody answered, with when each becomes `noResponse`. */

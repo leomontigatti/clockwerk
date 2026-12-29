@@ -253,6 +253,17 @@ describe("a quote's lead", () => {
     expect(await statusOf(organization, leadId)).toBe("noResponse");
   });
 
+  it("waits from when a member said it was quoted, with its quote still to go out", async () => {
+    const { organization, leadId, holdSends, quotes } = await setUpLead();
+    holdSends();
+    await quotes();
+    vi.setSystemTime(Date.now() + hour);
+    await move(organization, leadId, "quoting");
+    await move(organization, leadId, "quoted");
+    await pass(organization, 2 * day);
+    expect(await statusOf(organization, leadId)).toBe("noResponse");
+  });
+
   it("does not wait for a quote that failed, and still does for the one before", async () => {
     const { organization, leadId, computer, holdSends, quotes, settle } = await setUpLead();
     const fails = async () => {
@@ -408,12 +419,11 @@ describe("a quote's lead", () => {
   it("is not won by a quote sent once its conversation became somebody else's", async () => {
     const { organization, conversationId, leadId } = await setUpLead();
     const customerId = await addCustomer(organization, { name: "Ana Ejemplo" });
-    const named = await addLead(organization, { customerId });
     await move(organization, leadId, "lost");
+    const hers = await addLead(organization, { customerId, conversationId });
     const lines = [{ description: pads, quantity: 1, unitPrice: 2_500_000 }];
     const created = await organization.createQuote(staffCaller, {
       conversationId,
-      leadId: named,
       lines,
     });
     const quoteId = created.ok ? created.quoteId : created.reason;
@@ -424,7 +434,7 @@ describe("a quote's lead", () => {
       await organization.sendQuote(staffCaller, { quoteId, conversationId, revision }),
     ).toEqual({ ok: true });
     await organization.answerQuote(staffCaller, { quoteId, status: "accepted" });
-    expect(await statusOf(organization, named)).toBe("new");
+    expect(await statusOf(organization, hers)).toBe("new");
   });
 
   it("is the one it was made for, which takes the conversation it was sent to", async () => {
