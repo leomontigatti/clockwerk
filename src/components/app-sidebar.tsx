@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CarIcon,
   FileTextIcon,
+  HandshakeIcon,
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
@@ -60,6 +61,7 @@ export function AppMenu() {
               icon: MessagesSquareIcon,
               count: { value: unread, words: "sin leer" },
             },
+            { label: "Oportunidades", to: "/oportunidades", icon: HandshakeIcon },
             { label: "Clientes", to: "/clientes", icon: UsersIcon },
             { label: "Vehículos", to: "/vehiculos", icon: CarIcon },
             { label: "Presupuestos", to: "/presupuestos", icon: FileTextIcon },

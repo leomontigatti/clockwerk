@@ -7,6 +7,8 @@ import { ConversationRecord } from "#/components/inbox/conversation-record.tsx";
 import { MessageRun } from "#/components/inbox/message-run.tsx";
 import { ReplyBox } from "#/components/inbox/reply-box.tsx";
 import { WaitingNotice } from "#/components/inbox/waiting-notice.tsx";
+import { LeadStrip, NoLeadToggle } from "#/components/prototype/chat-lead.tsx";
+import { PrototypeSwitcher } from "#/components/prototype/switcher.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Chat, ChatItem } from "#/components/ui/chat.tsx";
 import { useMarkRead } from "#/hooks/use-mark-read.ts";
@@ -46,6 +48,12 @@ export function OpenConversation({ conversationId }: { conversationId: string })
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <ConversationHeader conversation={data.conversation} />
+        <LeadStrip conversationId={conversationId} />
+        <PrototypeSwitcher
+          names={{ A: "En el encabezado", B: "Franja sobre el chat", C: "En la ficha" }}
+        >
+          <NoLeadToggle />
+        </PrototypeSwitcher>
         <Chat
           messages={data.messages}
           before={

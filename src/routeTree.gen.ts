@@ -21,6 +21,7 @@ import { Route as AppClientesIndexRouteImport } from './routes/_app/clientes/ind
 import { Route as AppClientesIdRouteImport } from './routes/_app/clientes/$id'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppConversacionesConversationIdRouteImport } from './routes/_app/conversaciones/$conversationId'
+import { Route as AppOportunidadesIndexRouteImport } from './routes/_app/oportunidades/index'
 import { Route as AppPresupuestosIndexRouteImport } from './routes/_app/presupuestos/index'
 import { Route as AppPresupuestosIdRouteImport } from './routes/_app/presupuestos/$id'
 import { Route as AppVehiculosIndexRouteImport } from './routes/_app/vehiculos/index'
@@ -89,6 +90,11 @@ const AppConversacionesConversationIdRoute =
     path: '/$conversationId',
     getParentRoute: () => AppConversacionesRouteRoute,
   } as any)
+const AppOportunidadesIndexRoute = AppOportunidadesIndexRouteImport.update({
+  id: '/oportunidades/',
+  path: '/oportunidades/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPresupuestosIndexRoute = AppPresupuestosIndexRouteImport.update({
   id: '/presupuestos/',
   path: '/presupuestos/',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/clientes/': typeof AppClientesIndexRoute
   '/conversaciones/': typeof AppConversacionesIndexRoute
+  '/oportunidades/': typeof AppOportunidadesIndexRoute
   '/presupuestos/': typeof AppPresupuestosIndexRoute
   '/vehiculos/': typeof AppVehiculosIndexRoute
   '/whatsapp/': typeof AppWhatsappIndexRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/clientes': typeof AppClientesIndexRoute
   '/conversaciones': typeof AppConversacionesIndexRoute
+  '/oportunidades': typeof AppOportunidadesIndexRoute
   '/presupuestos': typeof AppPresupuestosIndexRoute
   '/vehiculos': typeof AppVehiculosIndexRoute
   '/whatsapp': typeof AppWhatsappIndexRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/clientes/': typeof AppClientesIndexRoute
   '/_app/conversaciones/': typeof AppConversacionesIndexRoute
+  '/_app/oportunidades/': typeof AppOportunidadesIndexRoute
   '/_app/presupuestos/': typeof AppPresupuestosIndexRoute
   '/_app/vehiculos/': typeof AppVehiculosIndexRoute
   '/_app/whatsapp/': typeof AppWhatsappIndexRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/clientes/'
     | '/conversaciones/'
+    | '/oportunidades/'
     | '/presupuestos/'
     | '/vehiculos/'
     | '/whatsapp/'
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/clientes'
     | '/conversaciones'
+    | '/oportunidades'
     | '/presupuestos'
     | '/vehiculos'
     | '/whatsapp'
@@ -244,6 +255,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/_app/clientes/'
     | '/_app/conversaciones/'
+    | '/_app/oportunidades/'
     | '/_app/presupuestos/'
     | '/_app/vehiculos/'
     | '/_app/whatsapp/'
@@ -346,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConversacionesConversationIdRouteImport
       parentRoute: typeof AppConversacionesRouteRoute
     }
+    '/_app/oportunidades/': {
+      id: '/_app/oportunidades/'
+      path: '/oportunidades'
+      fullPath: '/oportunidades/'
+      preLoaderRoute: typeof AppOportunidadesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/presupuestos/': {
       id: '/_app/presupuestos/'
       path: '/presupuestos'
@@ -422,6 +441,7 @@ interface AppRouteChildren {
   AppPresupuestosIdRoute: typeof AppPresupuestosIdRoute
   AppVehiculosIdRoute: typeof AppVehiculosIdRoute
   AppClientesIndexRoute: typeof AppClientesIndexRoute
+  AppOportunidadesIndexRoute: typeof AppOportunidadesIndexRoute
   AppPresupuestosIndexRoute: typeof AppPresupuestosIndexRoute
   AppVehiculosIndexRoute: typeof AppVehiculosIndexRoute
   AppWhatsappIndexRoute: typeof AppWhatsappIndexRoute
@@ -435,6 +455,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPresupuestosIdRoute: AppPresupuestosIdRoute,
   AppVehiculosIdRoute: AppVehiculosIdRoute,
   AppClientesIndexRoute: AppClientesIndexRoute,
+  AppOportunidadesIndexRoute: AppOportunidadesIndexRoute,
   AppPresupuestosIndexRoute: AppPresupuestosIndexRoute,
   AppVehiculosIndexRoute: AppVehiculosIndexRoute,
   AppWhatsappIndexRoute: AppWhatsappIndexRoute,

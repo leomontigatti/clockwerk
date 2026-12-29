@@ -9,6 +9,7 @@ import { CustomerForm, customerFromConversation } from "#/components/records/cus
 import { VehicleItems } from "#/components/records/vehicle-items.tsx";
 import { QuoteItems } from "#/components/quotes/quote-table.tsx";
 import { QuoteWizard } from "#/components/quotes/quote-wizard.tsx";
+import { LeadInRecord } from "#/components/prototype/chat-lead.tsx";
 import { LinkForm } from "#/components/records/link-dialog.tsx";
 import { IconButton } from "#/components/records/parts.tsx";
 import { ChatDetails, ChatDetailsButton } from "#/components/ui/chat-header.tsx";
@@ -55,6 +56,7 @@ function Record({ conversation }: { conversation: Conversation }) {
   );
   return (
     <div className="flex flex-col gap-5">
+      <LeadInRecord conversationId={conversation.id} />
       <RecordPart title="Cliente">
         {customer ? (
           <RecordRows>

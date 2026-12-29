@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArchiveRestoreIcon, BellOffIcon, EllipsisVerticalIcon, EyeOffIcon } from "lucide-react";
 
 import { ConversationRecordButton } from "#/components/inbox/conversation-record.tsx";
+import { LeadInHeader } from "#/components/prototype/chat-lead.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { ChatHeader } from "#/components/ui/chat-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -37,6 +38,7 @@ export function ConversationHeader({ conversation }: { conversation: Summary }) 
       }
       actions={
         <>
+          <LeadInHeader conversationId={conversation.id} />
           <ConversationRecordButton conversation={conversation} />
           <VisibilityMenu id={conversation.id} visibility={visibility} />
         </>
