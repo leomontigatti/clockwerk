@@ -59,9 +59,27 @@ describe("customers", () => {
       customers: [],
     });
     await organization.updateCustomer(staffCaller, { ...ana, customerId });
-    await organization.updateCustomer(staffCaller, { name: ana.name, customerId });
+    await organization.updateCustomer(staffCaller, { name: ana.name, phone: "", customerId });
     expect(await organization.customer(staffCaller, customerId)).toMatchObject({
       customer: { name: ana.name, phone: null },
+    });
+  });
+
+  it("keeps what an edit does not send, clears what it sends blank, and refuses no name", async () => {
+    const organization = await setUpTestOrganization();
+    const known = { ...ana, email: "ana@prueba.example.com", ivaCondition: "exempt" } as const;
+    const customerId = await addCustomer(organization, known);
+    const edit = (change: Omit<Parameters<Organization["updateCustomer"]>[1], "customerId">) =>
+      organization.updateCustomer(staffCaller, { ...change, customerId });
+
+    expect(await edit({ phone: "11 0000-0202" })).toEqual({ ok: true });
+    expect(await edit({ email: "" })).toEqual({ ok: true });
+    expect(await edit({ name: " ", taxId: "20000000019" })).toEqual({
+      ok: false,
+      reason: "invalidInput",
+    });
+    expect(await organization.customer(staffCaller, customerId)).toMatchObject({
+      customer: { ...known, phone: "11 0000-0202", email: null, taxId: null },
     });
   });
 
@@ -137,6 +155,22 @@ describe("a customer's vehicles", () => {
         { id: customerId, vehicles: 0 },
         { id: otherId, vehicles: 1 },
       ],
+    });
+  });
+
+  it("keeps what an edit does not send, clears what it sends blank, and refuses no brand", async () => {
+    const organization = await setUpTestOrganization();
+    const customerId = await addCustomer(organization, ana);
+    const known = { ...corsa, year: 2008, licencePlate: "AAA000", engine: "1.6", customerId };
+    const vehicleId = await addVehicle(organization, known);
+    const edit = (change: Omit<Parameters<Organization["updateVehicle"]>[1], "vehicleId">) =>
+      organization.updateVehicle(staffCaller, { ...change, vehicleId });
+
+    expect(await edit({ licencePlate: "bbb 111" })).toEqual({ ok: true });
+    expect(await edit({ year: null, engine: "" })).toEqual({ ok: true });
+    expect(await edit({ brand: " ", vin: "123" })).toEqual({ ok: false, reason: "invalidInput" });
+    expect(await organization.vehicle(staffCaller, vehicleId)).toMatchObject({
+      vehicle: { ...known, licencePlate: "BBB111", year: null, engine: null, vin: null },
     });
   });
 

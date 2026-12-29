@@ -28,27 +28,31 @@ export function createVehicle(database: Database, input: NewVehicleInput) {
   });
 }
 
-const vehicleSchema = vehicleFields.extend({ vehicleId: z.string() });
+const vehicleIdSchema = z.object({ vehicleId: z.string() });
 
-export type VehicleInput = z.input<typeof vehicleSchema>;
+export type VehicleInput = z.input<typeof vehicleIdSchema> & Partial<NewVehicleInput>;
 
-/** Replaces all that is known of a vehicle, whose it is included. */
+/** Changes the fields it is sent, whose it is included, as `updateCustomer` does. */
 export function updateVehicle(database: Database, input: VehicleInput) {
-  const parsed = vehicleSchema.safeParse(input);
-  if (!parsed.success) {
+  const asked = vehicleIdSchema.safeParse(input);
+  if (!asked.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { vehicleId, ...values } = parsed.data;
+  const isAsked = eq(vehicle.id, asked.data.vehicleId);
   return database.transaction((tx) => {
-    const changed =
-      customerExists(tx, values.customerId) &&
-      tx
-        .update(vehicle)
-        .set(values)
-        .where(eq(vehicle.id, vehicleId))
-        .returning({ id: vehicle.id })
-        .get();
-    return changed ? ({ ok: true } as const) : ({ ok: false, reason: "notFound" } as const);
+    const stored = tx.select().from(vehicle).where(isAsked).get();
+    if (!stored) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    const parsed = vehicleFields.safeParse({ ...stored, ...input });
+    if (!parsed.success) {
+      return { ok: false, reason: "invalidInput" } as const;
+    }
+    if (!customerExists(tx, parsed.data.customerId)) {
+      return { ok: false, reason: "notFound" } as const;
+    }
+    tx.update(vehicle).set(parsed.data).where(isAsked).run();
+    return { ok: true } as const;
   });
 }
 
