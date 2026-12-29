@@ -390,6 +390,20 @@ describe("answering", () => {
 });
 
 describe("an open conversation", () => {
+  it("offers the way back to the list, and another try, when it did not load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.getConversation.mockRejectedValue(new Error("down"));
+    onTestFinished(() => void vi.restoreAllMocks());
+    const router = getRouter(createMemoryHistory({ initialEntries: ["/conversaciones/ana"] }));
+    render(<RouterProvider router={router} />, { container: document });
+
+    expect(await screen.findByText("No pudimos cargar esta conversación")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver a Conversaciones" })).toBeTruthy();
+    server.getConversation.mockResolvedValue(conversation("ana"));
+    fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+    expect(await screen.findByRole("textbox", { name: "Respuesta" })).toBeTruthy();
+  });
+
   it("marks as read all that is unread in it, and again if that failed", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());

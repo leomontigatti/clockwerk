@@ -78,8 +78,8 @@ A service that can refuse returns `{ ok: true, … }` or `{ ok: false, reason }`
 
 - **A control is a UI SDK component** from `src/components/ui/`: the assistant sees no
   other, and lint refuses a plain `<button>`, `<input>`, `<select>` or `<textarea>`. A link is a
-  `Button` with the `Link` in `render`; where another part gives the look (`Item`,
-  `SidebarMenuButton`, `AttachmentTrigger`), it is UI SDK's bare `Button` inside that part's `render`.
+  `Button` with the `Link` in `render`; where another part gives the look (`MenuRow`,
+  `RecordRow`), it is UI SDK's bare `Button` inside that part's `render`.
 - **`src/components/ui/` is moving to the shared library**, a group of components at a time. The ones
   stack shares (`files-ui-sdk/` there, and `pnpm check:stack` names an edited one) change only in stack.
   The rest were copied from shadcn.io and are replaced as each group lands: take nothing more from

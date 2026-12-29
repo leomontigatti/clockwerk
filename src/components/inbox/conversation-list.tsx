@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { MessageStatusIcon } from "#/components/inbox/message-status.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
+import { TopBar } from "#/components/ui/top-bar.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ConversationRow, ConversationRows } from "#/components/ui/conversation-row.tsx";
@@ -51,7 +51,7 @@ export function ConversationList() {
 
   return (
     <>
-      <PageHeader title="Conversaciones" />
+      <TopBar title="Conversaciones" />
       <div className="flex flex-col gap-2 p-3">
         <SearchInput
           label="Buscar conversación"

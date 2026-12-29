@@ -88,23 +88,37 @@ Every signed-in screen sits in one shell: the sidebar, and beside it the page, a
 inset on the sidebar's background.
 
 - **The sidebar's header is the organization**, and opens the account menu: the member's name and
-  email, their own settings, and past a separator `Cerrar sesión` in red.
+  email, their own settings, and past a separator `Cerrar sesión` in red. It opens beside the menu, so
+  it covers no link; on a phone, below.
+- **The sidebar folds to its icons** with the button at the start of the top bar, and stays as each
+  browser left it. A link's name is then in its tooltip. On a phone the same button opens it as a
+  sheet, which any navigation closes.
 - **Menu groups go from most used to least**: first what staff use all day, then the areas of the
-  business, last `Administración`, the organization's own setup. A menu of five links or fewer needs
+  business, last `Administración`, the organization's own setup. A menu of five links or fewer shows
   no groups. A new group is a product decision: ask.
-- **A new screen gets one link**, with an icon, the only thing left when the sidebar is collapsed. A
+- **A new screen gets one link**, with an icon, the only thing left when the sidebar is folded. A
   detail page gets none: its parent stays current.
+- **A link's count is red only for what waits on someone**, such as appointments to reschedule. The
+  rest, such as unread conversations, is grey. Zero shows nothing.
 - **An area of several pages is a folder**: a link with a chevron that opens its entries, never a page
   of its own, open while the current page is one of them. Its entries have no icon.
 - **A link is hidden only when the screen has nothing for that role.** The menu guards nothing: the
   server decides what a member may do.
 - **The top bar names the page**, and nothing below repeats it as a title or a subtitle. It holds, in
-  order: on a phone the menu's button, the list the record is in, the page or record's name, its
-  state badge, and at the end the actions on the whole page. The browser tab carries the same name.
+  order: the menu's button, what the page is in, the page or record's name, its state badge, and at
+  the end the actions on the whole page. What it is in is its list, as a link, or its folder, as text;
+  never the menu's group, which opens nothing.
+- **On a phone, a record's page has an arrow back to its list** in place of the menu's button, and a
+  long name is cut short.
+- **The browser tab names the section, never the record**: `Clientes · clockwerk`. Its history stays on
+  a shared computer.
 - **The page's main action is a button, and the rest one `Acciones` menu** beside it: other things to
   do first, then past a separator `Archivar` or `Eliminar` in red. Each item leads with an icon. On a
   phone each shows only its icon.
-- **A page alone in its card**, such as sign-in, is titled by the card.
+- **A page that is not there, or that failed to load, says so inside the shell**, as an empty state
+  with one button: `Ir al inicio`, `Volver a Clientes` for a missing record, `Probar de nuevo`. With
+  no shell around it, a failed page offers `Ir al inicio` too.
+- **A page alone in its card**, such as sign-in, is titled by the card, on the sidebar's grey.
 - **A navigation that waits shows a thin bar across the top**, only after 160ms. A page has no
   skeleton or spinner of its own.
 - **A refused or missing record keeps the top bar**, with the way back to its list.

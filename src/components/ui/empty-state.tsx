@@ -9,6 +9,8 @@ export const EmptyState = (props: {
   icon: LucideIcon;
   title: string;
   description: string;
+  /** It is the whole page: its title is the page's heading. */
+  isPage?: boolean;
   children?: ReactNode;
 }) => (
   <div
@@ -19,7 +21,11 @@ export const EmptyState = (props: {
       <div className="mb-2 flex size-8 items-center justify-center rounded-lg bg-muted">
         <props.icon aria-hidden="true" className="size-4" />
       </div>
-      <p className="font-medium">{props.title}</p>
+      {props.isPage ? (
+        <h1 className="font-medium">{props.title}</h1>
+      ) : (
+        <p className="font-medium">{props.title}</p>
+      )}
       <p className="text-muted-foreground">{props.description}</p>
     </div>
     {props.children && <div className="flex flex-wrap justify-center gap-2">{props.children}</div>}
