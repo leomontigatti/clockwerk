@@ -4,6 +4,7 @@ import { messageStatuses, visibilityNames } from "#/lib/conversations.ts";
 import type { MessageStatus, messageKinds } from "#/lib/conversations.ts";
 
 import type { Writer } from "#/organization/database.ts";
+import { customerWrote, mergeLeads } from "#/organization/leads.ts";
 import {
   contactAlias,
   conversation,
@@ -231,6 +232,7 @@ function mergeConversation(
     .set({ conversationId: targetId })
     .where(eq(quote.conversationId, old.id))
     .run();
+  mergeLeads(writer, targetId, old);
   if (old.customerId !== null) {
     writer
       .update(conversation)
@@ -327,6 +329,9 @@ function storeMessage(writer: Writer, item: Extract<IntakeItem, { type: "message
       .values({ ...row, ...shown, id: undefined, at, sortAt: at, history })
       .returning()
       .get();
+    if (!item.ref.fromMe && !history) {
+      customerWrote(writer, row.conversationId, at);
+    }
   } else if (row.kind === "unsupported" && content.kind !== "unsupported") {
     // The same message, now one that can be shown.
     change(writer, row, shown);

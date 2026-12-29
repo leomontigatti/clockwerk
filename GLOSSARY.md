@@ -61,6 +61,23 @@ One part of a `quote`: what it is, how many, and the price of each, in pesos wit
 draft may lack a price.
 _Avoid_: item, product
 
+## Leads
+
+**`lead`** — ui: "Oportunidad"
+One purchase enquiry: what somebody asks for, not who they are. Made with a `conversation` or
+without one, and a `conversation` has one open `lead` at most.
+_Avoid_: deal, opportunity, prospect
+
+**`leadStatuses`** — ui: "Estado"
+`new` (`Nuevo`), `missingVin` (`Falta chasis`), `quoting` (`Cotizando`), `quoted` (`Cotizado`),
+`noResponse` (`Sin respuesta`), `unavailable` (`No disponible`), `won` (`Ganado`) and `lost`
+(`Perdido`). Only a `member` makes one `won` or `lost`, which are closed; the rest are open.
+_Avoid_: stage, column
+
+**`leadMove`** — ui: "Movimiento"
+A change of a `lead`'s status, with who made it: a `member`, the assistant, or clockwerk itself for
+something that happened. Undoing one is another move.
+
 ## Inbox
 
 **`conversation`** — ui: "Conversación"

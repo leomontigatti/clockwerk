@@ -10,6 +10,7 @@ import { vehicleName } from "#/lib/vehicles.ts";
 
 import { customerExists, setCustomerOf } from "#/organization/customers.ts";
 import type { Database, Writer } from "#/organization/database.ts";
+import { leadForQuote, leadNotWon, leadQuoted, leadWon } from "#/organization/leads.ts";
 import type { Acting } from "#/organization/members.ts";
 import { addToQueue } from "#/organization/outbox.ts";
 import {
@@ -42,6 +43,8 @@ const newQuoteSchema = contentSchema.extend({
    * then for, whatever `customerId` says; null to leave the conversation as it is.
    */
   linkTo: z.string().nullable().default(null),
+  /** The lead it answers; without one, its conversation's open lead. */
+  leadId: z.string().nullable().default(null),
 });
 
 export type NewQuoteInput = z.input<typeof newQuoteSchema>;
@@ -51,12 +54,16 @@ export function createQuote(database: Database, acting: Acting, input: NewQuoteI
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
   }
-  const { linkTo, ...content } = parsed.data;
+  const { linkTo, leadId, ...content } = parsed.data;
   const { conversationId } = content;
   return database.transaction((tx) => {
+    const whom = { leadId, conversationId, customerId: linkTo ?? content.customerId };
+    if (leadId !== null && leadForQuote(tx, whom) !== leadId) {
+      return { ok: false, reason: "anotherLead" } as const;
+    }
     if (linkTo === null || conversationId === null) {
       const refused = refusalOf(tx, content);
-      return refused ?? ({ ok: true, ...addDraft(tx, acting, content) } as const);
+      return refused ?? ({ ok: true, ...addDraft(tx, acting, content, leadId) } as const);
     }
     // Asked as that customer's before linking: a refusal leaves the conversation as it was.
     const refused = refusalOf(tx, { ...content, customerId: linkTo, conversationId: null });
@@ -65,7 +72,7 @@ export function createQuote(database: Database, acting: Acting, input: NewQuoteI
     }
     const linked = setCustomerOf(tx, conversationId, linkTo);
     return linked.ok
-      ? ({ ok: true, ...addDraft(tx, acting, { ...content, customerId: null }) } as const)
+      ? ({ ok: true, ...addDraft(tx, acting, { ...content, customerId: null }, leadId) } as const)
       : linked;
   });
 }
@@ -134,18 +141,24 @@ export function duplicateQuote(database: Database, acting: Acting, quoteId: stri
     const vehicleId = isAnothersVehicle(found) ? null : found.quote.vehicleId;
     const lines = linesOf(tx, [quoteId]).get(quoteId) ?? [];
     const content = { customerId, conversationId, vehicleId, validDays, lines };
-    return { ok: true, ...addDraft(tx, acting, content) } as const;
+    return { ok: true, ...addDraft(tx, acting, content, found.quote.leadId) } as const;
   });
 }
 
-function addDraft(writer: Writer, acting: Acting, { lines, ...values }: Content) {
+function addDraft(
+  writer: Writer,
+  acting: Acting,
+  { lines, ...values }: Content,
+  named: string | null,
+) {
+  const leadId = leadForQuote(writer, { ...values, leadId: named });
   const last = writer
     .select({ number: max(quote.number) })
     .from(quote)
     .get();
   const { quoteId, number } = writer
     .insert(quote)
-    .values({ ...values, number: (last?.number ?? 0) + 1, createdBy: acting.userId })
+    .values({ ...values, leadId, number: (last?.number ?? 0) + 1, createdBy: acting.userId })
     .returning({ quoteId: quote.id, number: quote.number })
     .get();
   addLines(writer, quoteId, lines);
@@ -251,7 +264,7 @@ export function sendQuote(database: Database, acting: Acting, input: SendQuoteIn
       .set({ conversationId: to.id, messageId, sentAt })
       .where(eq(quote.id, quoteId))
       .run();
-    setStatus(tx, quoteId, "sent");
+    setStatus(tx, acting, quoteId, "sent");
     return { ok: true } as const;
   });
 }
@@ -264,7 +277,7 @@ const answerSchema = z.object({
 
 export type QuoteAnswerInput = z.input<typeof answerSchema>;
 
-export function answerQuote(database: Database, input: QuoteAnswerInput) {
+export function answerQuote(database: Database, acting: Acting, input: QuoteAnswerInput) {
   const parsed = answerSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" } as const;
@@ -275,14 +288,31 @@ export function answerQuote(database: Database, input: QuoteAnswerInput) {
     if (now === undefined || now === "draft") {
       return { ok: false, reason: now === undefined ? "notFound" : "notSent" } as const;
     }
-    setStatus(tx, quoteId, status);
+    setStatus(tx, acting, quoteId, status);
     return { ok: true } as const;
   });
 }
 
-/** The one place a quote's status changes, where its lead moves with it once there are leads (#5). */
-function setStatus(writer: Writer, quoteId: string, status: QuoteStatus) {
+/** The one place a quote's status changes, and its lead moves with it. */
+function setStatus(writer: Writer, acting: Acting, quoteId: string, status: QuoteStatus) {
+  const [before] = quoteRows(writer, { quoteId });
+  if (!before || before.quote.status === status) {
+    return;
+  }
   writer.update(quote).set({ status }).where(eq(quote.id, quoteId)).run();
+  const { conversationId, sentAt, leadId: named } = before.quote;
+  if (before.quote.status === "draft") {
+    const customerId = before.customer?.id ?? null;
+    const leadId = leadForQuote(writer, { leadId: named, conversationId, customerId });
+    if (leadId !== null && conversationId !== null && sentAt !== null) {
+      writer.update(quote).set({ leadId }).where(eq(quote.id, quoteId)).run();
+      leadQuoted(writer, acting, { leadId, quoteId, conversationId, sentAt });
+    }
+  } else if (named !== null && status === "accepted") {
+    leadWon(writer, acting, named, quoteId);
+  } else if (named !== null && before.quote.status === "accepted") {
+    leadNotWon(writer, acting, named, quoteId);
+  }
 }
 
 /** The conversations a quote can go to: its own or, when it has none, its customer's. */
@@ -335,11 +365,12 @@ const listSchema = listInput.extend({
   customerId: z.string().optional(),
   conversationId: z.string().optional(),
   vehicleId: z.string().optional(),
+  leadId: z.string().optional(),
 });
 
 export type QuoteListInput = z.input<typeof listSchema>;
 
-/** The quotes of a customer, a conversation or a vehicle, or all of them, the newest first. */
+/** The quotes of a customer, a conversation, a vehicle or a lead, or all of them, the newest first. */
 export function listQuotes(database: Database, input: QuoteListInput) {
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) {
@@ -407,9 +438,10 @@ function quoteRows(
     customerId?: string;
     conversationId?: string;
     vehicleId?: string;
+    leadId?: string;
   },
 ) {
-  const { quoteId, status, customerId, conversationId, vehicleId } = asked;
+  const { quoteId, status, customerId, conversationId, vehicleId, leadId } = asked;
   return writer
     .select({ quote, customer, conversation, vehicle, message, createdBy: member.name })
     .from(quote)
@@ -428,6 +460,7 @@ function quoteRows(
         customerId === undefined ? undefined : eq(customer.id, customerId),
         conversationId === undefined ? undefined : eq(quote.conversationId, conversationId),
         vehicleId === undefined ? undefined : eq(quote.vehicleId, vehicleId),
+        leadId === undefined ? undefined : eq(quote.leadId, leadId),
       ),
     )
     .orderBy(desc(quote.number))
