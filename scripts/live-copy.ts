@@ -25,14 +25,14 @@ const liveCopySchema = z
     message: "is not inside the zone",
   });
 
-type LiveCopy = z.infer<typeof liveCopySchema>;
+export type LiveCopy = z.infer<typeof liveCopySchema>;
 
 /** The live copy's file: `CLOCKWERK_LIVE_FILE`, or its place in the operator's home. */
 function liveCopyFile() {
   return process.env.CLOCKWERK_LIVE_FILE || path.join(homedir(), ".config/clockwerk/live.json");
 }
 
-/** What the file says. An error names the field that is wrong, never a value. */
+/** An error names the field that is wrong, never a value. */
 export function readLiveCopy(): LiveCopy {
   const file = liveCopyFile();
   let content: unknown;

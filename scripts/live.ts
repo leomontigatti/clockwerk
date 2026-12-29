@@ -8,19 +8,23 @@ import { readLiveCopy } from "./live-copy.ts";
 
 // `pnpm live <cf arguments>`: the only way a command reaches the live copy
 // (docs/operations/deploy.md § The live copy). Its login reaches more than one account, so
-// each run names the account and first checks that it is the one holding the address's zone.
+// each run names the account, first checks that it holds the address's zone, and reaches no other.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cf = path.join(root, "node_modules/.bin/cf");
 
-/** Ways to name another login, account or zone that would outrank the live copy's. */
-const outranking = [
-  "CLOUDFLARE_API_TOKEN",
-  "CLOUDFLARE_API_KEY",
-  "CLOUDFLARE_EMAIL",
-  "CLOUDFLARE_AUTH_PROFILE",
-  "CLOUDFLARE_ZONE_ID",
-];
+/**
+ * Other logins, which `cf` takes before a profile. Empty and not removed: `cf` fills a missing
+ * name from the checkout's `.env`.
+ */
+const noOtherLogin = {
+  CLOUDFLARE_API_TOKEN: "",
+  CLOUDFLARE_API_KEY: "",
+  CLOUDFLARE_EMAIL: "",
+  CF_API_TOKEN: "",
+  CF_API_KEY: "",
+  CF_EMAIL: "",
+};
 
 const zonesSchema = z.array(z.object({ name: z.string(), account: z.object({ id: z.string() }) }));
 
@@ -39,28 +43,44 @@ const realRunner: Runner = {
   },
 };
 
-export function runLive(args: string[], runner: Runner = realRunner) {
-  const chosen = args.find((argument) => /^(--mode|--profile|-m)(=|$)/.test(argument));
-  if (chosen) {
-    throw new Error(`leave ${chosen} out: pnpm live chooses the login and the mode`);
+/** Refuses an argument that names a login, a copy, an account or a zone other than `zone`. */
+function refuseAnotherTarget(args: string[], zone: string) {
+  const [command] = args;
+  if (command === undefined || command.startsWith("-")) {
+    throw new Error("the cf command comes first: pnpm live <command> <options>");
   }
-  const { profile, accountId, zone } = readLiveCopy();
-  const env: Env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId };
-  for (const name of outranking) {
-    delete env[name];
+  for (const [index, argument] of args.entries()) {
+    if (argument === "--zone" && args[index + 1] === zone) {
+      continue;
+    }
+    if (/^(--(mode|profile|zone|account-?id)\b|-[^-]*[mz])/i.test(argument)) {
+      throw new Error(
+        `leave ${argument} out: pnpm live chooses the login, account and copy, and takes only \`--zone <the live zone>\``,
+      );
+    }
   }
+}
 
-  const login = ["--profile", profile];
+export function runLive(args: string[], runner: Runner = realRunner) {
+  const { profile, accountId, zone } = readLiveCopy();
+  refuseAnotherTarget(args, zone);
+  const env: Env = {
+    ...process.env,
+    ...noOtherLogin,
+    CLOUDFLARE_ACCOUNT_ID: accountId,
+    // By name, which `cf` looks up inside the account; an id would reach any account.
+    CLOUDFLARE_ZONE_ID: zone,
+  };
+
+  const target = ["--profile", profile, "--mode", "live"];
   const zones = zonesSchema.parse(
-    JSON.parse(runner.zones(["zones", "list", "--name", zone, ...login], env)),
+    JSON.parse(runner.zones(["zones", "list", "--name", zone, ...target], env)),
   );
   const holder = zones.find(({ name }) => name === zone);
   if (holder?.account.id !== accountId) {
-    throw new Error("nothing was run: the live file's account does not hold its zone");
+    throw new Error("nothing was changed: the live file's account does not hold its zone");
   }
-
-  const mode = args[0] === "deploy" ? ["--mode", "live"] : [];
-  runner.command([...args, ...login, ...mode], env);
+  runner.command([...args, ...target], env);
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? "")) {

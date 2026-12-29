@@ -1,6 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
 import { readLiveCopy } from "./scripts/live-copy.ts";
+import type { LiveCopy } from "./scripts/live-copy.ts";
 
 /**
  * The test copy's `AUTH_DB`, by its id: `cf d1` takes no name. Local databases are named by
@@ -48,11 +49,7 @@ const testCopy = {
   media: { name: "clockwerk-media" },
 };
 
-function liveCopy() {
-  const { accountId, domain, authDatabaseId: id } = readLiveCopy();
-  if (id === undefined) {
-    throw new Error("the live file has no authDatabaseId yet: create the database first");
-  }
+function liveCopy({ accountId, domain }: LiveCopy, id: string) {
   return {
     // A deploy fails when the shell names another account.
     settings: { accountId },
@@ -70,7 +67,12 @@ export default defineConfig(({ mode }) => {
   // needs, and nothing in a developer's `.env` reaches them.
   const local = mode !== undefined && localModes.has(mode) ? localOnly : {};
   const secrets = mode === "test" ? {} : { ...required, ...local };
-  const copy = mode === "live" ? liveCopy() : testCopy;
+  const live = mode === "live" ? readLiveCopy() : null;
+  if (live && live.authDatabaseId === undefined) {
+    // What creates the database runs in this mode too. With no Worker, a build fails.
+    return { accountId: live.accountId };
+  }
+  const copy = live?.authDatabaseId ? liveCopy(live, live.authDatabaseId) : testCopy;
   return {
     ...copy.settings,
     worker: {

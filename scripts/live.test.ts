@@ -57,13 +57,15 @@ describe("the configuration", () => {
     const test = configured("production");
     const real = configured("live");
 
-    expect(test.worker).toMatchObject({
-      name: "clockwerk",
-      domains: ["clockwerk.underthing.dev"],
-      env: {
-        ORGANIZATION: { worker: "clockwerk" },
-        AUTH_DB: { id: "d96db937-84fb-4ff9-a9c8-a8700e53c03c", name: "clockwerk-auth" },
-        MEDIA: { name: "clockwerk-media" },
+    expect(test).toMatchObject({
+      worker: {
+        name: "clockwerk",
+        domains: ["clockwerk.underthing.dev"],
+        env: {
+          ORGANIZATION: { worker: "clockwerk" },
+          AUTH_DB: { id: "d96db937-84fb-4ff9-a9c8-a8700e53c03c", name: "clockwerk-auth" },
+          MEDIA: { name: "clockwerk-media" },
+        },
       },
     });
     expect(real).toMatchObject({
@@ -85,75 +87,90 @@ describe("the configuration", () => {
     expect(() => configured("live")).toThrow(/missing/);
   });
 
-  it("refuses a live build before its database exists", () => {
+  it("names the live account and no Worker while the file has no database", () => {
     const { authDatabaseId: _, ...withoutDatabase } = live;
     liveFile(withoutDatabase);
 
-    expect(() => configured("live")).toThrow(/authDatabaseId/);
+    expect(configured("live")).toEqual({ accountId: live.accountId });
   });
 
-  it("never carries the dev sign-in or the setup into the live copy", () => {
+  it("declares neither the dev sign-in nor the setup secret for the live copy", () => {
     liveFile(live);
 
-    const { env } = configured("live").worker;
+    const real = configured("live");
 
-    expect(env).toHaveProperty("BETTER_AUTH_SECRET");
-    expect(env).not.toHaveProperty("DEV_SIGN_IN");
-    expect(env).not.toHaveProperty("SETUP_SECRET");
+    expect(real).toHaveProperty("worker.env.BETTER_AUTH_SECRET");
+    expect(real).not.toHaveProperty("worker.env.DEV_SIGN_IN");
+    expect(real).not.toHaveProperty("worker.env.SETUP_SECRET");
   });
 });
 
 describe("pnpm live", () => {
-  it("runs cf as the live login on the live account, whatever the shell has set", () => {
+  const target = ["--profile", live.profile, "--mode", "live"];
+
+  it("names the live login, account and copy on every command", () => {
     liveFile(live);
     vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", otherAccount);
-    vi.stubEnv("CLOUDFLARE_API_TOKEN", "another-login");
-    const { run, ran } = runWith(["d1", "list"], live.accountId);
+    const { run, ran } = runWith(["deploy", "--prebuilt"], live.accountId);
 
     run();
 
     expect(ran).toHaveLength(1);
-    expect(ran[0]?.args).toEqual(["d1", "list", "--profile", live.profile]);
+    expect(ran[0]?.args).toEqual(["deploy", "--prebuilt", ...target]);
     expect(ran[0]?.env.CLOUDFLARE_ACCOUNT_ID).toBe(live.accountId);
-    expect(ran[0]?.env.CLOUDFLARE_API_TOKEN).toBeUndefined();
   });
+
+  it.each(["CLOUDFLARE_API_TOKEN", "CF_API_TOKEN", "CLOUDFLARE_API_KEY", "CF_API_KEY"])(
+    "leaves the shell's %s out, which cf would take before the live login",
+    (name) => {
+      liveFile(live);
+      vi.stubEnv(name, "another-login");
+      const { run, ran } = runWith(["d1", "list"], live.accountId);
+
+      run();
+
+      expect(ran[0]?.env[name]).toBe("");
+    },
+  );
 
   it.each([
     ["another account holds the zone", otherAccount],
     ["the login sees no such zone", undefined],
-  ])("runs nothing when %s", (_, zoneAccount) => {
+  ])("does not run the command when %s", (_, zoneAccount) => {
     liveFile(live);
     const { run, ran } = runWith(["d1", "list"], zoneAccount);
 
-    expect(run).toThrow(/account/);
+    expect(run).toThrow(/does not hold its zone/);
     expect(ran).toEqual([]);
   });
 
-  it("deploys only a build made for the live copy", () => {
+  it("takes the live zone by name", () => {
     liveFile(live);
-    const { run, ran } = runWith(["deploy", "--prebuilt", "--dry-run"], live.accountId);
+    const args = ["dns", "records", "list", "--zone", live.zone];
+    const { run, ran } = runWith(args, live.accountId);
 
     run();
 
-    expect(ran[0]?.args).toEqual([
-      "deploy",
-      "--prebuilt",
-      "--dry-run",
-      "--profile",
-      live.profile,
-      "--mode",
-      "live",
-    ]);
+    expect(ran[0]?.args).toEqual([...args, ...target]);
   });
 
-  it.each(["--mode", "--mode=production", "-m", "--profile", "--profile=default"])(
-    "refuses %s, which would choose another copy or login",
-    (flag) => {
-      liveFile(live);
-      const { run, ran } = runWith(["deploy", "--prebuilt", flag, "x"], live.accountId);
+  it.each([
+    [["dns", "records", "list", "--zone", otherAccount]],
+    [["dns", "records", "list", `--zone=${otherAccount}`]],
+    [["dns", "records", "list", "-z", otherAccount]],
+    [["dns", "records", "list", `-qz${otherAccount}`]],
+    [["zones", "create", "--account-id", otherAccount]],
+    [["zones", "create", "--accountId", otherAccount]],
+    [["deploy", "--mode", "production"]],
+    [["deploy", "--mode=production"]],
+    [["deploy", "-m", "production"]],
+    [["deploy", "--profile", "default"]],
+    [["--quiet", "deploy"]],
+  ])("refuses %j", (args) => {
+    liveFile(live);
+    const { run, ran } = runWith(args, live.accountId);
 
-      expect(run).toThrow(/pnpm live chooses/);
-      expect(ran).toEqual([]);
-    },
-  );
+    expect(run).toThrow(/pnpm live/);
+    expect(ran).toEqual([]);
+  });
 });

@@ -229,14 +229,15 @@ from the Cloudflare account.
   "profile": "<the cf login that reaches the account>",
   "accountId": "<the account's id>",
   "zone": "example.com",
-  "domain": "crm.example.com",
-  "authDatabaseId": "<once the database exists>"
+  "domain": "crm.example.com"
 }
 ```
 
+`"authDatabaseId"` joins them once the database exists: leave it out until then.
+
 **Every command for the live copy is `pnpm live <what would follow cf>`**, never a bare `cf`
-(`scripts/live.ts`). It names the login and the account, and runs nothing unless that account holds the
-zone. The two copies share no Worker, database or bucket name, so a command for one finds nothing in the
+(`scripts/live.ts`). It names the login, the account and the mode, refuses an argument that names others, and
+runs nothing unless that account holds the zone. The two copies share no Worker, database or bucket name, so a command for one finds nothing in the
 other's account.
 
 | In the sections above               | For the live copy                                          |
@@ -271,7 +272,8 @@ account's billing.
    ```
 
 4. Create the zone's one free rate-limiting rule, the same as the test zone's
-   (§ Limits on sign-in attempts). When `pnpm live rulesets entrypoint get http_ratelimit --zone …` finds
+   (§ Limits on sign-in attempts), first with `--dry-run` added. It matches that path on every host of
+   the zone: the Free plan [cannot match a host](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability). When `pnpm live rulesets entrypoint get http_ratelimit --zone …` finds
    one already there, stop: a second does not fit the Free plan, and the owner decides whether to
    widen that rule's expression.
 
@@ -289,14 +291,21 @@ account's billing.
    ```sh
    pnpm live d1 migrations apply "$(jq -r .authDatabaseId ~/.config/clockwerk/live.json)" \
      --dir src/server/auth-migrations
+   ```
+
+   When that succeeded:
+
+   ```sh
    secrets=$(mktemp)
    printf '{"BETTER_AUTH_SECRET":"%s","BETTER_AUTH_URL":"https://%s"}' "$(openssl rand -base64 32)" \
      "$(jq -r .domain ~/.config/clockwerk/live.json)" > "$secrets"
    env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL sh scripts/test-lock.sh sh -c 'pnpm build:live &&
      pnpm live deploy --prebuilt --dry-run --secrets-file "$1" &&
-     pnpm live deploy --prebuilt --secrets-file "$1"' sh "$secrets"
+     pnpm live deploy --prebuilt --secrets-file "$1"' sh "$secrets" && echo deployed
    rm "$secrets"
    ```
+
+   Without `deployed` at the end, it did not go out.
 
 On 2026-12-29 its zone had Bot Fight Mode off, no custom rule and Browser Integrity Check on, as the
 test zone has: § What the zone does to grimstroke holds here too.
@@ -304,16 +313,20 @@ test zone has: § What the zone does to grimstroke holds here too.
 A later deploy is § A later deploy with the table's names, and with neither copy's deploy touching the
 other. The zone also serves the business's website and mail: change none of their records or rules.
 
-### Before real data goes in
+### Before the real number is linked
 
-- **Backups.** The sign-in database has 30 days of history. The conversations do not have a way back
-  yet: Cloudflare keeps 30 days of each object
+- **A way back for the conversations is written and tried.** There is none yet. Cloudflare keeps 30 days
+  of each object
   ([point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)),
-  but only the object's own code can restore it, and that is not written. R2 keeps no earlier version
-  of a file. Nothing is copied outside the account, so deleting the Worker loses every conversation.
-- **Who can reach it.** Every administrator of the account can read all of it. Each member has two-step
-  verification on: `pnpm live accounts members list` shows it, and only a Super Administrator can
+  but only the object's own code can restore it. Until then only code (§ Rolling back) and the sign-in
+  database ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)) go back. A file
+  deleted from R2 is gone, and nothing is copied outside the account: deleting the Worker loses every
+  conversation.
+- **Every member of the account has two-step verification on.** Each administrator can read all the
+  data. `pnpm live accounts members list` shows who has it, and only a Super Administrator can
   [require it](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/).
-- **The business knows** that its customers' data is stored and processed in the United States. The two
-  stores are held there. The object is only created nearby, in Eastern North America
-  ([location hints](https://developers.cloudflare.com/durable-objects/reference/data-location/)).
+- **The business has been told** that its customers' data is stored and processed in the United States.
+  The two stores are held there. The object is only hinted to South America, which Cloudflare
+  [places in Eastern North America](https://developers.cloudflare.com/durable-objects/reference/data-location/):
+  holding it to the United States takes a change in `organizationObject` (`src/server/caller.ts`)
+  before the organization is created, since it changes the object's id.
