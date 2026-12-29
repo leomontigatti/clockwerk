@@ -1,8 +1,14 @@
 import { SmartphoneIcon, UserIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import {
+  AwaitedDocument,
+  AwaitedVoiceNote,
+  LateNotice,
+  Photo,
+} from "#/components/inbox/awaited-file.tsx";
 import { MessageStatusIcon } from "#/components/inbox/message-status.tsx";
-import { ChatFile, ChatPhoto, VoiceNote } from "#/components/ui/chat-media.tsx";
+import { ChatFile, VoiceNote } from "#/components/ui/chat-media.tsx";
 import {
   Bubble,
   MessageRun as Run,
@@ -38,18 +44,23 @@ const names = { image: "Foto", document: "Archivo", voice: "Mensaje de voz" };
 
 /** What a message brings, or what to know of one that is on its way or never to come. */
 function Media({ message, kind }: { message: ShownMessage; kind: keyof typeof names }) {
+  if (message.media?.state === "awaited") {
+    switch (kind) {
+      case "image":
+        return <Photo side={sideOf(message)} src={null} />;
+      case "document":
+        return <AwaitedDocument name={message.fileName ?? "Archivo"} />;
+      case "voice":
+        return <AwaitedVoiceNote side={sideOf(message)} seconds={message.seconds} />;
+    }
+  }
   if (message.media?.state !== "stored") {
-    return (
-      <Said message={message}>
-        {names[kind]}
-        {message.media?.state === "awaited" ? ": todavía no llegó" : ": miralo en el teléfono"}
-      </Said>
-    );
+    return <Said message={message}>{names[kind]}: miralo en el teléfono</Said>;
   }
   const url = `/api/mensajes/${message.id}/archivo`;
   switch (kind) {
     case "image":
-      return <ChatPhoto src={url} />;
+      return <Photo side={sideOf(message)} src={url} />;
     case "document":
       return <ChatFile href={url} name={message.fileName ?? "Archivo"} />;
     case "voice":
@@ -80,6 +91,7 @@ function Body({ message }: { message: ShownMessage }) {
         </>
       )}
       {reactions.length > 0 && <Reactions emojis={reactions} />}
+      {message.media?.state === "awaited" && <LateNotice />}
     </>
   );
 }
