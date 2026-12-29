@@ -274,13 +274,15 @@ describe("answering", () => {
     press("Enviar");
     await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
 
+    // The microphone is offered only while nothing is written.
+    fireEvent.input(field, { target: { value: "" } });
     press("Grabar un mensaje de voz");
     await screen.findByText(/Grabando/);
     press("Enviar el mensaje de voz");
     await screen.findByText("No pudimos enviar la respuesta. Probá de nuevo.");
     press("Enviar el mensaje de voz");
     const back = await screen.findByRole("textbox", { name: "Respuesta" });
-    expect(back).toHaveProperty("value", "Sí, hay");
+    fireEvent.input(back, { target: { value: "Sí, hay" } });
     press("Enviar");
     await waitFor(() => expect(back).toHaveProperty("value", ""));
 
@@ -324,7 +326,7 @@ describe("answering", () => {
     // Back while it is prepared, nothing else can be sent or recorded over it.
     fireEvent.click(screen.getByRole("link", { name: /Ana Ejemplo/ }));
     const again = await screen.findByRole("button", { name: "Enviar el mensaje de voz" });
-    expect(again).toHaveProperty("disabled", true);
+    expect(again).toHaveProperty("ariaDisabled", "true");
     await act(async () => preparing.reject(new Error("no network")));
     await screen.findByRole("link", { name: /Ana Ejemplo.*Sin enviar/ });
     expect(server.sendReply).not.toHaveBeenCalled();
@@ -344,7 +346,7 @@ describe("answering", () => {
     press("Enviar el mensaje de voz");
     await waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
     const discard = screen.getByRole("button", { name: "Descartar el mensaje de voz" });
-    expect(discard).toHaveProperty("disabled", true);
+    expect(discard).toHaveProperty("ariaDisabled", "true");
     stop.mockRestore();
     act(() => last.stop());
 

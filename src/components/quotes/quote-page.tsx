@@ -21,7 +21,7 @@ import { Select } from "#/components/ui/select.tsx";
 import { WhatsAppText } from "#/components/whatsapp-text.tsx";
 import { useQuoteDraft } from "#/hooks/use-quote-draft.ts";
 import { vehiclesQuery } from "#/lib/customer-queries.ts";
-import { statusLabel } from "#/lib/inbox-copy.ts";
+import { statusLabel, unconfirmedHint } from "#/lib/inbox-copy.ts";
 import { totalLabel, whomOf, whyNotSent } from "#/lib/quote-copy.ts";
 import { quoteQuery } from "#/lib/quote-queries.ts";
 import type { OpenQuote } from "#/lib/quote-queries.ts";
@@ -181,7 +181,9 @@ function SentPage({ open }: { open: OpenQuote }) {
                   ? [
                       {
                         label: "Mensaje",
-                        value: statusLabel(message.status, message.error),
+                        value:
+                          statusLabel(message.status, message.error) +
+                          (message.status === "unknown" ? `. ${unconfirmedHint}` : ""),
                       },
                     ]
                   : []),
