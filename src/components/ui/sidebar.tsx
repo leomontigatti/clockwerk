@@ -5,7 +5,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react
 import { cn } from "cn";
 import { ChevronRightIcon, PanelLeftIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { ComponentProps, ComponentType, ReactElement, ReactNode } from "react";
+import type { ComponentProps, ComponentType, MouseEvent, ReactElement, ReactNode } from "react";
 
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -46,15 +46,18 @@ export function AppFrame(props: {
   const [isFolded, setFolded] = useState(props.startsFolded);
   const [isMenuOpen, setMenuOpen] = useState(false);
 
-  // Any navigation closes the phone's menu: a link of its own, or the browser's Back. So does a
-  // screen that grows, as a tablet that turns: its menu is beside the page.
+  // Any navigation closes the phone's menu. So does the browser's Back by itself, which a page with
+  // unsaved changes holds to ask first, and a screen that grows, as a tablet that turns: its menu is
+  // beside the page.
   useEffect(() => {
     const close = () => setMenuOpen(false);
     const wide = window.matchMedia("(width >= 48rem)");
     wide.addEventListener("change", close);
+    window.addEventListener("popstate", close);
     const unsubscribe = router.subscribe("onBeforeNavigate", close);
     return () => {
       wide.removeEventListener("change", close);
+      window.removeEventListener("popstate", close);
       unsubscribe();
     };
   }, [router]);
@@ -70,6 +73,39 @@ export function AppFrame(props: {
     }),
     [isFolded],
   );
+
+  // Ctrl+B, or Cmd+B on a Mac, does what the menu's button does. Under a dialog the button is out of
+  // reach, and so is the shortcut: the menu's `Cerrar sesión` would drop what a form there holds.
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      const isModified = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+      if (!isModified || event.key.toLowerCase() !== "b") {
+        return;
+      }
+      event.preventDefault();
+      const isCovered =
+        !isMenuOpen && document.querySelector("[role=dialog], [role=alertdialog]") !== null;
+      if (event.repeat || isCovered) {
+        return;
+      }
+      if (window.matchMedia("(width >= 48rem)").matches) {
+        frame.fold(!frame.isFolded);
+      } else {
+        setMenuOpen((wasOpen) => !wasOpen);
+      }
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [frame, isMenuOpen]);
+
+  // A link of the phone's menu closes it before its page loads: a page with unsaved changes asks
+  // first, and its question would open behind the menu.
+  const closeOnLink = ({ target }: MouseEvent) => {
+    if (target instanceof Element && target.closest("a")) {
+      setMenuOpen(false);
+    }
+  };
+
   const contents = (
     <>
       <div className="p-2">{props.header}</div>
@@ -94,6 +130,7 @@ export function AppFrame(props: {
             side="left"
             hideClose
             className="w-72 gap-0 bg-sidebar text-sidebar-foreground"
+            onClick={closeOnLink}
           >
             <SheetHeader
               className="sr-only"
